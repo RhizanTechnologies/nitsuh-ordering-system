@@ -197,7 +197,13 @@ export function StaffManagementView() {
   }, [rolePermissions]);
 
   const availableRoleOptions = useMemo(() => {
-    return allRoles.filter((r) => r.role !== 'OWNER');
+    return allRoles.filter(
+      (r) =>
+        r.role !== 'OWNER' &&
+        r.role !== 'MAIN_STOREKEEPER' &&
+        r.role !== 'KITCHEN_STOREKEEPER' &&
+        r.role !== 'KITCHEN_STAFF'
+    );
   }, [allRoles]);
 
   const toggleRolePage = (r: string, page: AppPage) => {
@@ -725,19 +731,17 @@ export function StaffManagementView() {
       case 'OWNER':
         return { label: 'Owner', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ShieldCheck };
       case 'MANAGER':
-        return { label: 'Manager', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: LayoutGrid };
+      case 'MAIN_STOREKEEPER':
+        return { label: 'Manager (Main Store)', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: LayoutGrid };
+      case 'HEAD_CHEF':
+      case 'KITCHEN_STOREKEEPER':
+        return { label: 'Head Chef (Kitchen Store)', color: 'bg-amber-50 text-amber-800 border-amber-200', icon: ChefHat };
       case 'CASHIER':
         return { label: 'Cashier', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: MonitorCheck };
       case 'WAITER':
-        return { label: 'Waiter', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: Smartphone };
+        return { label: 'Waiter', color: 'bg-blue-50 text-blue-800 border-blue-200', icon: Smartphone };
       case 'KITCHEN_STAFF':
-        return { label: 'Cook', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
-      case 'HEAD_CHEF':
-        return { label: 'Head Chef', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
-      case 'MAIN_STOREKEEPER':
-        return { label: 'Storekeeper', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: Boxes };
-      case 'KITCHEN_STOREKEEPER':
-        return { label: 'Kitchen Store', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: Boxes };
+        return { label: 'Head Chef / Cook', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
       default:
         return { label: role, color: 'bg-stone-100 text-stone-800 border-stone-200', icon: Users };
     }
@@ -1066,6 +1070,7 @@ export function StaffManagementView() {
             { id: 'ALL', label: 'All Roles' },
             ...allRoles
               .filter((r) => isOwner || r.role !== 'OWNER')
+              .filter((r) => r.role !== 'MAIN_STOREKEEPER' && r.role !== 'KITCHEN_STOREKEEPER' && r.role !== 'KITCHEN_STAFF')
               .map((r) => ({ id: r.role, label: r.label.split(' / ')[0] })),
           ].map((tab) => (
             <button

@@ -60,11 +60,13 @@ export function LoginScreen() {
     switch (role) {
       case 'WAITER': return t('role_waiter', 'Waiter');
       case 'CASHIER': return t('role_cashier', 'Cashier');
-      case 'KITCHEN_STAFF': return t('role_kitchen_staff', 'Kitchen Cook');
-      case 'HEAD_CHEF': return t('role_head_chef', 'Head Chef');
-      case 'MAIN_STOREKEEPER': return t('role_main_storekeeper', 'Main Storekeeper');
-      case 'KITCHEN_STOREKEEPER': return t('role_kitchen_storekeeper', 'Kitchen Storekeeper');
-      case 'MANAGER': return t('role_manager', 'Manager');
+      case 'HEAD_CHEF':
+      case 'KITCHEN_STOREKEEPER':
+      case 'KITCHEN_STAFF':
+        return t('role_head_chef', 'Head Chef (Kitchen Store)');
+      case 'MANAGER':
+      case 'MAIN_STOREKEEPER':
+        return t('role_manager', 'Manager (Main Store)');
       case 'OWNER': return t('role_owner', 'Owner');
       default: return t(`role_${role.toLowerCase()}`, role);
     }

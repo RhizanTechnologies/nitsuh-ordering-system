@@ -20,13 +20,13 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Roles
     role_owner: 'Owner',
-    role_manager: 'Manager',
+    role_manager: 'Manager (Main Store)',
     role_waiter: 'Waiter',
     role_cashier: 'Cashier',
-    role_kitchen_staff: 'Kitchen Cook',
-    role_head_chef: 'Head Chef',
-    role_main_storekeeper: 'Main Storekeeper',
-    role_kitchen_storekeeper: 'Kitchen Storekeeper',
+    role_kitchen_staff: 'Head Chef / Cook',
+    role_head_chef: 'Head Chef (Kitchen Store)',
+    role_main_storekeeper: 'Manager (Main Store)',
+    role_kitchen_storekeeper: 'Head Chef (Kitchen Store)',
 
     // Login Screen
     login_title: 'Sign In to Terminal',
@@ -447,13 +447,13 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Roles
     role_owner: 'ባለቤት',
-    role_manager: 'ስራ አስኪያጅ',
+    role_manager: 'ስራ አስኪያጅ (ዋና እቃ ያዥ)',
     role_waiter: 'አስተናጋጅ',
     role_cashier: 'ካሸር',
-    role_kitchen_staff: 'የኩሽና ሰራተኛ',
-    role_head_chef: 'ዋና ሼፍ',
-    role_main_storekeeper: 'ዋና እቃ ያዥ',
-    role_kitchen_storekeeper: 'የኩሽና እቃ ያዥ',
+    role_kitchen_staff: 'ዋና ሼፍ / አብሳይ',
+    role_head_chef: 'ዋና ሼፍ (የኩሽና እቃ ያዥ)',
+    role_main_storekeeper: 'ስራ አስኪያጅ (ዋና እቃ ያዥ)',
+    role_kitchen_storekeeper: 'ዋና ሼፍ (የኩሽና እቃ ያዥ)',
 
     // Login Screen
     login_title: 'ወደ ተርሚናል ይግቡ',

@@ -35,52 +35,52 @@ export interface RoleConfig {
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, RoleConfig> = {
   OWNER: {
-    label: 'Owner / General Director',
-    description: 'Universal administrative authority and settings access',
+    label: 'Owner',
+    description: 'Universal administrative authority, financial profit analytics, and system settings',
     pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'waiter'],
     capabilities: ['cancel_orders', 'apply_discounts', 'adjust_stock', 'reset_pins'],
   },
   MANAGER: {
-    label: 'Operations Manager',
-    description: 'Floor supervision, staff administration, and operational reporting',
+    label: 'Manager (Main Storekeeper)',
+    description: 'Operations manager & Main Storekeeper. Floor supervision, bulk warehouse stock, purchasing, and transfer dispatching',
     pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'waiter'],
     capabilities: ['cancel_orders', 'apply_discounts', 'adjust_stock', 'reset_pins'],
   },
+  HEAD_CHEF: {
+    label: 'Head Chef (Kitchen Storekeeper)',
+    description: 'Head chef & Kitchen Storekeeper. Kitchen display oversight, recipe studio, kitchen store requisitions, and inventory',
+    pages: ['kds', 'products', 'inventory'],
+    capabilities: ['adjust_stock'],
+  },
   CASHIER: {
-    label: 'Cashier Station',
-    description: 'POS terminal checkout, payments, bills settlement, and receipts',
+    label: 'Cashier',
+    description: 'POS terminal checkout, orders confirmation, payment settlement, and customer billing',
     pages: ['pos'],
     capabilities: ['apply_discounts'],
   },
   WAITER: {
-    label: 'Floor Waiter',
-    description: 'Dining table guest ordering pad and floor servicing',
+    label: 'Waiter',
+    description: 'Floor ordering pad, real-time ticket tracker, and table plate serving',
     pages: ['waiter'],
     capabilities: [],
   },
-  HEAD_CHEF: {
-    label: 'Head Chef',
-    description: 'Kitchen display oversight, recipe studio, and store requisitions',
-    pages: ['kds', 'products', 'inventory'],
+  MAIN_STOREKEEPER: {
+    label: 'Manager (Main Storekeeper)',
+    description: 'Main Storekeeper duties (managed by Operations Manager)',
+    pages: ['inventory', 'products', 'profit'],
+    capabilities: ['adjust_stock'],
+  },
+  KITCHEN_STOREKEEPER: {
+    label: 'Head Chef (Kitchen Storekeeper)',
+    description: 'Kitchen Storekeeper duties (managed by Head Chef)',
+    pages: ['inventory', 'kds', 'products'],
     capabilities: ['adjust_stock'],
   },
   KITCHEN_STAFF: {
     label: 'Kitchen Line Cook',
-    description: 'Real-time order line preparation and kitchen ticket dispatch',
+    description: 'Kitchen preparation and live order status updates',
     pages: ['kds'],
     capabilities: [],
-  },
-  MAIN_STOREKEEPER: {
-    label: 'Main Storekeeper',
-    description: 'Bulk warehouse stock receipt, transfers, and inventory control',
-    pages: ['inventory'],
-    capabilities: ['adjust_stock'],
-  },
-  KITCHEN_STOREKEEPER: {
-    label: 'Kitchen Storekeeper',
-    description: 'Kitchen sub-store consumption, daily requisitions, and wastage',
-    pages: ['inventory', 'kds'],
-    capabilities: ['adjust_stock'],
   },
 };
 
