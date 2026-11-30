@@ -18,7 +18,7 @@ const formatOrderNumber = (num: any) => {
 const getPrepBadge = (prep: any) => {
   if (prep.delayStatus === 'DELAYED') {
     return {
-      dot: 'bg-rose-500 animate-ping',
+      dot: 'bg-rose-500',
       badge: 'bg-rose-50 text-rose-800 border-rose-200 font-bold',
     };
   }

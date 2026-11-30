@@ -49,6 +49,11 @@ const formatOrderNumber = (num?: string | number | null) => {
   return `#${s}`;
 };
 
+const formatTableNumber = (tableNum?: string | null) => {
+  if (!tableNum) return '';
+  return tableNum.trim().replace(/^table\s+/i, '');
+};
+
 export function WaiterPadView() {
   const { t, lang } = useTranslation();
   const {
@@ -568,7 +573,7 @@ export function WaiterPadView() {
   const destinationLabel =
     orderType === 'TAKEAWAY'
       ? `🛍️ Takeaway (${takeawayCustomer.trim() || 'Customer'})`
-      : `🍽️ Table ${waiterTable || '—'}`;
+      : `🍽️ Table ${formatTableNumber(waiterTable) || '—'}`;
 
   const isManagerOrOwner = currentUser?.role === 'MANAGER' || currentUser?.role === 'OWNER';
   const inFlightOrders = activeOrders.filter(
@@ -578,6 +583,8 @@ export function WaiterPadView() {
   );
 
   const delayedOrders = inFlightOrders.filter((o) => {
+    // Draft notes are awaiting cashier firing and not yet in the kitchen
+    if (o.status === 'DRAFT_NOTE') return false;
     const prep = calculatePrepTime(o.createdAt);
     return prep.delayStatus === 'DELAYED';
   });
@@ -952,7 +959,7 @@ export function WaiterPadView() {
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                         delayedOrders.length > 0
-                          ? 'bg-[#C11221] text-white animate-pulse'
+                          ? 'bg-rose-600 text-white'
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
@@ -1232,7 +1239,7 @@ export function WaiterPadView() {
                       <span>{t('tracker_warning', 'Warning (15–20m)')}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200/90 whitespace-nowrap shadow-2xs">
-                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
                       <span>{t('tracker_delayed', 'Delayed (>20m)')}</span>
                     </span>
                   </div>
@@ -1291,7 +1298,7 @@ export function WaiterPadView() {
                                 <span className="text-xs font-bold text-stone-700 truncate">
                                   {order.orderType === 'TAKEAWAY'
                                     ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${order.customerName || t('waiter_guest_label', 'Guest')})`
-                                    : `🍽️ ${t('waiter_table_label', 'Table')} ${order.table?.tableNumber || t('waiter_guest_label', 'Guest')}`}
+                                    : `🍽️ ${t('waiter_table_label', 'Table')} ${formatTableNumber(order.table?.tableNumber) || t('waiter_guest_label', 'Guest')}`}
                                 </span>
                               </div>
 
@@ -1301,7 +1308,7 @@ export function WaiterPadView() {
                                   isReady
                                     ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
                                     : isDelayed
-                                    ? 'bg-rose-100 text-rose-900 border-rose-400 animate-pulse'
+                                    ? 'bg-rose-100 text-rose-900 border-rose-400'
                                     : isWarning
                                     ? 'bg-amber-100 text-amber-900 border-amber-300'
                                     : isDraft
@@ -1794,7 +1801,7 @@ export function WaiterPadView() {
           {inFlightOrders.length > 0 && (
             <span
               className={`absolute top-0 right-3 w-2 h-2 rounded-full ${
-                delayedOrders.length > 0 ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'
+                delayedOrders.length > 0 ? 'bg-rose-500' : 'bg-emerald-500'
               }`}
             />
           )}
