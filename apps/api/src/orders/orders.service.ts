@@ -127,23 +127,15 @@ export class OrdersService {
       cashier = waiter || (await this.prisma.user.findFirst({ where: { isActive: true } })) || (await this.prisma.user.findFirst());
     }
 
-    // If dine-in and table specified, automatically append to active unsettled bill if guests order more items!
+    // Dine-In requires an available dining table. Seated (OCCUPIED) tables cannot take new orders until the cashier settles the bill.
     if (resolvedTableId && data.orderType !== OrderType.TAKEAWAY) {
-      const activeUnsettledOrder = await this.prisma.order.findFirst({
-        where: {
-          tableId: resolvedTableId,
-          paymentStatus: { not: PaymentStatus.PAID },
-          status: { in: [OrderStatus.DRAFT_NOTE, OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION, OrderStatus.READY, OrderStatus.SERVED] },
-        },
-        orderBy: { createdAt: 'desc' },
+      const table = await this.prisma.diningTable.findUnique({
+        where: { id: resolvedTableId },
       });
-
-      if (activeUnsettledOrder) {
-        return this.appendItemsToOrder(activeUnsettledOrder.id, {
-          cashierId: waiter?.id || cashier?.id || activeUnsettledOrder.cashierId,
-          notes: data.notes,
-          items: data.items,
-        });
+      if (table && table.status === TableStatus.OCCUPIED) {
+        throw new BadRequestException(
+          `Table "${table.tableNumber}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`,
+        );
       }
     }
 

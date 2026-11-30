@@ -402,6 +402,10 @@ export function TablePlanModal({
                       setError(`Table "${tableItem.tableNumber}" is currently reserved. Please select an available Open table.`);
                       return;
                     }
+                    if (isOccupied) {
+                      setError(`Table "${tableItem.tableNumber}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
+                      return;
+                    }
                     onSelectTable(tableItem.tableNumber, tableItem);
                     onClose();
                   }

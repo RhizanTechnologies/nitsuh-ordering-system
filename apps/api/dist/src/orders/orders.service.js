@@ -86,20 +86,11 @@ let OrdersService = class OrdersService {
             cashier = waiter || (await this.prisma.user.findFirst({ where: { isActive: true } })) || (await this.prisma.user.findFirst());
         }
         if (resolvedTableId && data.orderType !== shared_types_1.OrderType.TAKEAWAY) {
-            const activeUnsettledOrder = await this.prisma.order.findFirst({
-                where: {
-                    tableId: resolvedTableId,
-                    paymentStatus: { not: shared_types_1.PaymentStatus.PAID },
-                    status: { in: [shared_types_1.OrderStatus.DRAFT_NOTE, shared_types_1.OrderStatus.CONFIRMED, shared_types_1.OrderStatus.IN_PREPARATION, shared_types_1.OrderStatus.READY, shared_types_1.OrderStatus.SERVED] },
-                },
-                orderBy: { createdAt: 'desc' },
+            const table = await this.prisma.diningTable.findUnique({
+                where: { id: resolvedTableId },
             });
-            if (activeUnsettledOrder) {
-                return this.appendItemsToOrder(activeUnsettledOrder.id, {
-                    cashierId: waiter?.id || cashier?.id || activeUnsettledOrder.cashierId,
-                    notes: data.notes,
-                    items: data.items,
-                });
+            if (table && table.status === client_1.TableStatus.OCCUPIED) {
+                throw new common_1.BadRequestException(`Table "${table.tableNumber}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`);
             }
         }
         const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
