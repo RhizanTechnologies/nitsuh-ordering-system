@@ -1826,7 +1826,7 @@ export function WaiterPadView() {
 
       {/* Floating Bottom Quick Bar when items are selected on Mobile/Tablet */}
       {totalWaiterItems > 0 && activeTab === 'menu' && !showMobileDrawer && (
-        <div className="fixed bottom-16 sm:bottom-20 z-30 lg:hidden animate-in slide-in-from-bottom-2 duration-200 left-3 right-3 sm:left-6 sm:right-6 md:left-[6.5rem] md:right-6">
+        <div className="fixed bottom-[5.25rem] sm:bottom-24 z-40 lg:hidden animate-in slide-in-from-bottom-2 duration-200 left-3 right-3 sm:left-6 sm:right-6 md:left-[6.5rem] md:right-6">
           <div
             onClick={() => setShowMobileDrawer(true)}
             className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl shadow-xl flex items-center justify-between cursor-pointer border border-emerald-500 active:scale-[0.99] transition"

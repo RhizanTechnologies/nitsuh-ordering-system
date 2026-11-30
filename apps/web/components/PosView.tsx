@@ -2582,7 +2582,7 @@ export function PosView() {
 
       {/* MOBILE FLOATING BILL SUMMARY BAR (<lg) */}
       {cart.length > 0 && posTab === 'menu' && (
-        <div className="lg:hidden fixed bottom-[4.75rem] sm:bottom-20 left-3 right-3 z-30 animate-in slide-in-from-bottom duration-300">
+        <div className="lg:hidden fixed bottom-[5.25rem] sm:bottom-24 left-3 right-3 z-40 animate-in slide-in-from-bottom duration-300">
           <div
             onClick={() => setMobileCartOpen(true)}
             className="bg-white/95 backdrop-blur-xl border border-stone-200/90 p-2.5 sm:p-3 rounded-2xl shadow-xl flex items-center justify-between cursor-pointer hover:border-emerald-400 transition text-stone-900"
@@ -2619,7 +2619,7 @@ export function PosView() {
       )}
 
       {/* MOBILE BOTTOM NAVIGATION DOCK (<lg) */}
-      <div className="lg:hidden fixed bottom-2 left-3 right-3 z-30 bg-white/95 backdrop-blur-2xl border border-stone-200/90 rounded-3xl p-1.5 px-4 shadow-xl flex items-center justify-around text-stone-900">
+      <div className="lg:hidden fixed bottom-2 sm:bottom-3 left-3 right-3 z-40 bg-white/95 backdrop-blur-2xl border border-stone-200/90 rounded-3xl p-1.5 px-4 shadow-xl flex items-center justify-around text-stone-900">
         {/* Orders & Bills (Main Cashier function) */}
         <button
           onClick={() => setPosTab('orders')}

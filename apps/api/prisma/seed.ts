@@ -1,5 +1,6 @@
 import { PrismaClient, UserRole, LocationType, TableStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { seedRealMenu } from './seed-real-menu';
 
 const prisma = new PrismaClient();
 
@@ -479,6 +480,9 @@ async function main() {
       receiptFooterMessage: 'From Savour Bites to Sweet Delights – We Cater It All! Bookings & Inquiries: 0966833177'
     }
   });
+
+  // Seed authentic extracted Nitsuh menu items and categories
+  await seedRealMenu();
 
   console.log('✅ Seed completed successfully with realistic Nitsuh Foods data!');
 }
