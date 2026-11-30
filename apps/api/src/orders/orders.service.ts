@@ -19,10 +19,24 @@ function isUuid(val?: string | null): boolean {
 
 @Injectable()
 export class OrdersService {
+  // Concurrency & deduplication guard to prevent duplicate order submissions (4-second window)
+  private recentOrderSubmissions = new Map<string, { timestamp: number; promise: Promise<any> }>();
+
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
   ) {}
+
+  private cleanOldSubmissions() {
+    const now = Date.now();
+    if (this.recentOrderSubmissions.size > 50) {
+      for (const [k, v] of this.recentOrderSubmissions.entries()) {
+        if (now - v.timestamp > 15000) {
+          this.recentOrderSubmissions.delete(k);
+        }
+      }
+    }
+  }
 
   // 1. Waiter creates Digital Order Note (Draft slip sent to cashier)
   async createWaiterDraftNote(data: {
@@ -44,6 +58,41 @@ export class OrdersService {
     if (data.orderType === OrderType.DINE_IN && !data.tableId) {
       throw new BadRequestException('A dining table is required for Dine-In orders.');
     }
+
+    // Deduplication check: if identical items for same table/takeaway submitted within 4s, return the in-flight or completed order
+    const itemsKey = (data.items || [])
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+      .sort()
+      .join('|');
+    const idempotencyKey = `draft_${data.waiterId || 'any'}_${data.tableId || 'takeaway'}_${data.orderType || 'DINE_IN'}_${itemsKey}`;
+
+    this.cleanOldSubmissions();
+    const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
+    if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
+      return existingSubmission.promise;
+    }
+
+    const task = this.executeCreateWaiterDraftNote(data);
+    this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
+    return task;
+  }
+
+  private async executeCreateWaiterDraftNote(data: {
+    tableId?: string;
+    customerName?: string;
+    waiterId?: string;
+    orderType?: OrderType;
+    notes?: string;
+    discount?: number;
+    discountPercent?: number;
+    items: {
+      menuItemId: string;
+      quantity: number;
+      specialInstructions?: string;
+      selectedAddonIds?: string[];
+      selectedAddons?: any[];
+    }[];
+  }) {
 
     // Resolve table safely (support both UUID and tableNumber)
     let resolvedTableId = isUuid(data.tableId) ? data.tableId : null;
@@ -98,7 +147,7 @@ export class OrdersService {
       }
     }
 
-    // Generate daily sequential order number starting at 0 each day
+    // Generate daily sequential order number starting at 1 each day
     // Daily order IDs reset every day (East Africa Time UTC+3 / local date)
     const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
     const nowUtc = new Date();
@@ -120,7 +169,7 @@ export class OrdersService {
       select: { orderNumber: true },
     });
 
-    let maxDailySeq = -1;
+    let maxDailySeq = 0;
     for (const o of todayOrders) {
       if (!o.orderNumber) continue;
       const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
@@ -131,7 +180,7 @@ export class OrdersService {
       }
     }
 
-    const nextOrderSeq = maxDailySeq + 1; // Starts at 0 each day, incrementing sequentially (0, 1, 2, ...)
+    const nextOrderSeq = maxDailySeq + 1; // Starts at 1 each day, incrementing sequentially (1, 2, 3, ...)
     const orderNumber = `#${nextOrderSeq}`;
 
     // Fetch items with price and recipes to compute subtotal and portion cost snapshot
@@ -1343,6 +1392,38 @@ export class OrdersService {
 
   // 5b. Append additional items to an existing open order (e.g. extra drinks/food rounds)
   async appendItemsToOrder(
+    orderId: string,
+    data: {
+      cashierId?: string;
+      notes?: string;
+      items: {
+        menuItemId: string;
+        quantity: number;
+        specialInstructions?: string;
+        selectedAddonIds?: string[];
+        selectedAddons?: any[];
+      }[];
+    },
+  ) {
+    // Deduplication check for append-items (4-second window)
+    const itemsKey = (data.items || [])
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+      .sort()
+      .join('|');
+    const idempotencyKey = `append_${orderId}_${itemsKey}`;
+
+    this.cleanOldSubmissions();
+    const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
+    if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
+      return existingSubmission.promise;
+    }
+
+    const task = this.executeAppendItemsToOrder(orderId, data);
+    this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
+    return task;
+  }
+
+  private async executeAppendItemsToOrder(
     orderId: string,
     data: {
       cashierId?: string;

@@ -56,12 +56,12 @@ export declare class OrdersController {
             cashierShiftId: string | null;
         }[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -116,12 +116,12 @@ export declare class OrdersController {
             selectedAddons: import("@prisma/client/runtime/library").JsonValue | null;
         })[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -238,12 +238,12 @@ export declare class OrdersController {
             selectedAddons: import("@prisma/client/runtime/library").JsonValue | null;
         })[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -317,12 +317,12 @@ export declare class OrdersController {
             selectedAddons: import("@prisma/client/runtime/library").JsonValue | null;
         })[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -396,12 +396,12 @@ export declare class OrdersController {
             selectedAddons: import("@prisma/client/runtime/library").JsonValue | null;
         })[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -470,12 +470,12 @@ export declare class OrdersController {
             selectedAddons: import("@prisma/client/runtime/library").JsonValue | null;
         })[];
     } & {
-        tableId: string | null;
-        waiterId: string | null;
         id: string;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
+        tableId: string | null;
         customerName: string | null;
+        waiterId: string | null;
         cashierId: string;
         status: import("@prisma/client").$Enums.OrderStatus;
         subtotal: import("@prisma/client/runtime/library").Decimal;
@@ -556,12 +556,12 @@ export declare class OrdersController {
                 cashierShiftId: string | null;
             }[];
         } & {
-            tableId: string | null;
-            waiterId: string | null;
             id: string;
             orderNumber: string;
             orderType: import("@prisma/client").$Enums.OrderType;
+            tableId: string | null;
             customerName: string | null;
+            waiterId: string | null;
             cashierId: string;
             status: import("@prisma/client").$Enums.OrderStatus;
             subtotal: import("@prisma/client/runtime/library").Decimal;

@@ -23,11 +23,37 @@ let OrdersService = class OrdersService {
     constructor(prisma, eventsGateway) {
         this.prisma = prisma;
         this.eventsGateway = eventsGateway;
+        this.recentOrderSubmissions = new Map();
+    }
+    cleanOldSubmissions() {
+        const now = Date.now();
+        if (this.recentOrderSubmissions.size > 50) {
+            for (const [k, v] of this.recentOrderSubmissions.entries()) {
+                if (now - v.timestamp > 15000) {
+                    this.recentOrderSubmissions.delete(k);
+                }
+            }
+        }
     }
     async createWaiterDraftNote(data) {
         if (data.orderType === shared_types_1.OrderType.DINE_IN && !data.tableId) {
             throw new common_1.BadRequestException('A dining table is required for Dine-In orders.');
         }
+        const itemsKey = (data.items || [])
+            .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+            .sort()
+            .join('|');
+        const idempotencyKey = `draft_${data.waiterId || 'any'}_${data.tableId || 'takeaway'}_${data.orderType || 'DINE_IN'}_${itemsKey}`;
+        this.cleanOldSubmissions();
+        const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
+        if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
+            return existingSubmission.promise;
+        }
+        const task = this.executeCreateWaiterDraftNote(data);
+        this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
+        return task;
+    }
+    async executeCreateWaiterDraftNote(data) {
         let resolvedTableId = isUuid(data.tableId) ? data.tableId : null;
         if (data.tableId && !resolvedTableId) {
             try {
@@ -90,7 +116,7 @@ let OrdersService = class OrdersService {
             },
             select: { orderNumber: true },
         });
-        let maxDailySeq = -1;
+        let maxDailySeq = 0;
         for (const o of todayOrders) {
             if (!o.orderNumber)
                 continue;
@@ -1131,6 +1157,21 @@ let OrdersService = class OrdersService {
         return { payment, order: updatedOrder };
     }
     async appendItemsToOrder(orderId, data) {
+        const itemsKey = (data.items || [])
+            .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+            .sort()
+            .join('|');
+        const idempotencyKey = `append_${orderId}_${itemsKey}`;
+        this.cleanOldSubmissions();
+        const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
+        if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
+            return existingSubmission.promise;
+        }
+        const task = this.executeAppendItemsToOrder(orderId, data);
+        this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
+        return task;
+    }
+    async executeAppendItemsToOrder(orderId, data) {
         const order = await this.prisma.order.findUnique({
             where: { id: orderId },
             include: { items: true },

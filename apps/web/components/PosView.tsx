@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
 import { playSlipChime } from '@/lib/audio';
@@ -90,6 +90,7 @@ export function PosView() {
   const [incomingSlips, setIncomingSlips] = useState<any[]>([]);
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -594,7 +595,8 @@ export function PosView() {
   // Place POS Order / Append Items / Update Draft Note
   // fireToKitchen: true fires directly to kitchen display; false saves/updates as draft note in pending firing queue
   const handlePlaceOrder = async (fireToKitchen: boolean = true) => {
-    if (cart.length === 0) return;
+    if (isSubmittingRef.current || loading || cart.length === 0) return;
+    isSubmittingRef.current = true;
     setLoading(true);
 
     try {
@@ -731,6 +733,9 @@ export function PosView() {
       showError(`Error placing order: ${err.message}`);
     } finally {
       setLoading(false);
+      setTimeout(() => {
+        isSubmittingRef.current = false;
+      }, 1000);
     }
   };
 

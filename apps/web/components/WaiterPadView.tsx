@@ -79,6 +79,7 @@ export function WaiterPadView() {
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [sending, setSending] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [sentOrderNumber, setSentOrderNumber] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -479,7 +480,7 @@ export function WaiterPadView() {
   };
 
   const handleSendToCashier = async () => {
-    if (waiterCart.length === 0) return;
+    if (isSubmittingRef.current || sending || waiterCart.length === 0) return;
 
     const isTakeaway = orderType === 'TAKEAWAY';
     const selectedTableObj = isTakeaway ? null : tables.find((t) => t.tableNumber === waiterTable);
@@ -494,7 +495,9 @@ export function WaiterPadView() {
       return;
     }
 
+    isSubmittingRef.current = true;
     setSending(true);
+    const cartSnapshot = [...waiterCart];
 
     try {
       if (editingDraftOrder) {
@@ -503,7 +506,7 @@ export function WaiterPadView() {
           method: 'PUT',
           body: JSON.stringify({
             notes: waiterSpecialNotes.trim() || undefined,
-            items: waiterCart.map((i) => ({
+            items: cartSnapshot.map((i) => ({
               menuItemId: i.menuItemId,
               quantity: i.quantity,
               tip: i.tip || 0,
@@ -514,9 +517,9 @@ export function WaiterPadView() {
           }),
         });
 
+        clearWaiterCart();
         setSentOrderNumber(res?.orderNumber || editingDraftOrder.orderNumber);
         setEditingDraftOrder(null);
-        clearWaiterCart();
         setShowMobileDrawer(false);
         loadActiveOrders();
         loadTables();
@@ -527,7 +530,7 @@ export function WaiterPadView() {
           method: 'POST',
           body: JSON.stringify({
             actorUserId: currentUser?.id,
-            items: waiterCart.map((i) => ({
+            items: cartSnapshot.map((i) => ({
               menuItemId: i.menuItemId,
               quantity: i.quantity,
               tip: i.tip || 0,
@@ -538,9 +541,9 @@ export function WaiterPadView() {
           }),
         });
 
+        clearWaiterCart();
         setSentOrderNumber(res?.orderNumber || appendingOrder.orderNumber);
         setAppendingOrder(null);
-        clearWaiterCart();
         setShowMobileDrawer(false);
         loadActiveOrders();
         loadTables();
@@ -557,7 +560,7 @@ export function WaiterPadView() {
               ? (takeawayCustomer.trim() || 'Takeaway Customer')
               : (waiterCustomerName.trim() || 'Table Guest'),
             notes: waiterSpecialNotes.trim() || undefined,
-            items: waiterCart.map((i) => ({
+            items: cartSnapshot.map((i) => ({
               menuItemId: i.menuItemId,
               quantity: i.quantity,
               tip: i.tip || 0,
@@ -568,8 +571,8 @@ export function WaiterPadView() {
           }),
         });
 
-        setSentOrderNumber(res.orderNumber);
         clearWaiterCart();
+        setSentOrderNumber(res.orderNumber);
         setShowMobileDrawer(false);
         loadActiveOrders();
         loadTables();
@@ -579,6 +582,9 @@ export function WaiterPadView() {
       showError(`Error sending order note: ${err.message}`);
     } finally {
       setSending(false);
+      setTimeout(() => {
+        isSubmittingRef.current = false;
+      }, 1000);
     }
   };
 
@@ -1740,9 +1746,10 @@ export function WaiterPadView() {
             </div>
 
             <button
-              disabled={waiterCart.length === 0 || sending}
+              type="button"
+              disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && !waiterTable)}
               onClick={handleSendToCashier}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer disabled:pointer-events-none"
             >
               <Send className="w-4 h-4" />
               <span>
@@ -2049,9 +2056,10 @@ export function WaiterPadView() {
               </div>
 
               <button
+                type="button"
                 disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && !waiterTable)}
                 onClick={handleSendToCashier}
-                className="w-full py-3 bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+                className="w-full py-3 bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer disabled:pointer-events-none"
               >
                 <Send className="w-4 h-4 text-white" />
                 <span>

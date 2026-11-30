@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const client_1 = require("@prisma/client");
 const bcrypt = __importStar(require("bcryptjs"));
+const seed_real_menu_1 = require("./seed-real-menu");
 const prisma = new client_1.PrismaClient();
 async function main() {
     console.log('🌱 Starting comprehensive seed with Nitsuh Foods & Cafe data...');
@@ -475,6 +476,7 @@ async function main() {
             receiptFooterMessage: 'From Savour Bites to Sweet Delights – We Cater It All! Bookings & Inquiries: 0966833177'
         }
     });
+    await (0, seed_real_menu_1.seedRealMenu)();
     console.log('✅ Seed completed successfully with realistic Nitsuh Foods data!');
 }
 main()
