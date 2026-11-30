@@ -34,6 +34,12 @@ const getPrepBadge = (prep: any) => {
   };
 };
 
+const formatTableDisplay = (tableNum?: string | null) => {
+  if (!tableNum) return '🍽️ Table Assigned';
+  const cleaned = tableNum.trim().replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim();
+  return `🍽️ Table ${cleaned || tableNum.trim()}`;
+};
+
 export function KitchenDisplayView() {
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
@@ -319,7 +325,7 @@ export function KitchenDisplayView() {
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-stone-100 text-stone-800 border-stone-200'
                         }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : `🍽️ Table ${order.table?.tableNumber || 'Assigned'}`}
+                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
                         </span>
                       </div>
                     </div>
@@ -435,7 +441,7 @@ export function KitchenDisplayView() {
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-stone-100 text-stone-800 border-stone-200'
                         }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : `🍽️ Table ${order.table?.tableNumber || 'Assigned'}`}
+                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
                         </span>
                       </div>
                     </div>
@@ -551,7 +557,7 @@ export function KitchenDisplayView() {
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-emerald-100 text-emerald-900 border-emerald-200'
                         }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : `🍽️ Table ${order.table?.tableNumber || 'Assigned'}`}
+                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
                         </span>
                       </div>
                     </div>

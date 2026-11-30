@@ -50,6 +50,19 @@ const formatOrderNumber = (num?: string | number | null) => {
   return `#${cleaned}`;
 };
 
+const formatTableNumber = (tableNum?: string | null) => {
+  if (!tableNum) return '';
+  const s = tableNum.trim();
+  const cleaned = s.replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim();
+  return cleaned || s;
+};
+
+const formatTableDisplay = (tableNum?: string | null, fallback = 'Assigned') => {
+  if (!tableNum) return fallback;
+  const num = formatTableNumber(tableNum);
+  return `Table ${num}`;
+};
+
 export function PosView() {
   const { t } = useTranslation();
   const {
@@ -1001,7 +1014,7 @@ export function PosView() {
               <span>{t('waiter_editing_draft', 'Editing Slip')} {formatOrderNumber(editingSlipTarget.orderNumber)}</span>
             </div>
             <div className="text-[10px] text-stone-500">
-              {editingSlipTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : `Table ${editingSlipTarget.table?.tableNumber || "Assigned"}`}
+              {editingSlipTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(editingSlipTarget.table?.tableNumber, "Table Assigned")}
               {editingSlipTarget.waiter?.name ? ` • ${t('role_waiter', 'Waiter')}: ${editingSlipTarget.waiter.name}` : ''}
             </div>
           </div>
@@ -1027,7 +1040,7 @@ export function PosView() {
               <span>{t('waiter_adding_items', 'Appending to')} {formatOrderNumber(appendOrderTarget.orderNumber)}</span>
             </div>
             <div className="text-[10px] text-stone-500">
-              {appendOrderTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : `Table ${appendOrderTarget.table?.tableNumber}`}
+              {appendOrderTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(appendOrderTarget.table?.tableNumber, "Table Assigned")}
             </div>
           </div>
           <button
@@ -1989,7 +2002,7 @@ export function PosView() {
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isSlipTakeaway
                                   ? `🛍️ Takeaway (${slip.customerName || 'Guest'})`
-                                  : `🍽️ Table ${slip.table?.tableNumber || 'Assigned'}`}
+                                  : `🍽️ ${formatTableDisplay(slip.table?.tableNumber, 'Table Assigned')}`}
                               </span>
                             </div>
 
@@ -2168,7 +2181,7 @@ export function PosView() {
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isOrderTakeaway
                                   ? `🛍️ Takeaway (${order.customerName || 'Guest'})`
-                                  : `🍽️ Table ${order.table?.tableNumber || 'Guest'}`}
+                                  : `🍽️ ${formatTableDisplay(order.table?.tableNumber, 'Table Guest')}`}
                               </span>
                             </div>
 
@@ -2552,7 +2565,7 @@ export function PosView() {
             </div>
 
             {/* Food Items Grid (Using shared MenuItemCard) */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
               {filteredItems.map((item) => {
                 const inCart = cart.find((c) => c.menuItemId === item.id);
                 const qty = inCart ? inCart.quantity : 0;

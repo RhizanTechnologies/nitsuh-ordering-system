@@ -51,7 +51,9 @@ const formatOrderNumber = (num?: string | number | null) => {
 
 const formatTableNumber = (tableNum?: string | null) => {
   if (!tableNum) return '';
-  return tableNum.trim().replace(/^table\s+/i, '');
+  const s = tableNum.trim();
+  const cleaned = s.replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim();
+  return cleaned || s;
 };
 
 export function WaiterPadView() {
@@ -137,7 +139,12 @@ export function WaiterPadView() {
 
   const loadActiveOrders = () => {
     fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,DRAFT_NOTE')
-      .then((data) => setActiveOrders(data))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
+          setActiveOrders(unique);
+        }
+      })
       .catch(() => {});
   };
 
@@ -576,11 +583,17 @@ export function WaiterPadView() {
       : `🍽️ Table ${formatTableNumber(waiterTable) || '—'}`;
 
   const isManagerOrOwner = currentUser?.role === 'MANAGER' || currentUser?.role === 'OWNER';
-  const inFlightOrders = activeOrders.filter(
-    (o) =>
-      ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status) &&
-      (isManagerOrOwner || !currentUser?.id || o.waiterId === currentUser.id)
-  );
+  const inFlightOrders = useMemo(() => {
+    const seenIds = new Set<string>();
+    return activeOrders.filter((o) => {
+      if (!o || !o.id || seenIds.has(o.id)) return false;
+      seenIds.add(o.id);
+      return (
+        ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status) &&
+        (isManagerOrOwner || !currentUser?.id || o.waiterId === currentUser.id)
+      );
+    });
+  }, [activeOrders, isManagerOrOwner, currentUser?.id]);
 
   const delayedOrders = inFlightOrders.filter((o) => {
     // Draft notes are awaiting cashier firing and not yet in the kitchen
@@ -868,9 +881,9 @@ export function WaiterPadView() {
         </div>
       )}
       <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
-        {/* COLUMN 1: LEFT VERTICAL CATEGORY SIDEBAR (Visible on md+ screens; mobile uses horizontal bar below) */}
+        {/* COLUMN 1: LEFT VERTICAL CATEGORY SIDEBAR (Always on side across all screen sizes) */}
         {activeTab === 'menu' && (
-          <aside className="hidden md:flex w-20 md:w-24 bg-[#F8F9FA] border-r border-stone-200/70 py-3 px-1.5 space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 z-10 flex-col pb-44 sm:pb-48 lg:pb-8">
+          <aside className="flex w-16 sm:w-20 md:w-24 bg-[#F8F9FA] border-r border-stone-200/70 py-2 sm:py-3 px-1 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 z-10 flex-col pb-44 sm:pb-48 lg:pb-8">
             {dynamicCategoryCards.map((cat) => {
               const isActive = groupFilter === cat.id;
               const Icon = cat.icon;
@@ -930,7 +943,7 @@ export function WaiterPadView() {
               - On Tracker tab: Back to Food Menu Button + Active counter
           */}
           {activeTab === 'menu' ? (
-            <div className="space-y-2.5 mb-3 flex-shrink-0">
+            <div className="mb-3 flex-shrink-0">
               {/* Row 1: Search Input + Live Status Toggle */}
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className="flex-1 relative flex items-center">
@@ -972,51 +985,6 @@ export function WaiterPadView() {
                     </span>
                   )}
                 </button>
-              </div>
-
-              {/* Row 2: Mobile Horizontal Category Chip Bar (< md) */}
-              <div className="md:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1 flex-shrink-0">
-                {dynamicCategoryCards.map((cat) => {
-                  const isActive = groupFilter === cat.id;
-                  const Icon = cat.icon;
-                  const catCount =
-                    cat.id === 'ALL'
-                      ? totalWaiterItems
-                      : waiterCart
-                          .filter((cItem) => {
-                            const m = allItems.find((it) => it.id === cItem.menuItemId);
-                            return m?.categoryId === cat.id || m?.category?.name === cat.label;
-                          })
-                          .reduce((sum, cItem) => sum + cItem.quantity, 0);
-
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setGroupFilter(cat.id as any);
-                        setSelectedCategory('');
-                      }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 cursor-pointer border whitespace-nowrap shadow-2xs ${
-                        isActive
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs font-black'
-                          : 'bg-white text-stone-700 border-stone-200/90 hover:bg-stone-50'
-                      }`}
-                    >
-                      <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-stone-500'}`} />
-                      <span>{cat.label}</span>
-                      {catCount > 0 && (
-                        <span
-                          className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
-                            isActive ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {catCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
               </div>
             </div>
           ) : (
@@ -1184,11 +1152,11 @@ export function WaiterPadView() {
               )}
 
               {/* RESPONSIVE FOOD GRID (Shadcn-Style Food Cards):
-                  - Mobile phone: 2 cards per row (grid-cols-2)
+                  - Mobile phone: 1 card per row (grid-cols-1)
                   - Tablet / iPad: 2 to 3 cards per row (sm:grid-cols-2 md:grid-cols-3)
                   - Desktop: 3 to 5 cards per row (lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5)
               */}
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
                 {filteredItems.map((item) => {
                   const inCart = waiterCart.find((c) => c.menuItemId === item.id);
                   const qty = inCart ? inCart.quantity : 0;

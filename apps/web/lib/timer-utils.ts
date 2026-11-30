@@ -39,7 +39,7 @@ export function calculatePrepTime(createdAt: string | Date): PrepTimeInfo {
   if (minutes >= 20) {
     delayStatus = 'DELAYED';
     label = 'DELAYED (20m+)';
-    badgeClass = 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black animate-pulse';
+    badgeClass = 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black';
     cardBorderClass = 'border-rose-500 ring-2 ring-rose-500/30';
     dotColor = 'bg-rose-400';
   } else if (minutes >= 10) {
