@@ -612,6 +612,11 @@ export function WaiterPadView() {
     ];
     if (categories && categories.length > 0) {
       for (const c of categories) {
+        // Only display categories that actually contain active items (or Add-ons)
+        const hasItems = allItems.some((it) => it.categoryId === c.id || it.category?.id === c.id);
+        if (!hasItems && c.name !== 'Add-ons') {
+          continue;
+        }
         cards.push({
           id: c.id,
           label: c.name,
@@ -633,7 +638,7 @@ export function WaiterPadView() {
       );
     }
     return cards;
-  }, [categories]);
+  }, [categories, allItems]);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[#F8F9FA] text-stone-900">

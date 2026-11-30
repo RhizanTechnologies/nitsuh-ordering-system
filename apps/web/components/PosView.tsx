@@ -220,11 +220,13 @@ export function PosView() {
 
   const dynamicCategoryCards = useMemo(() => {
     if (categories && categories.length > 0) {
-      return categories.map((c) => ({
-        id: c.id,
-        label: c.name,
-        emoji: getCategoryEmoji(c.name),
-      }));
+      return categories
+        .filter((c) => c.name === 'Add-ons' || allItems.some((it) => it.categoryId === c.id || it.category?.id === c.id))
+        .map((c) => ({
+          id: c.id,
+          label: c.name,
+          emoji: getCategoryEmoji(c.name),
+        }));
     }
     return [
       { id: 'BURGER', label: 'Burger', emoji: '🍔' },
@@ -235,7 +237,7 @@ export function PosView() {
       { id: 'COFFEE', label: 'Coffee', emoji: '☕' },
       { id: 'BAKERY', label: 'Bakery', emoji: '🍰' },
     ];
-  }, [categories]);
+  }, [categories, allItems]);
 
   const isFastingItem = (item: any) => {
     const text = `${item.name} ${item.description || ''} ${item.category?.name || ''}`.toLowerCase();
