@@ -40,7 +40,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { TablePlanModal } from '@/components/TablePlanModal';
-import { Button, Badge } from '@/components/ui';
+import { Button, Badge, CardGridSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 
 const formatOrderNumber = (num?: string | number | null) => {
@@ -81,6 +81,7 @@ export function WaiterPadView() {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [allItems, setAllItems] = useState<any[]>([]);
   const [loadingMenu, setLoadingMenu] = useState(true);
+  const [loadingOrders, setLoadingOrders] = useState(true);
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [tables, setTables] = useState<any[]>([]);
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
@@ -146,7 +147,8 @@ export function WaiterPadView() {
           setActiveOrders(unique);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingOrders(false));
   };
 
   const loadMenu = (retryCount = 0) => {
@@ -1122,14 +1124,14 @@ export function WaiterPadView() {
                 </button>
               </div>
 
-              {/* Loading State Spinner */}
+              {/* Loading State Shimmer Skeleton Grid */}
               {loadingMenu && (
-                <div className="bg-white border border-stone-200 rounded-2xl p-12 text-center my-4 shadow-xs flex flex-col items-center justify-center animate-in fade-in">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-3">
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                  </div>
-                  <h4 className="text-sm font-bold text-stone-900">Loading menu items...</h4>
-                  <p className="text-xs text-stone-500 mt-0.5">Fetching latest cafe menu & categories</p>
+                <div className="my-2">
+                  <CardGridSkeleton
+                    variant="menu"
+                    count={8}
+                    gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"
+                  />
                 </div>
               )}
 
@@ -1253,7 +1255,13 @@ export function WaiterPadView() {
                   </div>
                 </div>
 
-                {inFlightOrders.length === 0 ? (
+                {loadingOrders && inFlightOrders.length === 0 ? (
+                  <CardGridSkeleton
+                    variant="order"
+                    count={4}
+                    gridClassName="grid grid-cols-1 md:grid-cols-2 gap-3"
+                  />
+                ) : inFlightOrders.length === 0 ? (
                   <div className="py-12 text-center text-stone-500">
                     <Clock className="w-10 h-10 mx-auto mb-2 opacity-40 text-emerald-600" />
                     <p className="text-sm font-bold text-stone-800">

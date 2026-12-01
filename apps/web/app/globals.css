@@ -281,6 +281,42 @@ html:not(.dark),
   border: 1px solid var(--border-subtle);
 }
 
+/* Shimmer Skeleton & Subtle Background Progress Bar */
+@keyframes nitsuh-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes nitsuh-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #edeae5 20%, #f7f5f2 50%, #edeae5 80%);
+  background-size: 200% 100%;
+  animation: nitsuh-shimmer 1.4s ease-in-out infinite;
+}
+
+.loading-progress-bar {
+  animation: nitsuh-indeterminate 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer,
+  .loading-progress-bar {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    Thermal POS Receipt Printing Isolation (@media print)
    Isolates #thermal-receipt on 80mm roll, strips all web chrome & dark backdrops

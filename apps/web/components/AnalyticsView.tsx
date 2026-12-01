@@ -38,6 +38,7 @@ const Legend = RechartsLegend as any;
 import { ProductManagementView } from '@/components/ProductManagementView';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
+import { AnalyticsSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 
 const formatOrderNumber = (num?: string | number | null) => {
   if (!num) return '';
@@ -104,13 +105,7 @@ export function AnalyticsView() {
   };
 
   if (loading && !data) {
-    return (
-      <div className="flex-1 min-h-[400px] flex flex-col items-center justify-center bg-[#F8F9FA] text-stone-900 font-sans p-6">
-        <div className="w-10 h-10 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <div className="text-sm font-bold text-stone-700">Loading Profit & Financial Analytics...</div>
-        <p className="text-xs text-stone-500 mt-1">Aggregating real-time orders, recipe COGS & expenses</p>
-      </div>
-    );
+    return <AnalyticsSkeleton />;
   }
 
   if (error && !data) {
@@ -145,7 +140,9 @@ export function AnalyticsView() {
   } = data || {};
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 no-scrollbar bg-[#F8F9FA] text-stone-900 font-sans">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans">
+      <TopRefreshBar active={loading && Boolean(data)} />
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 no-scrollbar">
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Top Header Filter Bar */}
         <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs">
@@ -530,6 +527,7 @@ export function AnalyticsView() {
             </div>
           </>
         )}
+      </div>
       </div>
     </div>
   );

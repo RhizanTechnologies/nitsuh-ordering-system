@@ -1,18 +1,21 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { CardGridSkeleton, Skeleton, StatCardsSkeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] p-8 text-center animate-in fade-in duration-200">
-      <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-sm mb-3">
-        <Loader2 className="w-7 h-7 animate-spin stroke-[2.5]" />
+    <div aria-busy="true" className="flex-1 overflow-hidden p-4 sm:p-6 space-y-5 bg-[#F8F9FA] max-w-7xl w-full mx-auto">
+      <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div className="flex items-center justify-between gap-3">
+          <Skeleton className="h-6 w-48" rounded="xl" />
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-24" rounded="xl" />
+            <Skeleton className="h-8 w-24" rounded="xl" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-full" rounded="2xl" />
       </div>
-      <h3 className="text-sm font-bold text-stone-800 tracking-tight font-heading">
-        Loading...
-      </h3>
-      <p className="text-xs text-stone-500 mt-0.5">
-        Fetching latest data for your station
-      </p>
+      <StatCardsSkeleton count={4} />
+      <CardGridSkeleton variant="order" count={6} />
     </div>
   );
 }

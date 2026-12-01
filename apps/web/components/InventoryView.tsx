@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { CardGridSkeleton, InventoryWorkspaceSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 
 export function InventoryView() {
   const { currentUser } = useAppStore();
@@ -61,7 +62,9 @@ export function InventoryView() {
   });
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ledgerLimit, setLedgerLimit] = useState(25);
-  const [loadingLedger, setLoadingLedger] = useState(false);
+  const [loadingLedger, setLoadingLedger] = useState(true);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [isRefreshingData, setIsRefreshingData] = useState(false);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('ALL');
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [alerts, setAlerts] = useState<any[]>([]);
@@ -183,22 +186,30 @@ export function InventoryView() {
   };
 
   const loadData = () => {
+    setIsRefreshingData(true);
     const roleParam = currentUser?.role ? `?role=${currentUser.role}` : '';
-    fetchApi(`/inventory/balances${roleParam}`).then(setLocations);
-    fetchApi(`/inventory/transfers${roleParam}`).then(setTransfers);
-    fetchApi(`/inventory/alerts${roleParam}`).then(setAlerts);
-    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch);
-    fetchApi('/inventory/suppliers').then(setSuppliers);
-    fetchApi('/inventory/ingredients').then((ings) => setRawIngredients(ings || []));
-    fetchApi('/inventory/units').then((u) => setUnits(u || []));
-    fetchApi('/menu/items').then((items) => {
-      setMenuItems(items);
-      if (items.length > 0) {
-        setSelectedRecipeItem((prev: any) =>
-          prev ? items.find((i: any) => i.id === prev.id) || items[0] : items[0],
-        );
-      }
+    Promise.all([
+      fetchApi(`/inventory/balances${roleParam}`).then(setLocations).catch(() => {}),
+      fetchApi(`/inventory/transfers${roleParam}`).then(setTransfers).catch(() => {}),
+      fetchApi(`/inventory/alerts${roleParam}`).then(setAlerts).catch(() => {}),
+      fetchApi('/inventory/suppliers').then(setSuppliers).catch(() => {}),
+      fetchApi('/inventory/ingredients').then((ings) => setRawIngredients(ings || [])).catch(() => {}),
+      fetchApi('/inventory/units').then((u) => setUnits(u || [])).catch(() => {}),
+      fetchApi('/menu/items')
+        .then((items) => {
+          setMenuItems(items || []);
+          if (items?.length > 0) {
+            setSelectedRecipeItem((prev: any) =>
+              prev ? items.find((i: any) => i.id === prev.id) || items[0] : items[0],
+            );
+          }
+        })
+        .catch(() => {}),
+    ]).finally(() => {
+      setLoadingInitial(false);
+      setIsRefreshingData(false);
     });
+    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch);
   };
 
   useEffect(() => {
@@ -903,7 +914,12 @@ export function InventoryView() {
         </div>
       </div>
 
+      <TopRefreshBar active={isRefreshingData || loadingLedger} />
+
       {/* Main Tab Contents */}
+      {loadingInitial && rawIngredients.length === 0 && locations.length === 0 && activeTab !== 'ledger' ? (
+        <InventoryWorkspaceSkeleton />
+      ) : (
       <div className="flex-1 p-4 sm:p-6 overflow-y-auto no-scrollbar">
         {/* TAB 1: STOCK ITEMS CATALOG (UNIFIED BALANCES & CRUD) */}
         {activeTab === 'catalog' && (() => {
@@ -1441,7 +1457,9 @@ export function InventoryView() {
             </div>
 
             <div className="space-y-3">
-              {transfers.length === 0 ? (
+              {loadingInitial && transfers.length === 0 ? (
+                <CardGridSkeleton variant="transfer" count={4} />
+              ) : transfers.length === 0 ? (
                 <div className="text-center py-12 text-stone-500 text-sm">No transfer records found</div>
               ) : (
                 transfers.map((tr) => (
@@ -2082,9 +2100,13 @@ export function InventoryView() {
                   <p className="text-[11px] text-stone-500 font-medium">Audit history of stock movements and adjustments</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 px-3 py-1 rounded-full">
-                    {ledgerData.total > 0 ? `Showing ${startIdx}–${endIdx} of ${ledgerData.total} entries` : '0 entries'}
-                  </span>
+                  {loadingLedger ? (
+                    <div className="h-6 w-36 rounded-full skeleton-shimmer inline-block align-middle" />
+                  ) : (
+                    <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 px-3 py-1 rounded-full">
+                      {ledgerData.total > 0 ? `Showing ${startIdx}–${endIdx} of ${ledgerData.total} entries` : '0 entries'}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -2133,6 +2155,13 @@ export function InventoryView() {
               </div>
 
               {/* Transaction Cards Grid (Card Format) */}
+              {loadingLedger ? (
+                <CardGridSkeleton
+                  variant="ledger"
+                  count={6}
+                  gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+                />
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {list.length === 0 ? (
                   <div className="col-span-full py-12 text-center text-xs text-stone-500 bg-stone-50 rounded-2xl border border-stone-200">
@@ -2203,6 +2232,7 @@ export function InventoryView() {
                   ))
                 )}
               </div>
+              )}
 
               {/* Pagination Controls */}
               <div className="pt-4 border-t border-stone-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
@@ -2255,6 +2285,7 @@ export function InventoryView() {
           );
         })()}
       </div>
+      )}
 
       {/* QUICK STOCK ADJUSTMENT MODAL (Add stock or Edit counted stock balance) */}
       {adjustModalOpen && adjustIngredient && (() => {

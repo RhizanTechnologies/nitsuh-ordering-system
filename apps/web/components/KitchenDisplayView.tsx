@@ -6,7 +6,7 @@ import { fetchApi, getSocket } from '@/lib/api';
 import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw } from 'lucide-react';
 import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
-import { Button, Badge } from '@/components/ui';
+import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 
 // Clean helpers for formatting and high-contrast badges across themes
@@ -51,6 +51,7 @@ export function KitchenDisplayView() {
   const [loadingOrderIds, setLoadingOrderIds] = useState<Record<string, boolean>>({});
   const [audioPrompt, setAudioPrompt] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [, setTick] = useState(0);
 
@@ -81,7 +82,10 @@ export function KitchenDisplayView() {
         setLastRefreshed(new Date());
       })
       .catch((err) => console.error('Failed to load kitchen orders', err))
-      .finally(() => setIsRefreshing(false));
+      .finally(() => {
+        setIsRefreshing(false);
+        setInitialLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -257,6 +261,8 @@ export function KitchenDisplayView() {
         </div>
       </div>
 
+      <TopRefreshBar active={isRefreshing && !initialLoading} />
+
       {/* Floating In-App Toast Notification */}
       {toastError && (
         <div className="mx-3 mt-2 p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-xs text-rose-800 shadow-md relative z-20 animate-in slide-in-from-top-2">
@@ -273,7 +279,11 @@ export function KitchenDisplayView() {
         </div>
       )}
 
-      {/* Mobile & Tablet Stage Switcher (<lg): Clean Equal Grid Tabs */}
+      {initialLoading && orders.length === 0 ? (
+        <KdsBoardSkeleton />
+      ) : (
+        <>
+          {/* Mobile & Tablet Stage Switcher (<lg): Clean Equal Grid Tabs */}
       <div className="lg:hidden grid grid-cols-3 p-1 bg-white border border-stone-200/90 rounded-2xl mx-3 sm:mx-5 mt-2.5 mb-1 gap-1 sm:gap-1.5 flex-shrink-0 shadow-2xs">
         <button
           onClick={() => setMobileTab('NEW')}
@@ -666,6 +676,8 @@ export function KitchenDisplayView() {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* Quick 6-Second Undo Toast */}
       {undoToast && (

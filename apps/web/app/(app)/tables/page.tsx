@@ -23,6 +23,7 @@ import {
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 
 export default function TablesPage() {
   const { currentUser } = useAppStore();
@@ -421,6 +422,10 @@ export default function TablesPage() {
         </div>
 
         {/* Floor Plan Cards Grid */}
+        <TopRefreshBar active={loading && tablesList.length > 0} />
+        {loading && tablesList.length === 0 ? (
+          <CardGridSkeleton variant="table" count={8} />
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredTables.map((tableItem) => {
             const isEditing = editingTableId === tableItem.id;
@@ -636,6 +641,7 @@ export default function TablesPage() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Modern In-App Confirmation Modal for Table Deletion */}

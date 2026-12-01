@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 
 export function ProductManagementView() {
   const { t, lang } = useTranslation();
@@ -787,6 +788,7 @@ export function ProductManagementView() {
       {/* TAB 1 CONTENT: PRODUCTS STUDIO (GRID / LIST) */}
       {activeTab === 'products' && (
         <div className="space-y-4">
+          <TopRefreshBar active={loading && items.length > 0} />
           {/* View Mode Switcher & Stats Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-100/60 border border-stone-200/80 p-3 rounded-2xl">
             <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-xl w-fit">
@@ -832,6 +834,9 @@ export function ProductManagementView() {
 
           {/* VIEW MODE 1: 1 PER ROW (CLEAN LIST VIEW) */}
           {viewMode === 'list' && (
+            loading && items.length === 0 ? (
+              <CardGridSkeleton variant="list" count={6} />
+            ) : (
             <div className="space-y-2.5">
               {paginatedItems.length === 0 ? (
                 <div className="py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
@@ -895,10 +900,14 @@ export function ProductManagementView() {
                 })
               )}
             </div>
+            )
           )}
 
           {/* VIEW MODE 3: GRID VIEW (CLEAN RESPONSIVE GRID) */}
           {viewMode === 'grid' && (
+            loading && items.length === 0 ? (
+              <CardGridSkeleton variant="menu" count={8} />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {paginatedItems.length === 0 ? (
                 <div className="col-span-full py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
@@ -955,6 +964,7 @@ export function ProductManagementView() {
                 })
               )}
             </div>
+            )
           )}
 
           {/* Products Pagination Bar */}

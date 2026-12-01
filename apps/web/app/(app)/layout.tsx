@@ -7,8 +7,9 @@ import { isRouteAllowed, getDefaultRouteForRole } from '@/lib/route-guard';
 import { Navbar } from '@/components/Navbar';
 import { NotificationProvider } from '@/components/NotificationProvider';
 import { fetchApi, getSocket } from '@/lib/api';
-import { ShieldAlert, ArrowRight, Loader2 } from 'lucide-react';
+import { ShieldAlert, ArrowRight } from 'lucide-react';
 import { fetchServerRolePermissions, setLocalRolePermissions } from '@/lib/permissions';
+import { AppShellSkeleton } from '@/components/ui/skeleton';
 
 export default function ProtectedAppLayout({
   children,
@@ -110,14 +111,7 @@ export default function ProtectedAppLayout({
   }, [hydrated, currentUser, pathname]);
 
   if (!hydrated || !currentUser) {
-    return (
-      <div className="min-h-screen bg-[#F8F9FA] text-stone-900 flex flex-col items-center justify-center p-4 transition-colors">
-        <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mb-3" />
-        <p className="text-xs font-semibold text-stone-600 tracking-wider font-heading">
-          Verifying station credentials...
-        </p>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   // 3. Render Access Denied Guard if user tries to manually browse to unauthorized page

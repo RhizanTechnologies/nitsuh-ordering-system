@@ -9,7 +9,7 @@ import { PaymentModal } from '@/components/PaymentModal';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { MenuImage } from '@/components/MenuImage';
 import { MenuItemCard } from '@/components/MenuItemCard';
-import { Button, Badge, Card, Input } from '@/components/ui';
+import { Button, Badge, Card, Input, CardGridSkeleton, StatCardsSkeleton, TopRefreshBar } from '@/components/ui';
 import {
   Search,
   Plus,
@@ -105,6 +105,7 @@ export function PosView() {
   const [incomingSlips, setIncomingSlips] = useState<any[]>([]);
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const isSubmittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -175,6 +176,7 @@ export function PosView() {
       ]);
     } finally {
       setIsRefreshing(false);
+      setInitialLoading(false);
     }
   };
 
@@ -1558,11 +1560,23 @@ export function PosView() {
         </div>
       )}
 
+      <TopRefreshBar active={isRefreshing && !initialLoading} />
+
       {/* ========================================================= */}
       {/* VIEW 1: ORDERS & BILLING COMMAND CENTER (DEFAULT / MAIN)  */}
       {/* ========================================================= */}
       {posTab === 'orders' && (
         <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 overflow-y-auto pb-24 lg:pb-6 relative z-10 no-scrollbar bg-[#F8F9FA]">
+          {initialLoading && activeOrders.length === 0 && incomingSlips.length === 0 ? (
+            <div className="space-y-4">
+              <StatCardsSkeleton
+                count={7}
+                gridClassName="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5 flex-shrink-0"
+              />
+              <CardGridSkeleton variant="order" count={6} />
+            </div>
+          ) : (
+            <>
           {/* Compact Clickable Stat Cards (Function as interactive filters) */}
           {/* Sequential workflow order: All Orders -> Pending Firing -> In Kitchen -> Ready to Serve -> Served -> Unpaid Bills -> Paid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5 mb-3 flex-shrink-0">
@@ -2373,6 +2387,8 @@ export function PosView() {
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
       )}
 
@@ -2600,6 +2616,13 @@ export function PosView() {
             </div>
 
             {/* Food Items Grid (Using shared MenuItemCard) */}
+            {initialLoading && allItems.length === 0 ? (
+              <CardGridSkeleton
+                variant="menu"
+                count={8}
+                gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4"
+              />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
               {filteredItems.map((item) => {
                 const inCart = cart.find((c) => c.menuItemId === item.id);
@@ -2624,6 +2647,7 @@ export function PosView() {
                 );
               })}
             </div>
+            )}
             {/* Generous bottom spacer for mobile/tablet to ensure separation between items, floating bill card, and bottom footer bar */}
             <div className="h-16 lg:h-6 w-full flex-shrink-0" aria-hidden="true" />
           </div>

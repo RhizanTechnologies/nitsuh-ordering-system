@@ -42,7 +42,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { StaffAvatarUploader, AVATAR_PRESETS } from './StaffAvatarUploader';
-import { Button, Badge, Input, Card } from '@/components/ui';
+import { Button, Badge, Input, Card, CardGridSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import {
@@ -1092,10 +1092,9 @@ export function StaffManagementView() {
       </div>
 
       {/* Staff Grid */}
-      {loading ? (
-        <div className="p-12 text-center text-xs font-bold text-stone-500">
-          Loading staff list...
-        </div>
+      <TopRefreshBar active={loading && staffList.length > 0} />
+      {loading && staffList.length === 0 ? (
+        <CardGridSkeleton variant="staff" count={6} />
       ) : filteredStaff.length === 0 ? (
         <div className="bg-white border border-stone-200 rounded-3xl p-8 text-center text-stone-500">
           <p className="font-bold text-sm">No staff members found matching your search.</p>
