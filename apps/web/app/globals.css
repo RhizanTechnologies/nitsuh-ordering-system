@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -10,30 +10,34 @@ html, body {
   overscroll-behavior-y: none;
 }
 
-/* Amharic (Ethiopic) Readability & Typographic Scaling */
-html[data-lang="am"] {
-  font-size: 112.5%;
-}
-
+/* Amharic (Ethiopic) Crisp Readability without zooming layout or thickening glyphs */
 html[data-lang="am"] body {
   font-family: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', Outfit, system-ui, sans-serif;
-  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: 0.01em;
 }
 
+/* Keep Ethiopic strokes crisp & clear rather than heavy/bold */
+html[data-lang="am"] .font-black,
+html[data-lang="am"] .font-extrabold {
+  font-weight: 600 !important;
+}
+
+html[data-lang="am"] .font-bold {
+  font-weight: 500 !important;
+}
+
+/* Gentle minimum legibility lift ONLY on micro sub-12px captions */
 html[data-lang="am"] .text-\[9px\],
 html[data-lang="am"] .text-\[10px\] {
-  font-size: 0.78rem !important;
+  font-size: 0.6875rem !important;
   line-height: 1.35 !important;
 }
 
 html[data-lang="am"] .text-\[11px\] {
-  font-size: 0.84rem !important;
+  font-size: 0.75rem !important;
   line-height: 1.4 !important;
-}
-
-html[data-lang="am"] .text-xs {
-  font-size: 0.875rem !important;
-  line-height: 1.45 !important;
 }
 
 /* ==========================================================================

@@ -58,14 +58,14 @@ const formatTableNumber = (tableNum?: string | null) => {
   return cleaned || s;
 };
 
-const formatTableDisplay = (tableNum?: string | null, fallback = 'Assigned') => {
-  if (!tableNum) return fallback;
-  const num = formatTableNumber(tableNum);
-  return `Table ${num}`;
-};
-
 export function PosView() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+
+  const formatTableDisplay = (tableNum?: string | null, fallback = 'Assigned') => {
+    if (!tableNum) return fallback;
+    const num = formatTableNumber(tableNum);
+    return `${t('waiter_table_label', 'Table')} ${num}`;
+  };
   const {
     currentUser,
     orderType,
@@ -481,13 +481,13 @@ export function PosView() {
 
   // Formatted date filter label for the collapsible trigger button
   const dateFilterLabel = useMemo(() => {
-    if (dateFilter === 'today') return 'Today';
-    if (dateFilter === 'yesterday') return 'Yesterday';
+    if (dateFilter === 'today') return t('pos_today', 'Today');
+    if (dateFilter === 'yesterday') return t('pos_yesterday', 'Yesterday');
     if (dateFilter === 'day_before') return dayBeforeDateLabel;
-    if (dateFilter === '3_days') return 'Past 3 Days';
-    if (dateFilter === 'all') return 'All Days';
+    if (dateFilter === '3_days') return t('pos_past_3_days', 'Past 3 Days');
+    if (dateFilter === 'all') return t('pos_all_days', 'All Days');
     if (dateFilter === 'specific') {
-      if (!customSpecificDate) return 'Specific Date';
+      if (!customSpecificDate) return t('pos_specific_date', 'Specific Date');
       try {
         const [y, m, d] = customSpecificDate.split('-').map(Number);
         return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -496,11 +496,12 @@ export function PosView() {
       }
     }
     if (dateFilter === 'range') {
-      if (!customStartDate && !customEndDate) return 'Date Range';
-      return `${customStartDate || 'Any'} → ${customEndDate || 'Any'}`;
+      if (!customStartDate && !customEndDate) return t('pos_date_range', 'Date Range');
+      const anyLabel = t('pos_any', 'Any');
+      return `${customStartDate || anyLabel} → ${customEndDate || anyLabel}`;
     }
-    return 'Filter by Date';
-  }, [dateFilter, dayBeforeDateLabel, customSpecificDate, customStartDate, customEndDate]);
+    return t('pos_filter_by_date', 'Filter by Date');
+  }, [dateFilter, dayBeforeDateLabel, customSpecificDate, customStartDate, customEndDate, lang]);
 
   // Statistics calculation for Cashier Command Center
   const pendingSlipsCount = daySlips.length;
@@ -1761,7 +1762,7 @@ export function PosView() {
                     onClick={() => setOrderFilter('ALL')}
                     className="text-[10px] font-bold text-emerald-700 hover:underline bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer"
                   >
-                    Clear Filter ({orderFilter === 'SERVED' ? 'Served' : orderFilter === 'UNPAID' ? 'Unpaid' : orderFilter === 'PAID' ? 'Paid' : orderFilter === 'PREPARING' ? 'Kitchen' : orderFilter === 'READY' ? 'Ready' : orderFilter === 'SLIPS' ? 'Pending Firing' : orderFilter}) ✕
+                    {t('pos_clear_filter', 'Clear Filter')} ({orderFilter === 'SERVED' ? t('pos_served', 'Served') : orderFilter === 'UNPAID' ? t('active_orders_unpaid', 'Unpaid') : orderFilter === 'PAID' ? t('pos_paid', 'Paid') : orderFilter === 'PREPARING' ? t('pos_in_kitchen', 'Kitchen') : orderFilter === 'READY' ? t('pos_ready_serve', 'Ready') : orderFilter === 'SLIPS' ? t('pos_pending_firing', 'Pending Firing') : orderFilter}) ✕
                   </button>
                 )}
               </div>
@@ -1777,7 +1778,7 @@ export function PosView() {
                         ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
                         : 'bg-stone-900 text-white border-stone-800 hover:bg-stone-800'
                     }`}
-                    title="Filter orders by date, specific date, or date range"
+                    title={t('pos_filter_by_date', 'Filter orders by date, specific date, or date range')}
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     <span>{dateFilterLabel}</span>
@@ -1804,9 +1805,9 @@ export function PosView() {
                         setIsDateFilterExpanded(false);
                       }}
                       className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 px-2 py-1 rounded-lg transition cursor-pointer"
-                      title="Reset to Today"
+                      title={t('pos_reset', 'Reset to Today')}
                     >
-                      Reset ✕
+                      {t('pos_reset', 'Reset')} ✕
                     </button>
                   )}
                 </div>
@@ -1817,7 +1818,7 @@ export function PosView() {
                   <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-stone-100">
                     <span className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                      Filter Orders by Date
+                      {t('pos_filter_by_date', 'Filter Orders by Date')}
                     </span>
                     <button
                       type="button"
@@ -1829,7 +1830,7 @@ export function PosView() {
                   </div>
 
                   {/* Preset Pills */}
-                  <div className="text-[10px] font-black text-stone-400 uppercase tracking-wider mb-1.5">Presets</div>
+                  <div className="text-[10px] font-black text-stone-400 uppercase tracking-wider mb-1.5">{t('pos_presets', 'Presets')}</div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-3.5">
                     <button
                       type="button"
@@ -1843,7 +1844,7 @@ export function PosView() {
                           : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
                       }`}
                     >
-                      <span>Today</span>
+                      <span>{t('pos_today', 'Today')}</span>
                       <span className="text-[10px] font-black opacity-80">{dayCounts.today.total}</span>
                     </button>
 
@@ -1859,7 +1860,7 @@ export function PosView() {
                           : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
                       }`}
                     >
-                      <span>Yesterday</span>
+                      <span>{t('pos_yesterday', 'Yesterday')}</span>
                       <span className="text-[10px] font-black opacity-80">{dayCounts.yesterday.total}</span>
                     </button>
 
@@ -1875,7 +1876,7 @@ export function PosView() {
                           : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
                       }`}
                     >
-                      <span>3 Days</span>
+                      <span>{t('pos_3_days', '3 Days')}</span>
                       <span className="text-[10px] font-black opacity-80">{dayCounts.threeDays}</span>
                     </button>
 
@@ -1891,7 +1892,7 @@ export function PosView() {
                           : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
                       }`}
                     >
-                      <span>All Days</span>
+                      <span>{t('pos_all_days', 'All Days')}</span>
                       <span className="text-[10px] font-black opacity-80">{dayCounts.all.total}</span>
                     </button>
                   </div>
@@ -1899,7 +1900,7 @@ export function PosView() {
                   {/* Specific Single Date Picker */}
                   <div className="pt-2.5 border-t border-stone-100 mb-3">
                     <label className="text-[10px] font-black text-stone-400 uppercase tracking-wider block mb-1">
-                      Pick Specific Date
+                      {t('pos_pick_specific_date', 'Pick Specific Date')}
                     </label>
                     <div className="flex items-center gap-2">
                       <input
@@ -1923,7 +1924,7 @@ export function PosView() {
                         }}
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition cursor-pointer"
                       >
-                        Apply
+                        {t('pos_apply', 'Apply')}
                       </button>
                     </div>
                   </div>
@@ -1931,11 +1932,11 @@ export function PosView() {
                   {/* Date Range Picker */}
                   <div className="pt-2.5 border-t border-stone-100">
                     <label className="text-[10px] font-black text-stone-400 uppercase tracking-wider block mb-1">
-                      Custom Date Range
+                      {t('pos_custom_date_range', 'Custom Date Range')}
                     </label>
                     <div className="grid grid-cols-2 gap-2 mb-2">
                       <div>
-                        <span className="text-[10px] text-stone-500 block mb-0.5">From</span>
+                        <span className="text-[10px] text-stone-500 block mb-0.5">{t('pos_from', 'From')}</span>
                         <input
                           type="date"
                           value={customStartDate}
@@ -1944,7 +1945,7 @@ export function PosView() {
                         />
                       </div>
                       <div>
-                        <span className="text-[10px] text-stone-500 block mb-0.5">To</span>
+                        <span className="text-[10px] text-stone-500 block mb-0.5">{t('pos_to', 'To')}</span>
                         <input
                           type="date"
                           value={customEndDate}
@@ -1963,7 +1964,7 @@ export function PosView() {
                         }}
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition cursor-pointer"
                       >
-                        Apply Range
+                        {t('pos_apply_range', 'Apply Range')}
                       </button>
                     </div>
                   </div>
@@ -2152,9 +2153,9 @@ export function PosView() {
             {filteredOrders.length === 0 ? (
               <div className="bg-white border border-stone-200/90 rounded-3xl p-12 text-center text-stone-400 shadow-xs">
                 <Receipt className="w-12 h-12 mx-auto mb-3 stroke-1 text-stone-300" />
-                <p className="text-sm font-bold text-stone-700">No orders matching this filter</p>
+                <p className="text-sm font-bold text-stone-700">{t('pos_no_orders_filter', 'No orders matching this filter')}</p>
                 <p className="text-xs mt-1 text-stone-500">
-                  Try changing your status filter or tap &quot;+ {t('pos_new_order', 'New Order')}&quot; to ring up a guest.
+                  {t('pos_no_orders_filter', 'No orders matching this filter')}
                 </p>
                 <button
                   onClick={() => {
@@ -2165,7 +2166,7 @@ export function PosView() {
                   }}
                   className="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs transition"
                 >
-                  + {t('pos_new_order', 'Create New Order')}
+                  + {t('pos_new_order', 'New Order')}
                 </button>
               </div>
             ) : (
@@ -2186,7 +2187,7 @@ export function PosView() {
                     : order.status === 'SERVED'
                     ? t('pos_served', 'Served')
                     : order.status === 'COMPLETED'
-                    ? 'Completed'
+                    ? t('pos_completed', 'Completed')
                     : order.status;
 
                   return (
@@ -2361,7 +2362,7 @@ export function PosView() {
                           ) : (
                             <span className="text-xs font-bold text-emerald-700 flex items-center gap-1 px-2.5 py-1 bg-emerald-50 rounded-lg border border-emerald-200">
                               <Check className="w-3.5 h-3.5" />
-                              <span>Settled</span>
+                              <span>{t('pos_settled', 'Settled')}</span>
                             </span>
                           )}
                         </div>
@@ -2389,7 +2390,7 @@ export function PosView() {
                 className="flex items-center gap-1.5 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white transition cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Back to Orders & Billing</span>
+                <span>{t('pos_back_orders', 'Back to Orders & Billing')}</span>
               </button>
 
               {editingSlipTarget ? (
@@ -2687,7 +2688,7 @@ export function PosView() {
               {incomingSlips.length + unpaidOrders.length}
             </span>
           )}
-          <span className="text-[10px] font-bold">Orders & Bills</span>
+          <span className="text-[10px] font-bold">{t('pos_orders_billing', 'Orders & Bills')}</span>
         </button>
 
         {/* New Order / Menu */}
@@ -2708,7 +2709,7 @@ export function PosView() {
               </span>
             )}
           </div>
-          <span className="text-[10px] font-bold">New Order</span>
+          <span className="text-[10px] font-bold">{t('pos_new_order', 'New Order')}</span>
         </button>
 
         {/* Floor Plan Tables */}
@@ -2717,7 +2718,7 @@ export function PosView() {
           className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-2xl transition cursor-pointer ${
             selectedTable ? 'text-emerald-700 font-black' : 'text-stone-500 hover:text-emerald-600'
           }`}
-          title="Open Dining Tables & Floor Plan"
+          title={t('tables_title', 'Open Dining Tables & Floor Plan')}
         >
           <div className="relative">
             <LayoutGrid className="w-5 h-5" />
@@ -2726,7 +2727,7 @@ export function PosView() {
             )}
           </div>
           <span className="text-[10px] font-bold">
-            {selectedTable ? `Table ${selectedTable}` : 'Tables'}
+            {selectedTable ? `${t('waiter_table_label', 'Table')} ${selectedTable}` : t('nav_tables', 'Tables')}
           </span>
         </button>
       </div>

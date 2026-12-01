@@ -1780,7 +1780,9 @@ export function WaiterPadView() {
         >
           <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
           <span className="text-[9px] sm:text-[10px] font-black text-stone-900 truncate max-w-[68px] sm:max-w-none">
-            {orderType === 'DINE_IN' ? `Table ${waiterTable ? formatTableNumber(waiterTable).split('-')[0].trim() : '—'}` : t('waiter_takeaway')}
+            {orderType === 'DINE_IN'
+              ? `${t('waiter_table_label', 'Table')} ${waiterTable ? formatTableNumber(waiterTable).split('-')[0].trim() : '—'}`
+              : t('waiter_takeaway')}
           </span>
         </button>
 
@@ -1851,7 +1853,7 @@ export function WaiterPadView() {
           <div className="bg-white border-t border-stone-200 rounded-t-[28px] max-h-[85vh] flex flex-col p-4 shadow-2xl text-stone-900">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
-                <span className="text-xs text-stone-500 font-medium">Review Order Note</span>
+                <span className="text-xs text-stone-500 font-medium">{t('waiter_review_slip', 'Review Order Note')}</span>
                 <h3 className="text-sm font-black text-stone-900">{destinationLabel}</h3>
               </div>
               <button
@@ -1908,12 +1910,12 @@ export function WaiterPadView() {
                     </div>
                     <div className="truncate">
                       <div className="text-xs font-black text-stone-900 truncate flex items-center gap-1.5">
-                        <span>{waiterTable ? `Table ${formatTableNumber(waiterTable)}` : 'Select Dining Table'}</span>
+                        <span>{waiterTable ? `${t('waiter_table_label', 'Table')} ${formatTableNumber(waiterTable)}` : t('waiter_select_table', 'Select Dining Table')}</span>
                         {isCurrentTableOccupied && (
                           <span className={`text-[9px] text-white px-1.5 py-0.2 rounded-full font-bold ${
                             isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600'
                           }`}>
-                            Seated
+                            {t('tables_seated', 'Seated')}
                           </span>
                         )}
                       </div>
@@ -1921,27 +1923,27 @@ export function WaiterPadView() {
                         isTableBlockedForNewOrder ? 'text-rose-700 font-bold' : 'text-stone-500'
                       }`}>
                         {selectedTableObj
-                          ? `${selectedTableObj.capacity} seats • ${
+                          ? `${selectedTableObj.capacity} ${t('tables_seats', 'seats')} • ${
                               isTableBlockedForNewOrder
-                                ? 'Active Bill (Seated - Locked)'
+                                ? t('waiter_active_bill', 'Active Bill (Seated - Locked)')
                                 : isCurrentTableOccupied
-                                ? 'Active Bill (Editing / Appending)'
-                                : 'Available (Open)'
+                                ? t('waiter_adding_items', 'Active Bill (Editing / Appending)')
+                                : t('waiter_available_open', 'Available (Open)')
                             }`
-                          : 'Tap to choose from floor plan'}
+                          : t('waiter_choose_floor', 'Tap to choose from floor plan')}
                       </div>
                     </div>
                   </div>
                   <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-lg text-white transition flex-shrink-0 shadow-2xs ${
                     isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600'
                   }`}>
-                    {isTableBlockedForNewOrder ? 'Pick Free Table' : 'Change Table'}
+                    {isTableBlockedForNewOrder ? t('waiter_select_table', 'Pick Free Table') : t('waiter_change_table', 'Change Table')}
                   </span>
                 </button>
               ) : (
                 <input
                   type="text"
-                  placeholder="Takeaway customer name..."
+                  placeholder={t('waiter_takeaway_placeholder', 'Takeaway customer name...')}
                   value={takeawayCustomer}
                   onChange={(e) => setTakeawayCustomer(e.target.value)}
                   className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-medium text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1952,7 +1954,7 @@ export function WaiterPadView() {
             <div className="py-2.5">
               <input
                 type="text"
-                placeholder="Special notes (e.g. Less sugar, extra hot)..."
+                placeholder={t('waiter_special_notes', 'Special notes (e.g. Less sugar, extra hot)...')}
                 value={waiterSpecialNotes}
                 onChange={(e) => setWaiterSpecialNotes(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-medium text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -2064,12 +2066,12 @@ export function WaiterPadView() {
             <div className="pt-3 border-t border-stone-200 mt-2 space-y-3">
               <div className="space-y-1 text-xs text-stone-500">
                 <div className="flex justify-between items-center">
-                  <span>Subtotal ({totalWaiterItems} items)</span>
-                  <span className="font-bold text-stone-900">{totalWaiterBase.toFixed(2)} ETB</span>
+                  <span>{t('waiter_subtotal', 'Subtotal')} ({totalWaiterItems} {t('waiter_items', 'items')})</span>
+                  <span className="font-bold text-stone-900">{totalWaiterBase.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
                 </div>
                 <div className="flex justify-between items-center pt-1 border-t border-stone-200 font-black text-sm text-stone-900">
-                  <span>Total</span>
-                  <span className="text-base text-stone-900">{totalWaiterSum.toFixed(2)} ETB</span>
+                  <span>{t('waiter_total', 'Total')}</span>
+                  <span className="text-base text-stone-900">{totalWaiterSum.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
                 </div>
               </div>
 
@@ -2084,14 +2086,14 @@ export function WaiterPadView() {
                 <Send className="w-4 h-4 text-white" />
                 <span>
                   {sending
-                    ? 'Processing...'
+                    ? t('waiter_sending', 'Sending...')
                     : editingDraftOrder
                     ? `${t('waiter_update_order', 'Update Order')} ${formatOrderNumber(editingDraftOrder.orderNumber)}`
                     : appendingOrder
-                    ? `Send Additional Items (Table ${formatTableNumber(appendingOrder.tableNumber)})`
+                    ? `${t('waiter_send_items', 'Send Items')} (${t('waiter_table_label', 'Table')} ${formatTableNumber(appendingOrder.tableNumber)})`
                     : isTableBlockedForNewOrder
-                    ? `Table ${formatTableNumber(waiterTable)} is Seated (Requires Settle Bill)`
-                    : 'Confirm & Send to Cashier'}
+                    ? `${t('waiter_table_label', 'Table')} ${formatTableNumber(waiterTable)} (${t('waiter_active_bill', 'Active Bill')})`
+                    : t('waiter_send_to_cashier', 'Confirm & Send to Cashier')}
                 </span>
               </button>
             </div>
