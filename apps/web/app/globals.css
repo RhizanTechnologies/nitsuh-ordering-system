@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,6 +8,32 @@ html, body {
   height: 100%;
   width: 100%;
   overscroll-behavior-y: none;
+}
+
+/* Amharic (Ethiopic) Readability & Typographic Scaling */
+html[data-lang="am"] {
+  font-size: 112.5%;
+}
+
+html[data-lang="am"] body {
+  font-family: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', Outfit, system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+html[data-lang="am"] .text-\[9px\],
+html[data-lang="am"] .text-\[10px\] {
+  font-size: 0.78rem !important;
+  line-height: 1.35 !important;
+}
+
+html[data-lang="am"] .text-\[11px\] {
+  font-size: 0.84rem !important;
+  line-height: 1.4 !important;
+}
+
+html[data-lang="am"] .text-xs {
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
 }
 
 /* ==========================================================================

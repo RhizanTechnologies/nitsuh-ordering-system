@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
-import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2 } from 'lucide-react';
+import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw } from 'lucide-react';
 import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge } from '@/components/ui';
@@ -50,6 +50,8 @@ export function KitchenDisplayView() {
   const [completedItemIds, setCompletedItemIds] = useState<Record<string, boolean>>({});
   const [loadingOrderIds, setLoadingOrderIds] = useState<Record<string, boolean>>({});
   const [audioPrompt, setAudioPrompt] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [, setTick] = useState(0);
 
   const toggleItemCompleted = (itemId: string) => {
@@ -69,46 +71,65 @@ export function KitchenDisplayView() {
   };
 
   const loadActiveOrders = () => {
-    fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY')
-      .then((data) => setOrders(data))
-      .catch((err) => console.error('Failed to load kitchen orders', err));
+    setIsRefreshing(true);
+    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY')
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
+          setOrders(unique);
+        }
+        setLastRefreshed(new Date());
+      })
+      .catch((err) => console.error('Failed to load kitchen orders', err))
+      .finally(() => setIsRefreshing(false));
   };
 
   useEffect(() => {
     loadActiveOrders();
 
-    const interval = setInterval(() => {
+    // Live timer tick every 1 second
+    const timerInterval = setInterval(() => {
       setTick((t) => t + 1);
     }, 1000);
 
+    // 3-minute automatic fallback refresh to support continuous kitchen operations
+    const autoRefreshInterval = setInterval(() => {
+      loadActiveOrders();
+    }, 3 * 60 * 1000);
+
     const socket = getSocket();
 
-    socket.on('order:confirmed', (newOrder) => {
+    const handleOrderConfirmed = (newOrder: any) => {
       playKitchenChime();
       setOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
-    });
+    };
 
-    socket.on('kitchen:order_status', (updatedOrder) => {
+    const handleKitchenStatus = (updatedOrder: any) => {
       setOrders((prev) => {
         if (['SERVED', 'COMPLETED', 'CANCELLED'].includes(updatedOrder.status)) {
           return prev.filter((o) => o.id !== updatedOrder.id);
         }
         return prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o));
       });
-    });
+    };
 
-    socket.on('kitchen:order_ready', (readyOrder) => {
+    const handleKitchenReady = (readyOrder: any) => {
       playReadyChime();
       setOrders((prev) =>
         prev.map((o) => (o.id === readyOrder.id ? readyOrder : o))
       );
-    });
+    };
+
+    socket.on('order:confirmed', handleOrderConfirmed);
+    socket.on('kitchen:order_status', handleKitchenStatus);
+    socket.on('kitchen:order_ready', handleKitchenReady);
 
     return () => {
-      clearInterval(interval);
-      socket.off('order:confirmed');
-      socket.off('kitchen:order_status');
-      socket.off('kitchen:order_ready');
+      clearInterval(timerInterval);
+      clearInterval(autoRefreshInterval);
+      socket.off('order:confirmed', handleOrderConfirmed);
+      socket.off('kitchen:order_status', handleKitchenStatus);
+      socket.off('kitchen:order_ready', handleKitchenReady);
     };
   }, []);
 
@@ -185,35 +206,54 @@ export function KitchenDisplayView() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans relative transition-colors">
       {/* Clean Top KDS Bar - Matching Waiter and POS Style */}
-      <div className="bg-white border-b border-stone-200/90 px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between flex-shrink-0 z-10 shadow-2xs">
-        <div className="flex items-center gap-2.5">
+      <div className="bg-white border-b border-stone-200/90 px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 flex-shrink-0 z-10 shadow-2xs">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/90 flex items-center justify-center flex-shrink-0 shadow-2xs">
             <ChefHat className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700" />
           </div>
-          <div>
-            <h2 className="text-xs sm:text-sm font-black tracking-tight text-stone-900 flex items-center gap-2">
-              <span>Kitchen Display (KDS)</span>
-              <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-black tracking-tight text-stone-900 flex items-center gap-2 truncate">
+              <span className="truncate">{t('kds_title', 'Kitchen Display (KDS)')}</span>
+              <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
                 LIVE
               </span>
             </h2>
           </div>
         </div>
 
-        {/* Live Counters (Desktop 3-column view; mobile & tablet use interactive stage bar below) */}
-        <div className="hidden lg:flex items-center gap-2 lg:gap-3 text-xs font-bold flex-shrink-0">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/90 shadow-2xs whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span>{newOrders.length} New</span>
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          {/* Live Counters (Desktop 3-column view; mobile & tablet use interactive stage bar below) */}
+          <div className="hidden lg:flex items-center gap-2 lg:gap-3 text-xs font-bold flex-shrink-0">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/90 shadow-2xs whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span>{newOrders.length} {t('kds_new_short', 'New')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200/90 shadow-2xs whitespace-nowrap">
+              <Flame className="w-3.5 h-3.5 text-orange-600" />
+              <span>{preparingOrders.length} {t('kds_cooking_short', 'Cooking')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/90 shadow-2xs whitespace-nowrap">
+              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{readyOrders.length} {t('kds_ready_short', 'Ready')}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200/90 shadow-2xs whitespace-nowrap">
-            <Flame className="w-3.5 h-3.5 text-orange-600" />
-            <span>{preparingOrders.length} Cooking</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/90 shadow-2xs whitespace-nowrap">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-            <span>{readyOrders.length} Ready</span>
-          </div>
+
+          {/* Manual Refresh + Auto 3m Indicator */}
+          <button
+            type="button"
+            onClick={() => loadActiveOrders()}
+            disabled={isRefreshing}
+            title={
+              lastRefreshed
+                ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_3m', 'Auto-refresh every 3m')} (${lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+                : `${t('kds_refresh', 'Refresh Orders')} (${t('kds_auto_3m', 'Auto-refresh 3m')})`
+            }
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 hover:text-stone-950 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-60 active:scale-95 whitespace-nowrap"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{t('kds_refresh', 'Refresh')}</span>
+            <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• 3m</span>
+          </button>
         </div>
       </div>
 
@@ -343,16 +383,16 @@ export function KitchenDisplayView() {
                     <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
                       <div>
                         {order.orderType === 'TAKEAWAY' && order.customerName && (
-                          <span>Guest: <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
+                          <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
                         )}
-                        <span>Server: <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
+                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
                       </div>
                     </div>
 
                     {/* Order Note Callout if any */}
                     {order.notes && (
                       <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">Note:</span>
+                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
                         <span className="break-words">{order.notes}</span>
                       </div>
                     )}
@@ -461,16 +501,16 @@ export function KitchenDisplayView() {
                     <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
                       <div>
                         {order.orderType === 'TAKEAWAY' && order.customerName && (
-                          <span>Guest: <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
+                          <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
                         )}
-                        <span>Server: <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
+                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
                       </div>
                     </div>
 
                     {/* Order Note Callout if any */}
                     {order.notes && (
                       <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">Note:</span>
+                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
                         <span className="break-words">{order.notes}</span>
                       </div>
                     )}
@@ -578,15 +618,15 @@ export function KitchenDisplayView() {
 
                     <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
                       <div>
-                        {order.customerName && <span>Guest: <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>}
-                        <span>Server: <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
+                        {order.customerName && <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>}
+                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
                       </div>
                     </div>
 
                     {/* Order Note Callout if any */}
                     {order.notes && (
                       <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">Note:</span>
+                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
                         <span className="break-words">{order.notes}</span>
                       </div>
                     )}

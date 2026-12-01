@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button, Badge, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 interface TablePlanModalProps {
   isOpen: boolean;
@@ -42,6 +43,7 @@ export function TablePlanModal({
   const [tablesList, setTablesList] = useState<any[]>(initialTables || []);
   const [activeTab, setActiveTab] = useState<'floor' | 'manage'>('floor');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'OCCUPIED' | 'RESERVED'>('ALL');
+  const filterTabsRef = useCenterActiveTab(statusFilter);
 
   // Form states for Add / Edit
   const [editingTableId, setEditingTableId] = useState<string | null>(null);
@@ -344,14 +346,15 @@ export function TablePlanModal({
 
         {/* Status Filters Bar */}
         <div className="flex items-center justify-between flex-wrap gap-2 mb-3 text-xs font-semibold">
-          <div className="flex items-center gap-1 overflow-x-auto pb-1 no-scrollbar">
+          <div ref={filterTabsRef} className="flex items-center gap-1 overflow-x-auto pb-1 no-scrollbar">
             {(['ALL', 'AVAILABLE', 'OCCUPIED', 'RESERVED'] as const).map((s) => (
               <Button
                 key={s}
+                data-active={statusFilter === s ? 'true' : 'false'}
                 variant={statusFilter === s ? 'success' : 'secondary'}
                 size="sm"
                 onClick={() => setStatusFilter(s)}
-                className="text-[11px]"
+                className="text-[11px] flex-shrink-0"
               >
                 {s === 'ALL'
                   ? `${t('common_all', 'All')} (${tablesList.length})`

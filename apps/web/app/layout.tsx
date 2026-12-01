@@ -39,7 +39,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
           rel="stylesheet"
         />
         <script
@@ -51,6 +51,9 @@ export default function RootLayout({
                   document.documentElement.setAttribute('data-theme', 'light');
                   document.documentElement.classList.remove('theme-dark', 'dark');
                   document.documentElement.classList.add('theme-light', 'light');
+                  var savedLang = localStorage.getItem('nitsuh_lang') === 'am' ? 'am' : 'en';
+                  document.documentElement.setAttribute('lang', savedLang);
+                  document.documentElement.setAttribute('data-lang', savedLang);
                 } catch (e) {}
               })();
             `,

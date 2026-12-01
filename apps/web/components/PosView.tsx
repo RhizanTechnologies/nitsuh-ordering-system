@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 const formatOrderNumber = (num?: string | number | null) => {
   if (!num) return '';
@@ -96,6 +97,7 @@ export function PosView() {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [allItems, setAllItems] = useState<any[]>([]);
   const [groupFilter, setGroupFilter] = useState<'ALL' | 'BURGER' | 'PIZZA' | 'CHICKEN' | 'FRIES' | 'DRINKS' | 'COFFEE' | 'BAKERY' | 'FASTING'>('ALL');
+  const categoryTabsRef = useCenterActiveTab(`${groupFilter}:${selectedCategory}`);
   const [tables, setTables] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -1456,7 +1458,7 @@ export function PosView() {
                 }`}
               >
                 <Receipt className="w-3.5 h-3.5" />
-                <span>Orders & Billing</span>
+                <span>{t('pos_orders_billing', 'Orders & Billing')}</span>
                 {(incomingSlips.length > 0 || unpaidOrders.length > 0) && (
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                     posTab === 'orders' ? 'bg-emerald-800 text-white' : 'bg-[#C11221] text-white'
@@ -1481,7 +1483,7 @@ export function PosView() {
                 title="Create New Order or browse food menu"
               >
                 <Utensils className="w-3.5 h-3.5" />
-                <span>New Order</span>
+                <span>{t('pos_new_order', 'New Order')}</span>
                 {totalCartItems > 0 && (
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full font-black bg-emerald-600 text-white">
                     {totalCartItems}
@@ -1497,7 +1499,7 @@ export function PosView() {
                 title="Open Dining Tables & Floor Plan"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-stone-600" />
-                <span>{selectedTable ? `Table ${selectedTable}` : 'Tables'}</span>
+                <span>{selectedTable ? `${t('waiter_table_label', 'Table')} ${selectedTable}` : t('nav_tables', 'Tables')}</span>
                 {selectedTable && (
                   <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
                 )}
@@ -1574,7 +1576,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  All Orders
+                  {t('pos_all_orders', 'All Orders')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-600'
@@ -1586,7 +1588,7 @@ export function PosView() {
                 {allOrdersCount}
               </div>
               <div className="text-[10px] text-stone-500 font-bold truncate">
-                {servedCount} served • {paidOrders.length} paid
+                {servedCount} {t('pos_served', 'served').toLowerCase()} • {paidOrders.length} {t('pos_paid', 'paid').toLowerCase()}
               </div>
             </div>
 
@@ -1601,7 +1603,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  Pending Firing
+                  {t('pos_pending_firing', 'Pending Firing')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   pendingSlipsCount > 0 ? 'bg-amber-500/20 text-amber-700' : 'bg-stone-100 text-stone-500'
@@ -1630,7 +1632,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  In Kitchen
+                  {t('pos_in_kitchen', 'In Kitchen')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'PREPARING' ? 'bg-blue-600 text-white' : 'bg-blue-500/15 text-blue-600'
@@ -1654,7 +1656,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  Ready to Serve
+                  {t('pos_ready_serve', 'Ready to Serve')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'READY' ? 'bg-emerald-600 text-white' : 'bg-emerald-500/15 text-emerald-600'
@@ -1678,7 +1680,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  Served
+                  {t('pos_served', 'Served')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'SERVED' ? 'bg-purple-600 text-white' : 'bg-purple-500/15 text-purple-700'
@@ -1702,7 +1704,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  Unpaid Bills
+                  {t('pos_unpaid_bills', 'Unpaid Bills')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'UNPAID' ? 'bg-rose-600 text-white' : 'bg-rose-500/15 text-rose-600'
@@ -1729,7 +1731,7 @@ export function PosView() {
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  Paid
+                  {t('pos_paid', 'Paid')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
                   orderFilter === 'PAID' ? 'bg-teal-600 text-white' : 'bg-teal-500/15 text-teal-600'
@@ -1752,7 +1754,7 @@ export function PosView() {
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <Receipt className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                 <h2 className="text-xs sm:text-sm font-black text-stone-900 uppercase tracking-tight whitespace-nowrap">
-                  Active Bills ({filteredOrders.length})
+                  {t('pos_active_bills', 'Active Bills')} ({filteredOrders.length})
                 </h2>
                 {orderFilter !== 'ALL' && (
                   <button
@@ -1975,7 +1977,7 @@ export function PosView() {
               <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search table, order #, guest..."
+                placeholder={t('pos_search_orders', 'Search table, order #, guest...')}
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-200 rounded-xl pl-9 pr-8 py-1.5 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-500"
@@ -2001,9 +2003,9 @@ export function PosView() {
                   </div>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-stone-900 flex items-center gap-2 flex-wrap">
-                      <span>Incoming Waiter Notes</span>
+                      <span>{t('pos_incoming_notes', 'Incoming Waiter Notes')}</span>
                       <span className="bg-rose-600 text-white text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-full font-black whitespace-nowrap inline-flex items-center shrink-0">
-                        {filteredSlips.length} Pending Firing
+                        {filteredSlips.length} {t('pos_pending_firing', 'Pending Firing')}
                       </span>
                     </h3>
                   </div>
@@ -2030,7 +2032,7 @@ export function PosView() {
                               </span>
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isSlipTakeaway
-                                  ? `🛍️ Takeaway (${slip.customerName || 'Guest'})`
+                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${slip.customerName || t('waiter_guest_label', 'Guest')})`
                                   : `🍽️ ${formatTableDisplay(slip.table?.tableNumber, 'Table Assigned')}`}
                               </span>
                             </div>
@@ -2045,12 +2047,12 @@ export function PosView() {
                           {/* Row 2: Status Badge + Attribution */}
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <Badge variant="amber">
-                              ⏳ Awaiting Cashier Firing
+                              {t('status_awaiting_cashier', '⏳ Awaiting Cashier Firing')}
                             </Badge>
 
                             <div className="text-[11px] text-stone-500 flex items-center gap-1.5 ml-auto">
-                              <span>Server: <strong className="text-stone-800">{slip.waiter?.name || 'Waiter'}</strong></span>
-                              {slip.customerName && <span>• Guest: <strong>{slip.customerName}</strong></span>}
+                              <span>{t('kds_server', 'Server:')} <strong className="text-stone-800">{slip.waiter?.name || t('role_waiter', 'Waiter')}</strong></span>
+                              {slip.customerName && <span>• {t('kds_guest', 'Guest:')} <strong>{slip.customerName}</strong></span>}
                             </div>
                           </div>
                         </div>
@@ -2083,7 +2085,7 @@ export function PosView() {
                               {slipNote && (
                                 <div className="mt-2.5 p-2 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
                                   <FileText className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>Note: <strong>{slipNote}</strong></span>
+                                  <span>{t('kds_note', 'Note:')} <strong>{slipNote}</strong></span>
                                 </div>
                               )}
                             </>
@@ -2104,7 +2106,7 @@ export function PosView() {
                             onClick={() => confirmWaiterSlipDirectly(slip.id)}
                           >
                             <Flame className="w-3.5 h-3.5" />
-                            <span>Fire to Kitchen</span>
+                            <span>{t('pos_fire_kitchen', 'Fire to Kitchen')}</span>
                           </Button>
 
                           <Button
@@ -2114,7 +2116,7 @@ export function PosView() {
                             title="Edit items in slip before firing"
                           >
                             <FileEdit className="w-3.5 h-3.5 text-stone-600" />
-                            <span>Edit</span>
+                            <span>{t('common_edit', 'Edit')}</span>
                           </Button>
 
                           <Button
@@ -2140,7 +2142,7 @@ export function PosView() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm sm:text-base font-black text-stone-900 dark:text-white flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-amber-500" />
-                <span>Active Bills & Tickets</span>
+                <span>{t('pos_active_bills_tickets', 'Active Bills & Tickets')}</span>
                 <span className="text-xs text-stone-500 dark:text-zinc-400 font-bold">
                   ({filteredOrders.length})
                 </span>
@@ -2152,7 +2154,7 @@ export function PosView() {
                 <Receipt className="w-12 h-12 mx-auto mb-3 stroke-1 text-stone-300" />
                 <p className="text-sm font-bold text-stone-700">No orders matching this filter</p>
                 <p className="text-xs mt-1 text-stone-500">
-                  Try changing your status filter or tap &quot;+ New Order&quot; to ring up a guest.
+                  Try changing your status filter or tap &quot;+ {t('pos_new_order', 'New Order')}&quot; to ring up a guest.
                 </p>
                 <button
                   onClick={() => {
@@ -2163,7 +2165,7 @@ export function PosView() {
                   }}
                   className="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs transition"
                 >
-                  + Create New Order
+                  + {t('pos_new_order', 'Create New Order')}
                 </button>
               </div>
             ) : (
@@ -2176,13 +2178,13 @@ export function PosView() {
 
                   const statusLabel =
                     order.status === 'CONFIRMED'
-                    ? 'In Kitchen'
+                    ? t('status_in_kitchen', 'In Kitchen')
                     : order.status === 'IN_PREPARATION'
-                    ? 'Cooking'
+                    ? t('status_cooking', 'Cooking')
                     : order.status === 'READY'
-                    ? 'Ready to Serve'
+                    ? t('status_ready_to_serve', 'Ready to Serve')
                     : order.status === 'SERVED'
-                    ? 'Served'
+                    ? t('pos_served', 'Served')
                     : order.status === 'COMPLETED'
                     ? 'Completed'
                     : order.status;
@@ -2209,7 +2211,7 @@ export function PosView() {
                               </span>
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isOrderTakeaway
-                                  ? `🛍️ Takeaway (${order.customerName || 'Guest'})`
+                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${order.customerName || t('waiter_guest_label', 'Guest')})`
                                   : `🍽️ ${formatTableDisplay(order.table?.tableNumber, 'Table Guest')}`}
                               </span>
                             </div>
@@ -2242,7 +2244,7 @@ export function PosView() {
 
                               {/* Payment Badge */}
                               <Badge variant={isPaid ? 'success' : 'destructive'}>
-                                {isPaid ? 'PAID' : 'UNPAID'}
+                                {isPaid ? t('pos_paid', 'PAID').toUpperCase() : t('active_orders_unpaid', 'UNPAID').toUpperCase()}
                               </Badge>
                             </div>
 
@@ -2250,12 +2252,12 @@ export function PosView() {
                             <div className="text-[11px] text-stone-500 flex items-center gap-1.5 ml-auto flex-wrap">
                               {order.waiter && (
                                 <span>
-                                  Server: <strong className="text-stone-800">{order.waiter.name}</strong>
+                                  {t('kds_server', 'Server:')} <strong className="text-stone-800">{order.waiter.name}</strong>
                                 </span>
                               )}
                               {order.cashier && (
                                 <span>
-                                  • Cashier: <strong className="text-stone-800">{order.cashier.name}</strong>
+                                  • {t('role_cashier', 'Cashier')}: <strong className="text-stone-800">{order.cashier.name}</strong>
                                 </span>
                               )}
                             </div>
@@ -2289,7 +2291,7 @@ export function PosView() {
                               {activeOrderNote && (
                                 <div className="mt-2.5 p-2 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
                                   <FileText className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>Note: <strong>{activeOrderNote}</strong></span>
+                                  <span>{t('kds_note', 'Note:')} <strong>{activeOrderNote}</strong></span>
                                 </div>
                               )}
                             </>
@@ -2313,7 +2315,7 @@ export function PosView() {
                               title="Edit order items (add or remove items)"
                             >
                               <FileEdit className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>Edit</span>
+                              <span>{t('common_edit', 'Edit')}</span>
                             </Button>
                           )}
 
@@ -2326,7 +2328,7 @@ export function PosView() {
                               title="Add more items to this bill"
                             >
                               <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>+ Items</span>
+                              <span>{t('waiter_add_items', '+ Items')}</span>
                             </Button>
                           )}
 
@@ -2354,7 +2356,7 @@ export function PosView() {
                               }}
                             >
                               <CreditCard className="w-3.5 h-3.5" />
-                              <span>Settle Bill</span>
+                              <span>{t('pos_settle_bill', 'Settle Bill')}</span>
                             </Button>
                           ) : (
                             <span className="text-xs font-bold text-emerald-700 flex items-center gap-1 px-2.5 py-1 bg-emerald-50 rounded-lg border border-emerald-200">
@@ -2497,9 +2499,10 @@ export function PosView() {
             </div>
 
             {/* Category Navigation Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-1 mb-3 no-scrollbar flex-shrink-0">
+            <div ref={categoryTabsRef} className="flex items-center gap-1.5 overflow-x-auto py-1 mb-3 no-scrollbar flex-shrink-0">
               <button
                 type="button"
+                data-active={groupFilter === 'ALL' && !selectedCategory ? 'true' : 'false'}
                 onClick={() => {
                   setGroupFilter('ALL');
                   setSelectedCategory('');
@@ -2511,7 +2514,7 @@ export function PosView() {
                 }`}
               >
                 <span>🍽️</span>
-                <span>All Items</span>
+                <span>{t('common_all', 'All Items')}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                   groupFilter === 'ALL' && !selectedCategory ? 'bg-emerald-800 text-white' : 'bg-stone-100 text-stone-600'
                 }`}>
@@ -2538,6 +2541,7 @@ export function PosView() {
                   <button
                     key={cat.id}
                     type="button"
+                    data-active={isActive ? 'true' : 'false'}
                     onClick={() => {
                       setGroupFilter(isActive ? 'ALL' : (cat.id as any));
                       setSelectedCategory('');
@@ -2571,6 +2575,7 @@ export function PosView() {
                     <button
                       key={c.id}
                       type="button"
+                      data-active={isSelected ? 'true' : 'false'}
                       onClick={() => {
                         setSelectedCategory(isSelected ? '' : c.id);
                         setGroupFilter('ALL' as any);

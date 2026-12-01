@@ -44,6 +44,7 @@ import {
 import { StaffAvatarUploader, AVATAR_PRESETS } from './StaffAvatarUploader';
 import { Button, Badge, Input, Card } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import {
   AppRole,
   AppPage,
@@ -162,6 +163,7 @@ export function StaffManagementView() {
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const roleTabsRef = useCenterActiveTab(roleFilter);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DISABLED'>('ALL');
 
   // View Tab: Staff Directory vs Role Permissions Matrix
@@ -1065,7 +1067,7 @@ export function StaffManagementView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+        <div ref={roleTabsRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
           {[
             { id: 'ALL', label: 'All Roles' },
             ...allRoles
@@ -1075,8 +1077,9 @@ export function StaffManagementView() {
           ].map((tab) => (
             <button
               key={tab.id}
+              data-active={roleFilter === tab.id ? 'true' : 'false'}
               onClick={() => setRoleFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 roleFilter === tab.id
                   ? 'bg-emerald-600 text-white font-black shadow-xs'
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'

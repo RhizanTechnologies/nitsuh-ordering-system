@@ -31,6 +31,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 export function ProductManagementView() {
   const { t, lang } = useTranslation();
@@ -39,6 +40,7 @@ export function ProductManagementView() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedCatId, setSelectedCatId] = useState<string>('');
+  const categoryTabsRef = useCenterActiveTab(selectedCatId);
 
   // View Mode: 'grid' | 'list'
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -710,13 +712,14 @@ export function ProductManagementView() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <div ref={categoryTabsRef} className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
               <button
+                data-active={selectedCatId === '' ? 'true' : 'false'}
                 onClick={() => {
                   setSelectedCatId('');
                   setSingleIndex(0);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border cursor-pointer ${
+                className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border cursor-pointer ${
                   selectedCatId === ''
                     ? 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs'
                     : 'bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700 hover:text-stone-950'
@@ -727,11 +730,12 @@ export function ProductManagementView() {
               {categories.map((c) => (
                 <button
                   key={c.id}
+                  data-active={selectedCatId === c.id ? 'true' : 'false'}
                   onClick={() => {
                     setSelectedCatId(c.id);
                     setSingleIndex(0);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer ${
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer ${
                     selectedCatId === c.id
                       ? 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs'
                       : 'bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700 hover:text-stone-950'

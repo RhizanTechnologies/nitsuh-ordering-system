@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 export default function TablesPage() {
   const { currentUser } = useAppStore();
@@ -30,6 +31,7 @@ export default function TablesPage() {
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'OCCUPIED' | 'RESERVED'>('ALL');
+  const filterTabsRef = useCenterActiveTab(statusFilter);
 
   // Form states for Add / Edit
   const [editingTableId, setEditingTableId] = useState<string | null>(null);
@@ -398,12 +400,13 @@ export default function TablesPage() {
         )}
 
         {/* Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div ref={filterTabsRef} className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {(['ALL', 'AVAILABLE', 'OCCUPIED', 'RESERVED'] as const).map((filter) => (
             <button
               key={filter}
+              data-active={statusFilter === filter ? 'true' : 'false'}
               onClick={() => setStatusFilter(filter)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 statusFilter === filter
                   ? 'bg-emerald-600 text-white font-black shadow-xs'
                   : 'bg-stone-100 border border-stone-200 text-stone-700 hover:bg-stone-200'

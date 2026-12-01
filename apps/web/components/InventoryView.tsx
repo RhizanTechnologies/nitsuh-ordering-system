@@ -36,11 +36,12 @@ import {
   Scale
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 export function InventoryView() {
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'catalog' | 'transfers' | 'recipes' | 'purchases' | 'wastage' | 'ledger'>('catalog');
+  const [activeTab, setActiveTab] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'purchases' | 'wastage' | 'ledger'>('catalog');
   const [locations, setLocations] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
@@ -132,6 +133,10 @@ export function InventoryView() {
   const isKitchenReceiver = role === 'KITCHEN_STOREKEEPER' || role === 'HEAD_CHEF' || role === 'OWNER';
   const isOwnerOrManager = role === 'OWNER' || role === 'MANAGER';
   const isOwner = role === 'OWNER';
+
+  const mainTabsRef = useCenterActiveTab(activeTab);
+  const recipeFilterRef = useCenterActiveTab(recipeDishFilter);
+  const ledgerFilterRef = useCenterActiveTab(ledgerTypeFilter);
 
   // Wastage form state (Supports multi-item batch selection)
   const [wasteQuantities, setWasteQuantities] = useState<Record<string, string>>({});
@@ -526,6 +531,238 @@ export function InventoryView() {
     (b: any) => Number(b.quantity) <= Number(b.ingredient?.reorderThresholdMain ?? 1000),
   ) || [];
 
+  // Role-aware low-stock ingredient list across catalog
+  const isItemLowForStore = (item: any, storeFilter: 'ALL' | 'MAIN' | 'KITCHEN') => {
+    const mainBal = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity ?? 0);
+    const kitBal = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity ?? 0);
+    const isMainLow = mainBal <= Number(item.reorderThresholdMain ?? 0);
+    const isKitLow = kitBal <= Number(item.reorderThresholdKitchen ?? 0);
+    if (storeFilter === 'MAIN') return isMainLow;
+    if (storeFilter === 'KITCHEN') return isKitLow;
+    return isMainLow || isKitLow;
+  };
+
+  const roleDefaultStoreScope: 'ALL' | 'MAIN' | 'KITCHEN' = isHeadChefOnly
+    ? 'KITCHEN'
+    : isMainStorekeeper && !isOwnerOrManager
+    ? 'MAIN'
+    : 'ALL';
+
+  const roleLowStockItems = rawIngredients.filter((item) => isItemLowForStore(item, roleDefaultStoreScope));
+
+  const renderStockCard = (item: any, effectiveStoreFilter: 'ALL' | 'MAIN' | 'KITCHEN') => {
+    const unitSym = item.baseUnit?.symbol || 'units';
+    const unitCost = Number(item.currentCostPerBaseUnit || 0);
+
+    const mainBalance = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity ?? 0);
+    const kitchenBalance = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity ?? 0);
+    const displayedQty =
+      effectiveStoreFilter === 'MAIN'
+        ? mainBalance
+        : effectiveStoreFilter === 'KITCHEN'
+        ? kitchenBalance
+        : mainBalance + kitchenBalance;
+    const displayedWorth = displayedQty * unitCost;
+
+    const isMainLow = mainBalance <= Number(item.reorderThresholdMain);
+    const isKitchenLow = kitchenBalance <= Number(item.reorderThresholdKitchen);
+    const isCardLow = isItemLowForStore(item, effectiveStoreFilter);
+
+    const showMainPanel = !isHeadChefOnly && (effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'MAIN');
+    const showKitchenPanel = effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'KITCHEN';
+
+    return (
+      <div
+        key={item.id}
+        className={`rounded-3xl p-5 flex flex-col justify-between gap-4 transition ${
+          isCardLow
+            ? 'bg-gradient-to-br from-rose-50/90 via-white to-amber-50/60 border-2 border-rose-400 shadow-sm ring-1 ring-rose-300/60'
+            : 'bg-white border border-stone-200 hover:border-emerald-300 shadow-xs'
+        }`}
+      >
+        <div>
+          {/* Card Top: Title, SKU, Category & Low-Stock Distinction Badge */}
+          <div className="flex items-start justify-between gap-2 mb-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-base sm:text-lg font-black text-stone-900 truncate" title={item.name}>
+                  {item.name}
+                </h4>
+                {isCardLow && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-600 text-white shadow-2xs flex-shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>{t('inv_low_badge', 'LOW STOCK')}</span>
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-stone-100 text-stone-700 font-mono">
+                  {item.sku || 'NO-SKU'}
+                </span>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                  {item.category || 'General'}
+                </span>
+              </div>
+            </div>
+
+            {/* Actions Menu (Edit Item Metadata Only — Deletion Disabled) */}
+            {isOwnerOrManager && (
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                  onClick={() => handleOpenEditStockItem(item)}
+                  className="p-2 bg-stone-100 hover:bg-stone-200 text-stone-700 hover:text-stone-950 rounded-xl transition cursor-pointer"
+                  title="Edit stock item details"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Base Unit & Unit Cost Badge (Cost per unit hidden for Head Chef) */}
+          <div className="flex items-center justify-between p-3 bg-stone-50 rounded-2xl border border-stone-200 my-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-stone-700">
+              <Scale className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <span>
+                {t('inv_base_unit', 'Base Unit:')}{' '}
+                <strong className="text-stone-900 font-black">
+                  {item.baseUnit?.name || unitSym} ({unitSym})
+                </strong>
+              </span>
+            </div>
+            {!isHeadChefOnly && (
+              <div className="text-right">
+                <div className="text-xs sm:text-sm font-black text-amber-800">
+                  {unitCost.toFixed(4)} ETB
+                </div>
+                <div className="text-[11px] font-semibold text-stone-500">per {unitSym}</div>
+              </div>
+            )}
+          </div>
+
+          {/* Store Balance Split with Addition & Count Adjustment */}
+          <div className={`grid gap-3 text-xs ${showMainPanel && showKitchenPanel ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+            {showMainPanel && (
+              <div
+                className={`p-3.5 rounded-2xl border flex flex-col justify-between gap-2.5 ${
+                  isMainLow ? 'bg-rose-50/90 border-rose-300' : 'bg-stone-50 border-stone-200'
+                }`}
+              >
+                <div>
+                  <div className="text-xs text-stone-600 uppercase font-extrabold flex items-center justify-between gap-1">
+                    <span>{t('inv_main_store', 'Main Store')}</span>
+                    {isMainLow && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
+                        Low
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-lg sm:text-xl font-black mt-1 ${isMainLow ? 'text-rose-700' : 'text-stone-900'}`}>
+                    {mainBalance.toLocaleString()}{' '}
+                    <span className="text-xs sm:text-sm font-bold text-stone-600">{unitSym}</span>
+                  </div>
+                  <div className="text-xs text-stone-600 font-medium mt-0.5">
+                    {t('inv_alert_cutoff', 'Alert cutoff:')} &le;{item.reorderThresholdMain}
+                  </div>
+                </div>
+
+                {isMainStorekeeper && (
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-stone-200/80">
+                    <button
+                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADD')}
+                      className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
+                      title="Add stock to Main Store"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                    <button
+                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
+                      className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
+                      title="Adjust / Edit Main Store stock count"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setBatchQuantities((prev) => ({ ...prev, [item.id]: prev[item.id] || '' }));
+                        setSendDirectModalOpen(true);
+                      }}
+                      className="flex-1 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 border border-amber-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
+                      title="Send this ingredient to Kitchen Store"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {showKitchenPanel && (
+              <div
+                className={`p-3.5 rounded-2xl border flex flex-col justify-between gap-2.5 ${
+                  isKitchenLow ? 'bg-rose-50/90 border-rose-300' : 'bg-stone-50 border-stone-200'
+                }`}
+              >
+                <div>
+                  <div className="text-xs text-stone-600 uppercase font-extrabold flex items-center justify-between gap-1">
+                    <span>{t('inv_kitchen_store', 'Kitchen Store')}</span>
+                    {isKitchenLow && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
+                        Low
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-lg sm:text-xl font-black mt-1 ${isKitchenLow ? 'text-rose-700' : 'text-stone-900'}`}>
+                    {kitchenBalance.toLocaleString()}{' '}
+                    <span className="text-xs sm:text-sm font-bold text-stone-600">{unitSym}</span>
+                  </div>
+                  <div className="text-xs text-stone-600 font-medium mt-0.5">
+                    {t('inv_alert_cutoff', 'Alert cutoff:')} &le;{item.reorderThresholdKitchen}
+                  </div>
+                </div>
+
+                {isKitchenChef && (
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-stone-200/80">
+                    <button
+                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADD')}
+                      className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
+                      title="Add stock to Kitchen Store"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                    <button
+                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
+                      className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
+                      title="Adjust / Edit Kitchen Store stock count"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Card Bottom: Total Valued Assets (hidden for Head Chef) */}
+        {!isHeadChefOnly && (
+          <div className="pt-3 border-t border-stone-200 flex items-center justify-between">
+            <div className="text-xs text-stone-600 uppercase font-bold">
+              {effectiveStoreFilter === 'MAIN'
+                ? 'Main Store Value'
+                : effectiveStoreFilter === 'KITCHEN'
+                ? 'Kitchen Store Value'
+                : t('inv_total_value', 'Total Valued Assets')}
+            </div>
+            <div className="text-sm font-black text-emerald-700">
+              {displayedWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="flex-1 flex flex-col h-[calc(100vh-65px)] overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans transition-colors">
       {/* Top Inventory Header */}
@@ -541,11 +778,15 @@ export function InventoryView() {
           </div>
         </div>
 
-        {/* Tab Controls */}
-        <div className="flex items-center gap-1.5 bg-stone-100 border border-stone-200 p-1.5 rounded-2xl overflow-x-auto no-scrollbar">
+        {/* Tab Controls (Auto-centered on selection) */}
+        <div
+          ref={mainTabsRef}
+          className="flex items-center gap-1.5 bg-stone-100 border border-stone-200 p-1.5 rounded-2xl overflow-x-auto no-scrollbar"
+        >
           <button
+            data-active={activeTab === 'catalog'}
             onClick={() => setActiveTab('catalog')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
               activeTab === 'catalog'
                 ? 'bg-emerald-600 text-white font-black shadow-xs'
                 : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
@@ -563,8 +804,31 @@ export function InventoryView() {
           </button>
 
           <button
+            data-active={activeTab === 'low_stock'}
+            onClick={() => setActiveTab('low_stock')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
+              activeTab === 'low_stock'
+                ? 'bg-rose-600 text-white font-black shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>{t('inv_low_stock_tab', 'Low Stock')}</span>
+            {roleLowStockItems.length > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                activeTab === 'low_stock'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-rose-600 text-white'
+              }`}>
+                {roleLowStockItems.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            data-active={activeTab === 'transfers'}
             onClick={() => setActiveTab('transfers')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
               activeTab === 'transfers'
                 ? 'bg-emerald-600 text-white font-black shadow-xs'
                 : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
@@ -581,8 +845,9 @@ export function InventoryView() {
 
           {isOwnerOrManager && (
             <button
+              data-active={activeTab === 'recipes'}
               onClick={() => setActiveTab('recipes')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
                 activeTab === 'recipes'
                   ? 'bg-emerald-600 text-white font-black shadow-xs'
                   : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
@@ -595,8 +860,9 @@ export function InventoryView() {
 
           {isMainStorekeeper && (
             <button
+              data-active={activeTab === 'purchases'}
               onClick={() => setActiveTab('purchases')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
                 activeTab === 'purchases'
                   ? 'bg-emerald-600 text-white font-black shadow-xs'
                   : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
@@ -609,8 +875,9 @@ export function InventoryView() {
 
           {isKitchenChef && (
             <button
+              data-active={activeTab === 'wastage'}
               onClick={() => setActiveTab('wastage')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
                 activeTab === 'wastage'
                   ? 'bg-emerald-600 text-white font-black shadow-xs'
                   : 'text-stone-700 hover:text-stone-950 hover:bg-stone-200/50'
@@ -622,8 +889,9 @@ export function InventoryView() {
           )}
 
           <button
+            data-active={activeTab === 'ledger'}
             onClick={() => setActiveTab('ledger')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
               activeTab === 'ledger'
                 ? 'bg-emerald-600 text-white font-black shadow-xs'
                 : 'text-stone-700 hover:text-stone-950 hover:bg-stone-200/50'
@@ -692,37 +960,39 @@ export function InventoryView() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {pendingKitchenReceipts.map((t) => (
+                    {pendingKitchenReceipts.map((tItem) => (
                       <div
-                        key={t.id}
-                        className="p-3.5 bg-white dark:bg-white/[0.04] border border-stone-200 dark:border-white/10 rounded-2xl flex flex-col justify-between gap-3 shadow-xs"
+                        key={tItem.id}
+                        className="p-4 bg-white border border-stone-200 rounded-2xl flex flex-col justify-between gap-3 shadow-xs"
                       >
                         <div>
-                          <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-black text-stone-900 dark:text-white">{t.transferNumber}</span>
-                            <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 px-2 py-0.5 rounded-full animate-pulse">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-black text-stone-900">{tItem.transferNumber}</span>
+                            <span className="text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full animate-pulse">
                               In-Transit
                             </span>
                           </div>
-                          <div className="text-xs text-stone-900 dark:text-zinc-300 font-semibold mb-1">
-                            {t.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
+                          <div className="text-sm text-stone-900 font-bold mb-1.5 leading-snug">
+                            {tItem.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
                           </div>
-                          <div className="text-[10px] text-stone-500 dark:text-zinc-400">
-                            Dispatched by {t.approvedBy?.name || 'Main Storekeeper'} • Notes: {t.notes || 'Direct dispatch'}
+                          <div className="text-xs sm:text-sm text-stone-700 font-medium leading-relaxed">
+                            <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-900">{tItem.approvedBy?.name || 'Main Storekeeper'}</strong></span>
+                            <span className="mx-1.5 text-stone-400">•</span>
+                            <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-800">{tItem.notes || 'Direct dispatch'}</strong></span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 pt-1">
                           <button
-                            onClick={() => handleConfirmKitchenReceipt(t.id)}
+                            onClick={() => handleConfirmKitchenReceipt(tItem.id)}
                             className="flex-1 py-2 px-3 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-black text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
                             <span>Accept & Add to Kitchen</span>
                           </button>
                           <button
-                            onClick={() => handleRejectKitchenReceipt(t.id)}
-                            className="py-2 px-3 bg-rose-50 dark:bg-rose-500/20 hover:bg-rose-100 dark:hover:bg-rose-500/30 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-500/30 font-bold text-xs rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1"
+                            onClick={() => handleRejectKitchenReceipt(tItem.id)}
+                            className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-xs rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1"
                             title="Reject delivery and return to Main Store"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -735,94 +1005,64 @@ export function InventoryView() {
                 </div>
               )}
 
-              {/* Low-stock Warning Banner */}
-              {(kitchenLowStockItems.length > 0 || (!isHeadChefOnly && mainLowStockItems.length > 0) || alerts.length > 0) && (
-                <div className="bg-amber-50/90 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 p-4 rounded-3xl space-y-3 shadow-xs">
+              {/* Simplified Low-stock Warning Banner (Total Count Only + View Redirection Button) */}
+              {roleLowStockItems.length > 0 && (
+                <div className="bg-amber-50/95 border border-amber-300 p-4 rounded-3xl shadow-xs">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
-                        <AlertTriangle className="w-4 h-4" />
+                      <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
+                        <AlertTriangle className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-stone-900 dark:text-white">
+                        <h4 className="text-sm font-black text-stone-900">
                           {isHeadChefOnly
                             ? 'Kitchen Low-Stock Alert'
                             : isMainStorekeeper && !isOwnerOrManager
                             ? 'Main Warehouse Low-Stock Alert'
-                            : 'Low-Stock Alerts'}
+                            : t('inv_low_stock', 'Low-Stock Alerts')}
                         </h4>
-                        <div className="text-xs text-stone-700 dark:text-amber-200 font-medium">
-                          {isHeadChefOnly ? (
-                            <span>
-                              <strong className="text-amber-800 dark:text-amber-400 font-black">{kitchenLowStockItems.length}</strong> below kitchen cutoff
-                            </span>
-                          ) : isMainStorekeeper && !isOwnerOrManager ? (
-                            <span>
-                              <strong className="text-amber-800 dark:text-amber-400 font-black">{mainLowStockItems.length}</strong> below warehouse cutoff
-                            </span>
-                          ) : (
-                            <span>
-                              Kitchen: <strong className="text-amber-800 dark:text-amber-400 font-black">{kitchenLowStockItems.length} low</strong> • Main: <strong className="text-amber-800 dark:text-amber-400 font-black">{mainLowStockItems.length} low</strong>
+                        <div className="text-xs sm:text-sm text-stone-700 font-medium mt-0.5">
+                          <strong className="text-rose-700 font-black">{roleLowStockItems.length}</strong>{' '}
+                          <span>{t('inv_low_stock_count_msg', 'item(s) currently below alert threshold')}</span>
+                          {isOwnerOrManager && (
+                            <span className="text-stone-500 ml-1.5">
+                              ({t('inv_kitchen_store', 'Kitchen')}: <strong className="text-stone-800">{kitchenLowStockItems.length}</strong> • {t('inv_main_store', 'Main')}: <strong className="text-stone-800">{mainLowStockItems.length}</strong>)
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    {isOwnerOrManager && (
+                    <div className="flex items-center gap-2 flex-wrap">
                       <button
-                        onClick={handleOpenThresholdModal}
-                        className="h-9 px-3.5 bg-white dark:bg-amber-500/20 hover:bg-stone-100 dark:hover:bg-amber-500/30 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs shrink-0"
+                        type="button"
+                        onClick={() => setActiveTab('low_stock')}
+                        className="h-9 px-4 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs shrink-0"
                       >
-                        <Sliders className="w-3.5 h-3.5" />
-                        <span>Set Alert Cutoffs</span>
+                        <span>{t('inv_view_low_stock', 'View')}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                  </div>
 
-                  {/* Details chip list of low items */}
-                  <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-amber-200/70 dark:border-white/10">
-                    {isHeadChefOnly
-                      ? kitchenLowStockItems.map((b: any) => (
-                          <span
-                            key={b.ingredient.id}
-                            className="bg-white dark:bg-black/30 border border-stone-200 dark:border-amber-500/30 px-2.5 py-1 rounded-xl text-[10px] text-stone-700 dark:text-zinc-300 flex items-center gap-1.5 shadow-xs"
-                          >
-                            <span className="font-bold text-stone-900 dark:text-white">{b.ingredient.name}:</span>
-                            <span className="text-amber-800 dark:text-amber-400 font-black">{b.quantity} {b.ingredient.baseUnit?.symbol}</span>
-                            <span className="text-stone-500 dark:text-zinc-500">(Cutoff: {b.ingredient.reorderThresholdKitchen} {b.ingredient.baseUnit?.symbol})</span>
-                          </span>
-                        ))
-                      : (isMainStorekeeper && !isOwnerOrManager
-                          ? mainLowStockItems
-                          : [
-                              ...kitchenLowStockItems.map((k: any) => ({ ...k, storeLabel: 'Kitchen' })),
-                              ...mainLowStockItems.map((m: any) => ({ ...m, storeLabel: 'Main' })),
-                            ]
-                        ).map((b: any, idx: number) => (
-                          <span
-                            key={`${b.ingredient.id}-${idx}`}
-                            className="bg-white dark:bg-black/30 border border-stone-200 dark:border-amber-500/30 px-2.5 py-1 rounded-xl text-[10px] text-stone-700 dark:text-zinc-300 flex items-center gap-1.5 shadow-xs"
-                          >
-                            {b.storeLabel && (
-                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${b.storeLabel === 'Kitchen' ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-400' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-400'}`}>
-                                {b.storeLabel}
-                              </span>
-                            )}
-                            <span className="font-bold text-stone-900 dark:text-white">{b.ingredient.name}:</span>
-                            <span className="text-amber-800 dark:text-amber-400 font-black">{b.quantity} {b.ingredient.baseUnit?.symbol}</span>
-                          </span>
-                        ))}
+                      {isOwnerOrManager && (
+                        <button
+                          onClick={handleOpenThresholdModal}
+                          className="h-9 px-3.5 bg-white hover:bg-stone-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs shrink-0"
+                        >
+                          <Sliders className="w-3.5 h-3.5" />
+                          <span>{t('inv_set_cutoffs', 'Set Alert Cutoffs')}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
 
               {/* Header & Controls */}
-              <div className="bg-white dark:bg-white/[0.03] backdrop-blur-md border border-stone-200 dark:border-white/10 rounded-3xl p-5 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-white/10">
+              <div className="bg-white border border-stone-200 rounded-3xl p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
                   <div>
-                    <h3 className="text-sm font-black text-stone-900 dark:text-white flex items-center gap-2 font-heading">
-                      <Boxes className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <h3 className="text-base font-black text-stone-900 flex items-center gap-2 font-heading">
+                      <Boxes className="w-4 h-4 text-emerald-600" />
                       <span>{isHeadChefOnly ? 'Kitchen Stock Catalog' : 'Stock Items Catalog'}</span>
                     </h3>
                   </div>
@@ -830,11 +1070,11 @@ export function InventoryView() {
                     {isMainStorekeeper && (
                       <button
                         onClick={() => setSendDirectModalOpen(true)}
-                        className="h-9 px-3 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-500/30 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                        className="h-9 px-3 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
                         title="Send items directly to kitchen floor"
                       >
-                        <Send className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                        <span>Send to Kitchen</span>
+                        <Send className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>{t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
                       </button>
                     )}
                     {!isHeadChefOnly && (
@@ -843,7 +1083,7 @@ export function InventoryView() {
                         className="h-9 px-3.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
                         <Truck className="w-3.5 h-3.5" />
-                        <span>PO Delivery</span>
+                        <span>{t('inv_po_delivery', 'PO Delivery')}</span>
                       </button>
                     )}
                     {isOwnerOrManager && (
@@ -852,106 +1092,134 @@ export function InventoryView() {
                         className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
                         <Plus className="w-4 h-4 stroke-[3]" />
-                        <span>New Stock Item</span>
+                        <span>{t('inv_new_stock_item', 'New Stock Item')}</span>
                       </button>
                     )}
                   </div>
                 </div>
 
                 {/* KPI Overview Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200/80 dark:border-white/5 rounded-2xl">
-                    <div className="text-[10px] font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Total Stock Items</div>
-                    <div className="text-xl font-black text-stone-900 dark:text-white mt-1">{rawIngredients.length}</div>
+                <div className={`grid gap-3 ${isHeadChefOnly ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+                  <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
+                    <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">Total Stock Items</div>
+                    <div className="text-xl font-black text-stone-900 mt-1">{rawIngredients.length}</div>
                   </div>
-                  <div className="p-3.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200/80 dark:border-white/5 rounded-2xl">
-                    <div className="text-[10px] font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Categories</div>
-                    <div className="text-xl font-black text-amber-800 dark:text-amber-400 mt-1">{categories.length - 1}</div>
+                  <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
+                    <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">Categories</div>
+                    <div className="text-xl font-black text-amber-800 mt-1">{categories.length - 1}</div>
                   </div>
-                  <div className="p-3.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200/80 dark:border-white/5 rounded-2xl">
-                    <div className="text-[10px] font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider">
-                      {effectiveStoreFilter === 'MAIN'
-                        ? 'Main Store Worth'
-                        : effectiveStoreFilter === 'KITCHEN'
-                        ? 'Kitchen Store Worth'
-                        : 'Total Asset Worth'}
+                  {!isHeadChefOnly && (
+                    <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
+                      <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">
+                        {effectiveStoreFilter === 'MAIN'
+                          ? 'Main Store Worth'
+                          : effectiveStoreFilter === 'KITCHEN'
+                          ? 'Kitchen Store Worth'
+                          : 'Total Asset Worth'}
+                      </div>
+                      <div className="text-xl font-black text-emerald-700 mt-1">
+                        {totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
+                        <span className="text-xs">ETB</span>
+                      </div>
                     </div>
-                    <div className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
-                      {totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
-                      <span className="text-xs">ETB</span>
-                    </div>
-                  </div>
-                  <div className="p-3.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200/80 dark:border-white/5 rounded-2xl">
-                    <div className="text-[10px] font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Low-Stock Warnings</div>
-                    <div className={`text-xl font-black mt-1 ${lowStockCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-stone-700 dark:text-zinc-400'}`}>
+                  )}
+                  <div
+                    onClick={() => setActiveTab('low_stock')}
+                    className="p-3.5 bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-2xl cursor-pointer transition"
+                  >
+                    <div className="text-xs font-bold text-rose-700 uppercase tracking-wider">Low-Stock Warnings</div>
+                    <div className={`text-xl font-black mt-1 ${lowStockCount > 0 ? 'text-rose-700' : 'text-stone-700'}`}>
                       {lowStockCount}
                     </div>
                   </div>
                 </div>
 
-                {/* Store Filter (All / Main / Kitchen) */}
-                {!isHeadChefOnly && (
-                  <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 w-full sm:w-fit">
-                    <button
-                      onClick={() => setCatalogStoreFilter('ALL')}
-                      className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        catalogStoreFilter === 'ALL'
-                          ? 'bg-emerald-600 text-white font-black shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      All Stores
-                    </button>
-                    <button
-                      onClick={() => setCatalogStoreFilter('MAIN')}
-                      className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        catalogStoreFilter === 'MAIN'
-                          ? 'bg-emerald-600 text-white font-black shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      Main Store
-                    </button>
-                    <button
-                      onClick={() => setCatalogStoreFilter('KITCHEN')}
-                      className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        catalogStoreFilter === 'KITCHEN'
-                          ? 'bg-emerald-600 text-white font-black shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      Kitchen Store
-                    </button>
-                  </div>
-                )}
-
-                {/* Search & Category Filter Toolbar */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-400" />
+                {/* Full-Width Search Bar + Store Filter & Category Dropdown */}
+                <div className="space-y-3">
+                  {/* Full-width Search Bar */}
+                  <div className="relative w-full">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="Search stock items by name, SKU, or category..."
+                      placeholder={t('inv_search_placeholder', 'Search stock items by name, SKU, or category...')}
                       value={catalogSearch}
                       onChange={(e) => setCatalogSearch(e.target.value)}
-                      className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                      className="w-full bg-stone-50 border border-stone-300 rounded-2xl pl-10 pr-10 py-2.5 text-sm font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                     />
-                  </div>
-                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-                    <Filter className="w-3.5 h-3.5 text-stone-400 dark:text-zinc-400 flex-shrink-0" />
-                    {categories.map((cat) => (
+                    {catalogSearch && (
                       <button
-                        key={cat}
-                        onClick={() => setCatalogCategory(cat)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                          catalogCategory === cat
-                            ? 'bg-emerald-600 text-white font-black shadow-xs'
-                            : 'bg-stone-100 text-stone-700 hover:text-stone-950 hover:bg-stone-200/60 border border-stone-200'
-                        }`}
+                        type="button"
+                        onClick={() => setCatalogSearch('')}
+                        className="p-1 text-stone-400 hover:text-stone-800 absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
                       >
-                        {cat}
+                        <X className="w-4 h-4" />
                       </button>
-                    ))}
+                    )}
+                  </div>
+
+                  {/* Store Filter Pills + Category Dropdown */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    {!isHeadChefOnly ? (
+                      <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 w-full sm:w-fit">
+                        <button
+                          onClick={() => setCatalogStoreFilter('ALL')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'ALL'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_all_stores', 'All Stores')}
+                        </button>
+                        <button
+                          onClick={() => setCatalogStoreFilter('MAIN')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'MAIN'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_main_store', 'Main Store')}
+                        </button>
+                        <button
+                          onClick={() => setCatalogStoreFilter('KITCHEN')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'KITCHEN'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_kitchen_store', 'Kitchen Store')}
+                        </button>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+
+                    {/* Category Dropdown Menu (replaces overflowing horizontal category tabs) */}
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <Filter className="w-4 h-4 text-stone-500 flex-shrink-0" />
+                      <select
+                        value={catalogCategory}
+                        onChange={(e) => setCatalogCategory(e.target.value)}
+                        aria-label="Filter by stock category"
+                        className="w-full sm:w-64 bg-stone-50 border border-stone-300 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
+                      >
+                        <option value="ALL">
+                          {t('inv_all_categories', 'All Categories')} ({rawIngredients.length})
+                        </option>
+                        {categories
+                          .filter((c) => c !== 'ALL')
+                          .map((cat) => {
+                            const count = rawIngredients.filter((i) => (i.category || 'General') === cat).length;
+                            return (
+                              <option key={cat} value={cat}>
+                                {cat} ({count})
+                              </option>
+                            );
+                          })}
+                      </select>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -959,11 +1227,11 @@ export function InventoryView() {
               {/* Stock Items Cards Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filtered.length === 0 ? (
-                  <div className="col-span-full py-12 px-6 text-center bg-white dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 rounded-3xl">
+                  <div className="col-span-full py-12 px-6 text-center bg-white border border-stone-200 rounded-3xl">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3">
                       <Boxes className="w-6 h-6" />
                     </div>
-                    <h4 className="text-sm font-bold text-stone-900 dark:text-white mb-1">No stock items match your criteria</h4>
+                    <h4 className="text-sm font-bold text-stone-900 mb-1">No stock items match your criteria</h4>
                     {isOwnerOrManager && (
                       <button
                         onClick={handleOpenCreateStockItem}
@@ -974,174 +1242,176 @@ export function InventoryView() {
                     )}
                   </div>
                 ) : (
-                  filtered.map((item) => {
-                    const unitSym = item.baseUnit?.symbol || 'units';
-                    const unitCost = Number(item.currentCostPerBaseUnit || 0);
+                  filtered.map((item) => renderStockCard(item, effectiveStoreFilter))
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
-                    const mainBalance = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity ?? 0);
-                    const kitchenBalance = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity ?? 0);
-                    const displayedQty =
-                      effectiveStoreFilter === 'MAIN'
-                        ? mainBalance
-                        : effectiveStoreFilter === 'KITCHEN'
-                        ? kitchenBalance
-                        : mainBalance + kitchenBalance;
-                    const displayedWorth = displayedQty * unitCost;
+        {/* DEDICATED LOW STOCK TAB */}
+        {activeTab === 'low_stock' && (() => {
+          const effectiveStoreFilter = isHeadChefOnly ? 'KITCHEN' : catalogStoreFilter;
+          const categories = ['ALL', ...Array.from(new Set(rawIngredients.map((i) => i.category || 'General')))];
+          const lowItemsForStore = rawIngredients.filter((item) => {
+            if (!isItemLowForStore(item, effectiveStoreFilter)) return false;
+            const matchesSearch =
+              !catalogSearch ||
+              item.name.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+              item.sku?.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+              item.category?.toLowerCase().includes(catalogSearch.toLowerCase());
+            const matchesCategory = catalogCategory === 'ALL' || (item.category || 'General') === catalogCategory;
+            return matchesSearch && matchesCategory;
+          });
 
-                    const isMainLow = mainBalance <= Number(item.reorderThresholdMain);
-                    const isKitchenLow = kitchenBalance <= Number(item.reorderThresholdKitchen);
+          return (
+            <div className="space-y-6">
+              <div className="bg-white border-2 border-rose-300 rounded-3xl p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rose-200/80">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-stone-900 flex items-center gap-2 font-heading">
+                        <span>{t('inv_low_stock_tab', 'Low Stock')}</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
+                          {lowItemsForStore.length}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-stone-600 font-medium mt-0.5">
+                        {t('inv_low_stock_count_msg', 'item(s) currently below alert threshold')}
+                      </p>
+                    </div>
+                  </div>
 
-                    const showMainPanel = !isHeadChefOnly && (effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'MAIN');
-                    const showKitchenPanel = effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'KITCHEN';
-
-                    return (
-                      <div
-                        key={item.id}
-                        className="bg-white dark:bg-white/[0.03] backdrop-blur-md border border-stone-200 dark:border-white/10 hover:border-emerald-300 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-4 transition"
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isMainStorekeeper && (
+                      <button
+                        onClick={() => setSendDirectModalOpen(true)}
+                        className="h-9 px-3 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
-                        <div>
-                          {/* Card Top: Title, SKU, Category Badge */}
-                          <div className="flex items-start justify-between gap-2 mb-2">
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-black text-stone-900 dark:text-white truncate" title={item.name}>
-                                {item.name}
-                              </h4>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-100 dark:bg-white/[0.06] text-stone-600 dark:text-zinc-400 font-mono">
-                                  {item.sku || 'NO-SKU'}
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
-                                  {item.category || 'General'}
-                                </span>
-                              </div>
-                            </div>
+                        <Send className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>{t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
+                      </button>
+                    )}
+                    {!isHeadChefOnly && (
+                      <button
+                        onClick={() => setPurchaseModalOpen(true)}
+                        className="h-9 px-3.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>{t('inv_po_delivery', 'PO Delivery')}</span>
+                      </button>
+                    )}
+                    {isOwnerOrManager && (
+                      <button
+                        onClick={handleOpenThresholdModal}
+                        className="h-9 px-3.5 bg-white hover:bg-stone-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs shrink-0"
+                      >
+                        <Sliders className="w-3.5 h-3.5" />
+                        <span>{t('inv_set_cutoffs', 'Set Alert Cutoffs')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                            {/* Actions Menu (Edit Item Metadata Only — Deletion Disabled) */}
-                            {isOwnerOrManager && (
-                              <div className="flex items-center gap-1 flex-shrink-0">
-                                <button
-                                  onClick={() => handleOpenEditStockItem(item)}
-                                  className="p-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.15] text-stone-700 dark:text-zinc-300 hover:text-stone-950 dark:hover:text-white rounded-xl transition cursor-pointer"
-                                  title="Edit stock item details"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                {/* Full-width Search Bar + Store Filter & Category Dropdown */}
+                <div className="space-y-3">
+                  <div className="relative w-full">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder={t('inv_search_placeholder', 'Search stock items by name, SKU, or category...')}
+                      value={catalogSearch}
+                      onChange={(e) => setCatalogSearch(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-300 rounded-2xl pl-10 pr-10 py-2.5 text-sm font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                    />
+                    {catalogSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCatalogSearch('')}
+                        className="p-1 text-stone-400 hover:text-stone-800 absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
 
-                          {/* Unit Cost Valuation Badge */}
-                          <div className="flex items-center justify-between p-2.5 bg-stone-50 dark:bg-black/30 rounded-2xl border border-stone-200 dark:border-white/5 my-3">
-                            <div className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-400">
-                              <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>Base Unit: <strong className="text-stone-900 dark:text-white">{item.baseUnit?.name || unitSym} ({unitSym})</strong></span>
-                            </div>
-                            <div className="text-right">
-                              <div className="text-xs font-black text-amber-800 dark:text-amber-400">
-                                {unitCost.toFixed(4)} ETB
-                              </div>
-                              <div className="text-[9px] text-stone-500 dark:text-zinc-500">per {unitSym}</div>
-                            </div>
-                          </div>
-
-                          {/* Store Balance Split with Addition & Count Adjustment */}
-                          <div className={`grid gap-2.5 text-xs ${showMainPanel && showKitchenPanel ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-                            {showMainPanel && (
-                              <div className={`p-3 rounded-2xl border flex flex-col justify-between gap-2 ${isMainLow ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30' : 'bg-stone-50 dark:bg-white/[0.02] border-stone-200 dark:border-white/5'}`}>
-                                <div>
-                                  <div className="text-[10px] text-stone-500 dark:text-zinc-400 uppercase font-bold flex items-center justify-between">
-                                    <span>Main Store</span>
-                                    {isMainLow && <span className="text-amber-800 dark:text-amber-400 font-black">Low</span>}
-                                  </div>
-                                  <div className="text-sm font-black text-stone-900 dark:text-white mt-0.5">
-                                    {mainBalance.toLocaleString()} <span className="text-[10px] text-stone-500 dark:text-zinc-400">{unitSym}</span>
-                                  </div>
-                                  <div className="text-[9px] text-stone-500 dark:text-zinc-500 mt-0.5">Alert cutoff: &le;{item.reorderThresholdMain}</div>
-                                </div>
-
-                                {isMainStorekeeper && (
-                                  <div className="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/70 dark:border-white/5">
-                                    <button
-                                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADD')}
-                                      className="flex-1 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Add stock to Main Store"
-                                    >
-                                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
-                                      className="flex-1 py-1.5 bg-stone-200/70 hover:bg-stone-200 text-stone-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-zinc-200 border border-stone-300 dark:border-white/15 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Adjust / Edit Main Store stock count"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        setBatchQuantities((prev) => ({ ...prev, [item.id]: prev[item.id] || '' }));
-                                        setSendDirectModalOpen(true);
-                                      }}
-                                      className="flex-1 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 border border-amber-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Send this ingredient to Kitchen Store"
-                                    >
-                                      <Send className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {showKitchenPanel && (
-                              <div className={`p-3 rounded-2xl border flex flex-col justify-between gap-2 ${isKitchenLow ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-300 dark:border-rose-500/30' : 'bg-stone-50 dark:bg-white/[0.02] border-stone-200 dark:border-white/5'}`}>
-                                <div>
-                                  <div className="text-[10px] text-stone-500 dark:text-zinc-400 uppercase font-bold flex items-center justify-between">
-                                    <span>Kitchen Store</span>
-                                    {isKitchenLow && <span className="text-rose-700 dark:text-rose-400 font-black">Low</span>}
-                                  </div>
-                                  <div className="text-sm font-black text-stone-900 dark:text-white mt-0.5">
-                                    {kitchenBalance.toLocaleString()} <span className="text-[10px] text-stone-500 dark:text-zinc-400">{unitSym}</span>
-                                  </div>
-                                  <div className="text-[9px] text-stone-500 dark:text-zinc-500 mt-0.5">Alert cutoff: &le;{item.reorderThresholdKitchen}</div>
-                                </div>
-
-                                {isKitchenChef && (
-                                  <div className="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/70 dark:border-white/5">
-                                    <button
-                                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADD')}
-                                      className="flex-1 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Add stock to Kitchen Store"
-                                    >
-                                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
-                                      className="flex-1 py-1.5 bg-stone-200/70 hover:bg-stone-200 text-stone-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-zinc-200 border border-stone-300 dark:border-white/15 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Adjust / Edit Kitchen Store stock count"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Card Bottom: Total Valued Assets */}
-                        <div className="pt-3 border-t border-stone-200 dark:border-white/10 flex items-center justify-between">
-                          <div className="text-[10px] text-stone-500 dark:text-zinc-400 uppercase font-bold">
-                            {effectiveStoreFilter === 'MAIN'
-                              ? 'Main Store Value'
-                              : effectiveStoreFilter === 'KITCHEN'
-                              ? 'Kitchen Store Value'
-                              : 'Total Valued Assets'}
-                          </div>
-                          <div className="text-xs font-black text-emerald-700 dark:text-emerald-400">
-                            {displayedWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
-                          </div>
-                        </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    {!isHeadChefOnly ? (
+                      <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 w-full sm:w-fit">
+                        <button
+                          onClick={() => setCatalogStoreFilter('ALL')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'ALL'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_all_stores', 'All Stores')}
+                        </button>
+                        <button
+                          onClick={() => setCatalogStoreFilter('MAIN')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'MAIN'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_main_store', 'Main Store')}
+                        </button>
+                        <button
+                          onClick={() => setCatalogStoreFilter('KITCHEN')}
+                          className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            catalogStoreFilter === 'KITCHEN'
+                              ? 'bg-emerald-600 text-white font-black shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {t('inv_kitchen_store', 'Kitchen Store')}
+                        </button>
                       </div>
-                    );
-                  })
+                    ) : (
+                      <div />
+                    )}
+
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <Filter className="w-4 h-4 text-stone-500 flex-shrink-0" />
+                      <select
+                        value={catalogCategory}
+                        onChange={(e) => setCatalogCategory(e.target.value)}
+                        aria-label="Filter low stock by category"
+                        className="w-full sm:w-64 bg-stone-50 border border-stone-300 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
+                      >
+                        <option value="ALL">
+                          {t('inv_all_categories', 'All Categories')} ({rawIngredients.length})
+                        </option>
+                        {categories
+                          .filter((c) => c !== 'ALL')
+                          .map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {lowItemsForStore.length === 0 ? (
+                  <div className="col-span-full py-12 px-6 text-center bg-white border border-stone-200 rounded-3xl">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-sm font-bold text-stone-900 mb-1">
+                      {t('inv_low_stock_empty', 'All stock items are above alert thresholds!')}
+                    </h4>
+                  </div>
+                ) : (
+                  lowItemsForStore.map((item) => renderStockCard(item, effectiveStoreFilter))
                 )}
               </div>
             </div>
@@ -1151,9 +1421,11 @@ export function InventoryView() {
         {/* TAB 3: STOCK TRANSFERS */}
         {activeTab === 'transfers' && (
           <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10 gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-3">
               <div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white font-heading">Stock Transfers Between Stores</h3>
+                <h3 className="text-base font-black text-stone-900 font-heading">
+                  {t('inv_transfers_title', 'Stock Transfers Between Stores')}
+                </h3>
               </div>
               <div className="flex items-center gap-2">
                 {isMainStorekeeper && (
@@ -1161,7 +1433,7 @@ export function InventoryView() {
                     onClick={() => setSendDirectModalOpen(true)}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5 text-stone-950" />
+                    <Send className="w-3.5 h-3.5 text-white" />
                     <span>Direct Send to Kitchen</span>
                   </button>
                 )}
@@ -1170,57 +1442,59 @@ export function InventoryView() {
 
             <div className="space-y-3">
               {transfers.length === 0 ? (
-                <div className="text-center py-12 text-stone-500 dark:text-zinc-500 text-xs">No transfer records found</div>
+                <div className="text-center py-12 text-stone-500 text-sm">No transfer records found</div>
               ) : (
-                transfers.map((t) => (
+                transfers.map((tr) => (
                   <div
-                    key={t.id}
-                    className="p-4 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/5 hover:border-amber-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
+                    key={tr.id}
+                    className="p-4 sm:p-5 bg-stone-50 border border-stone-200 hover:border-amber-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
                   >
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-bold text-stone-900 dark:text-white">{t.transferNumber}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+                        <span className="text-sm sm:text-base font-black text-stone-900">{tr.transferNumber}</span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            t.status === 'RECEIVED'
-                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30'
-                              : t.status === 'DISPATCHED'
-                              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 animate-pulse'
-                              : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/30'
+                          className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                            tr.status === 'RECEIVED'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : tr.status === 'DISPATCHED'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
+                              : 'bg-blue-100 text-blue-800 border border-blue-300'
                           }`}
                         >
-                          {t.status.replace('_', ' ')}
+                          {tr.status.replace('_', ' ')}
                         </span>
                       </div>
-                      <div className="text-xs text-stone-800 dark:text-zinc-300 font-semibold">
-                        {t.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
+                      <div className="text-sm text-stone-900 font-bold leading-snug">
+                        {tr.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
                       </div>
-                      <div className="text-[10px] text-stone-500 dark:text-zinc-400 mt-1">
-                        Dispatched by: {t.approvedBy?.name || t.requestedBy?.name} • Notes: {t.notes || 'None'}
+                      <div className="text-xs sm:text-sm text-stone-700 font-medium mt-1.5 leading-relaxed">
+                        <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-900">{tr.approvedBy?.name || tr.requestedBy?.name}</strong></span>
+                        <span className="mx-1.5 text-stone-400">•</span>
+                        <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-800">{tr.notes || 'None'}</strong></span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {t.status === 'REQUESTED' && isMainStorekeeper && (
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {tr.status === 'REQUESTED' && isMainStorekeeper && (
                         <button
-                          onClick={() => handleDispatch(t.id)}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer"
+                          onClick={() => handleDispatch(tr.id)}
+                          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer"
                         >
                           Approve & Dispatch
                         </button>
                       )}
-                      {t.status === 'DISPATCHED' && isKitchenReceiver && (
+                      {tr.status === 'DISPATCHED' && isKitchenReceiver && (
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleConfirmKitchenReceipt(t.id)}
-                            className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer"
+                            onClick={() => handleConfirmKitchenReceipt(tr.id)}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle className="w-3.5 h-3.5" />
                             <span>Accept</span>
                           </button>
                           <button
-                            onClick={() => handleRejectKitchenReceipt(t.id)}
-                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/20 dark:hover:bg-rose-500/30 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-500/30 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1"
+                            onClick={() => handleRejectKitchenReceipt(tr.id)}
+                            className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1"
                             title="Reject delivery"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -1313,10 +1587,11 @@ export function InventoryView() {
                   </div>
 
                   {/* Filter Chips */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <div ref={recipeFilterRef} className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     <button
+                      data-active={recipeDishFilter === 'ALL'}
                       onClick={() => setRecipeDishFilter('ALL')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'ALL'
                           ? 'bg-emerald-600 text-white font-black'
                           : 'bg-stone-100 text-stone-600 hover:text-stone-950'
@@ -1325,8 +1600,9 @@ export function InventoryView() {
                       All ({menuItems.length})
                     </button>
                     <button
+                      data-active={recipeDishFilter === 'MISSING'}
                       onClick={() => setRecipeDishFilter('MISSING')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'MISSING'
                           ? 'bg-emerald-600 text-white font-black'
                           : 'bg-stone-100 text-stone-600 hover:text-stone-950'
@@ -1335,8 +1611,9 @@ export function InventoryView() {
                       Needs Recipe ({itemsWithoutRecipe.length})
                     </button>
                     <button
+                      data-active={recipeDishFilter === 'CONFIGURED'}
                       onClick={() => setRecipeDishFilter('CONFIGURED')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'CONFIGURED'
                           ? 'bg-emerald-600 text-white font-black'
                           : 'bg-stone-100 text-stone-600 hover:text-stone-950'
@@ -1813,7 +2090,7 @@ export function InventoryView() {
 
               {/* Filter Strip: Type buttons & Search Input */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+                <div ref={ledgerFilterRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
                   {[
                     { id: 'ALL', label: 'All Events' },
                     { id: 'PRODUCTION_CONSUMPTION', label: '🍳 Kitchen Production' },
@@ -1824,11 +2101,12 @@ export function InventoryView() {
                   ].map((f) => (
                     <button
                       key={f.id}
+                      data-active={ledgerTypeFilter === f.id}
                       onClick={() => {
                         setLedgerTypeFilter(f.id);
                         setLedgerPage(1);
                       }}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer text-xs ${
+                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer text-xs flex-shrink-0 ${
                         ledgerTypeFilter === f.id
                           ? 'bg-emerald-600 text-white font-black shadow-xs'
                           : 'bg-stone-100 border border-stone-200 text-stone-700 hover:text-stone-950'

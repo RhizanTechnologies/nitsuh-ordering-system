@@ -265,6 +265,24 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // POS View
     pos_terminal: 'POS Terminal & Cashier',
+    pos_orders_billing: 'Orders & Billing',
+    pos_new_order: 'New Order',
+    pos_all_orders: 'All Orders',
+    pos_pending_firing: 'Pending Firing',
+    pos_in_kitchen: 'In Kitchen',
+    pos_ready_serve: 'Ready to Serve',
+    pos_served: 'Served',
+    pos_unpaid_bills: 'Unpaid Bills',
+    pos_paid: 'Paid',
+    pos_active_bills: 'Active Bills',
+    pos_active_bills_tickets: 'Active Bills & Tickets',
+    pos_incoming_notes: 'Incoming Waiter Notes',
+    pos_fire_kitchen: 'Fire to Kitchen',
+    pos_settle_bill: 'Settle Bill',
+    pos_today: 'Today',
+    pos_yesterday: 'Yesterday',
+    pos_all_days: 'All Days',
+    pos_search_orders: 'Search table, order #, guest...',
     pos_tender: 'Process Tender',
     pos_cash: 'Cash',
     pos_telebirr: 'Telebirr',
@@ -289,18 +307,29 @@ export const translations: Record<Language, Record<string, string>> = {
     pos_cash_tendered: 'Cash Tendered',
 
     // Kitchen Display System (KDS)
-    kds_title: 'Kitchen Display System (KDS)',
+    kds_title: 'Kitchen Display (KDS)',
     kds_live_orders: 'Live Kitchen Orders',
     kds_sound_enable: 'Enable Kitchen Chime',
     kds_new_orders: 'New Orders',
+    kds_new_tickets: 'New Tickets',
     kds_cooking: 'In Preparation',
+    kds_cooking_brewing: 'Cooking / Brewing',
     kds_ready: 'Ready to Serve',
-    kds_start_cooking: 'Start Cooking',
+    kds_ready_service: 'Ready for Service',
+    kds_new_short: 'New',
+    kds_cooking_short: 'Cooking',
+    kds_ready_short: 'Ready',
+    kds_start_cooking: 'Accept & Start Prep',
     kds_mark_ready: 'Mark Ready to Serve',
     kds_recall: 'Undo / Recall',
-    kds_bump: 'Serve Order',
-    kds_all_clear: 'All Orders Clear!',
+    kds_bump: 'Delivered & Served',
+    kds_all_clear: 'Kitchen is all clear',
     kds_awaiting_orders: 'No pending food tickets in this section.',
+    kds_refresh: 'Refresh',
+    kds_auto_3m: 'Auto-refresh every 3m',
+    kds_server: 'Server:',
+    kds_guest: 'Guest:',
+    kds_note: 'Note:',
     kds_timer_warning: 'Warning (> 15m)',
     kds_timer_delayed: 'Delayed (> 25m)',
     kds_timer_normal: 'Normal',
@@ -349,23 +378,40 @@ export const translations: Record<Language, Record<string, string>> = {
     tables_add_order: 'Add Order',
 
     // Inventory & Stock
-    inv_title: 'Inventory & Stock Management',
+    inv_title: 'Inventory & Stock',
     inv_subtitle: 'Manage ingredients, stock levels, transfers, and track ledger events',
-    inv_catalog: 'Stock Balances',
-    inv_transfers: 'Stock Transfers',
-    inv_wastage: 'Record Wastage',
-    inv_ledger: 'Transaction Ledger',
-    inv_recipes: 'Menu Recipes',
-    inv_suppliers: 'Suppliers & POs',
+    inv_catalog: 'Catalog',
+    inv_low_stock_tab: 'Low Stock',
+    inv_transfers: 'Transfers',
+    inv_wastage: 'Wastage',
+    inv_ledger: 'Ledger',
+    inv_recipes: 'Recipes',
+    inv_suppliers: 'Suppliers',
     inv_quick_adjust: 'Adjust Stock',
     inv_transfer_dispatch: 'Dispatch Transfer',
     inv_transfer_receive: 'Receive Transfer',
     inv_main_store: 'Main Store',
     inv_kitchen_store: 'Kitchen Store',
+    inv_all_stores: 'All Stores',
+    inv_all_categories: 'All Categories',
+    inv_search_placeholder: 'Search stock items by name, SKU, or category...',
+    inv_base_unit: 'Base Unit:',
+    inv_alert_cutoff: 'Alert cutoff:',
+    inv_low_badge: 'LOW STOCK',
+    inv_view_low_stock: 'View',
+    inv_low_stock_count_msg: 'item(s) currently below alert threshold',
+    inv_low_stock_empty: 'All stock items are above alert thresholds!',
+    inv_send_to_kitchen: 'Send to Kitchen',
+    inv_po_delivery: 'PO Delivery',
+    inv_new_stock_item: 'New Stock Item',
+    inv_set_cutoffs: 'Set Alert Cutoffs',
+    inv_transfers_title: 'Stock Transfers Between Stores',
+    inv_dispatched_by: 'Dispatched by:',
+    inv_notes: 'Notes:',
     inv_unit_cost: 'Unit Cost',
-    inv_total_value: 'Total Value',
+    inv_total_value: 'Total Valued Assets',
     inv_current_balance: 'Current Balance',
-    inv_low_stock: 'Low Stock Alert',
+    inv_low_stock: 'Low-Stock Alerts',
 
     // Staff Management
     staff_title: 'Staff Management & Team',
@@ -692,6 +738,24 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // POS View
     pos_terminal: 'የካሸር ተርሚናል',
+    pos_orders_billing: 'ትዕዛዞች እና ክፍያ',
+    pos_new_order: 'አዲስ ትዕዛዝ',
+    pos_all_orders: 'ሁሉም ትዕዛዞች',
+    pos_pending_firing: 'ለማብሰያ የሚጠብቁ',
+    pos_in_kitchen: 'በማብሰያ ውስጥ',
+    pos_ready_serve: 'ለማቅረብ ዝግጁ',
+    pos_served: 'የቀረቡ',
+    pos_unpaid_bills: 'ያልተከፈሉ ሂሳቦች',
+    pos_paid: 'የተከፈሉ',
+    pos_active_bills: 'ንቁ ሂሳቦች',
+    pos_active_bills_tickets: 'ንቁ ሂሳቦች እና ትዕዛዞች',
+    pos_incoming_notes: 'ከአስተናጋጅ የመጡ ትዕዛዞች',
+    pos_fire_kitchen: 'ወደ ማብሰያ ላክ',
+    pos_settle_bill: 'ሂሳብ አጠናቅቅ',
+    pos_today: 'ዛሬ',
+    pos_yesterday: 'ትናንት',
+    pos_all_days: 'ሁሉም ቀናት',
+    pos_search_orders: 'ጠረጴዛ፣ ትዕዛዝ #፣ እንግዳ ፈልግ...',
     pos_tender: 'ክፍያ ተቀበል',
     pos_cash: 'ጥሬ ገንዘብ',
     pos_telebirr: 'ቴሌብር',
@@ -720,14 +784,25 @@ export const translations: Record<Language, Record<string, string>> = {
     kds_live_orders: 'የቀጥታ ኩሽና ትዕዛዞች',
     kds_sound_enable: 'የድምፅ ማስጠንቀቂያ አብራ',
     kds_new_orders: 'አዲስ ትዕዛዞች',
+    kds_new_tickets: 'አዲስ ትኬቶች',
     kds_cooking: 'በመዘጋጀት ላይ',
-    kds_ready: 'የደረሱ / ዝግጁ',
+    kds_cooking_brewing: 'በመዘጋጀት ላይ / መፍላት',
+    kds_ready: 'ለማቅረብ ዝግጁ',
+    kds_ready_service: 'ለአገልግሎት ዝግጁ',
+    kds_new_short: 'አዲስ',
+    kds_cooking_short: 'በመዘጋጀት',
+    kds_ready_short: 'ዝግጁ',
     kds_start_cooking: 'ማዘጋጀት ጀምር',
-    kds_mark_ready: 'ተጠናቋል / ዝግጁ አድርግ',
+    kds_mark_ready: 'ዝግጁ አድርግ',
     kds_recall: 'መልስ / አውጣ',
-    kds_bump: 'ትዕዛዝ አቅርብ',
+    kds_bump: 'ቀርቧል / ተሰጥቷል',
     kds_all_clear: 'ሁሉም ትዕዛዞች ተጠናቀዋል!',
     kds_awaiting_orders: 'በዚህ ክፍል የሚጠበቅ ትዕዛዝ የለም።',
+    kds_refresh: 'አድስ',
+    kds_auto_3m: 'በየ3 ደቂቃ በራሱ ይታደሳል',
+    kds_server: 'አስተናጋጅ:',
+    kds_guest: 'እንግዳ:',
+    kds_note: 'ማስታወሻ:',
     kds_timer_warning: 'ማስጠንቀቂያ (> 15ደ)',
     kds_timer_delayed: 'ዘግይቷል (> 25ደ)',
     kds_timer_normal: 'መደበኛ',
@@ -778,21 +853,38 @@ export const translations: Record<Language, Record<string, string>> = {
     // Inventory & Stock
     inv_title: 'እቃ ግምጃ ቤት እና ክምችት',
     inv_subtitle: 'የግብአት ክምችት፣ ዝውውር፣ ብክነት እና የሂሳብ መዝገብ ማስተዳደሪያ',
-    inv_catalog: 'የእቃ ክምችት መጠን',
-    inv_transfers: 'የእቃ ዝውውር',
-    inv_wastage: 'ብክነት መዝግብ',
-    inv_ledger: 'የግብይት መዝገብ',
-    inv_recipes: 'የምግብ አዘገጃጀት',
-    inv_suppliers: 'አቅራቢዎች እና ግዢዎች',
+    inv_catalog: 'የእቃ ዝርዝር',
+    inv_low_stock_tab: 'ያለቀ / አነስተኛ ክምችት',
+    inv_transfers: 'ዝውውር',
+    inv_wastage: 'ብክነት',
+    inv_ledger: 'መዝገብ',
+    inv_recipes: 'አዘገጃጀት',
+    inv_suppliers: 'አቅራቢዎች',
     inv_quick_adjust: 'ክምችት አስተካክል',
     inv_transfer_dispatch: 'እቃ ላክ',
     inv_transfer_receive: 'እቃ ተቀበል',
     inv_main_store: 'ዋና እቃ ግምጃ ቤት',
     inv_kitchen_store: 'የኩሽና እቃ ግምጃ ቤት',
+    inv_all_stores: 'ሁሉም ግምጃ ቤቶች',
+    inv_all_categories: 'ሁሉም ምድቦች',
+    inv_search_placeholder: 'እቃዎችን በስም፣ በመለያ ኮድ ወይም በምድብ ፈልግ...',
+    inv_base_unit: 'መለኪያ:',
+    inv_alert_cutoff: 'የማስጠንቀቂያ ገደብ:',
+    inv_low_badge: 'አነስተኛ ክምችት',
+    inv_view_low_stock: 'ተመልከት',
+    inv_low_stock_count_msg: 'እቃዎች ከተቀመጠው የማስጠንቀቂያ መጠን በታች ናቸው',
+    inv_low_stock_empty: 'ሁሉም እቃዎች በቂ ክምችት ላይ ናቸው!',
+    inv_send_to_kitchen: 'ወደ ኩሽና ላክ',
+    inv_po_delivery: 'ግዢ ተቀበል',
+    inv_new_stock_item: 'አዲስ እቃ ጨምር',
+    inv_set_cutoffs: 'የማስጠንቀቂያ ገደብ አዘጋጅ',
+    inv_transfers_title: 'በግምጃ ቤቶች መካከል የተደረጉ ዝውውሮች',
+    inv_dispatched_by: 'የላከው:',
+    inv_notes: 'ማስታወሻ:',
     inv_unit_cost: 'የአንዱ ዋጋ',
-    inv_total_value: 'ጠቅላላ ዋጋ',
+    inv_total_value: 'ጠቅላላ የንብረት ዋጋ',
     inv_current_balance: 'ያለ ክምችት መጠን',
-    inv_low_stock: 'እያለቀ ያለ እቃ ማስጠንቀቂያ',
+    inv_low_stock: 'የአነስተኛ ክምችት ማስጠንቀቂያ',
 
     // Staff Management
     staff_title: 'የሰራተኞች አስተዳደር',
@@ -871,9 +963,17 @@ export function getLanguage(): Language {
   return saved === 'am' ? 'am' : 'en';
 }
 
+function syncDocumentLanguage(lang: Language) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('lang', lang);
+    document.documentElement.setAttribute('data-lang', lang);
+  }
+}
+
 export function setLanguage(lang: Language) {
   if (typeof window !== 'undefined') {
     localStorage.setItem(LANG_STORAGE_KEY, lang);
+    syncDocumentLanguage(lang);
     window.dispatchEvent(new CustomEvent('nitsuh_lang_changed', { detail: lang }));
   }
 }
@@ -882,14 +982,14 @@ export function useTranslation() {
   const [lang, setLangState] = useState<Language>('en');
 
   useEffect(() => {
-    setLangState(getLanguage());
+    const initial = getLanguage();
+    setLangState(initial);
+    syncDocumentLanguage(initial);
 
     const handleLangChange = (e: any) => {
-      if (e.detail) {
-        setLangState(e.detail);
-      } else {
-        setLangState(getLanguage());
-      }
+      const next = (e.detail === 'am' ? 'am' : e.detail === 'en' ? 'en' : getLanguage()) as Language;
+      setLangState(next);
+      syncDocumentLanguage(next);
     };
 
     window.addEventListener('nitsuh_lang_changed', handleLangChange);

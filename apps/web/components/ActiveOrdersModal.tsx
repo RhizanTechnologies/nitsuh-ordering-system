@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button, Badge, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 interface ActiveOrdersModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export function ActiveOrdersModal({
 }: ActiveOrdersModalProps) {
   const { t, lang } = useTranslation();
   const [filter, setFilter] = useState<'ALL' | 'DINE_IN' | 'TAKEAWAY' | 'UNPAID' | 'READY'>('ALL');
+  const filterTabsRef = useCenterActiveTab(filter);
   const [search, setSearch] = useState('');
 
   if (!isOpen) return null;
@@ -89,8 +91,10 @@ export function ActiveOrdersModal({
         {/* Filter Controls & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 flex-shrink-0">
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold">
+          <div ref={filterTabsRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold">
             <Button
+              data-active={filter === 'ALL' ? 'true' : 'false'}
+              className="flex-shrink-0"
               variant={filter === 'ALL' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setFilter('ALL')}
@@ -98,6 +102,8 @@ export function ActiveOrdersModal({
               {t('active_orders_all', 'All Active')} ({orders.length})
             </Button>
             <Button
+              data-active={filter === 'DINE_IN' ? 'true' : 'false'}
+              className="flex-shrink-0"
               variant={filter === 'DINE_IN' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setFilter('DINE_IN')}
@@ -106,6 +112,8 @@ export function ActiveOrdersModal({
               {t('active_orders_dine_in', 'Dine-In')} ({orders.filter((o) => o.orderType === 'DINE_IN').length})
             </Button>
             <Button
+              data-active={filter === 'TAKEAWAY' ? 'true' : 'false'}
+              className="flex-shrink-0"
               variant={filter === 'TAKEAWAY' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setFilter('TAKEAWAY')}
@@ -114,6 +122,8 @@ export function ActiveOrdersModal({
               {t('active_orders_takeaway', 'Takeaway')} ({orders.filter((o) => o.orderType === 'TAKEAWAY').length})
             </Button>
             <Button
+              data-active={filter === 'UNPAID' ? 'true' : 'false'}
+              className="flex-shrink-0"
               variant={filter === 'UNPAID' ? 'destructive' : 'secondary'}
               size="sm"
               onClick={() => setFilter('UNPAID')}
@@ -121,6 +131,8 @@ export function ActiveOrdersModal({
               {t('active_orders_unpaid', 'Unpaid')} ({orders.filter((o) => o.paymentStatus !== 'PAID').length})
             </Button>
             <Button
+              data-active={filter === 'READY' ? 'true' : 'false'}
+              className="flex-shrink-0"
               variant={filter === 'READY' ? 'success' : 'secondary'}
               size="sm"
               onClick={() => setFilter('READY')}
