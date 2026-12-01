@@ -455,15 +455,16 @@ export function WaiterPadView() {
     if (isSubmittingRef.current || sending || waiterCart.length === 0) return;
 
     const isTakeaway = orderType === 'TAKEAWAY';
+    const isModifyingExistingOrder = Boolean(editingDraftOrder || appendingOrder);
     const selectedTableObj = isTakeaway ? null : tables.find((t) => t.tableNumber === waiterTable);
 
-    if (!isTakeaway && (!waiterTable || !selectedTableObj)) {
+    if (!isTakeaway && !isModifyingExistingOrder && (!waiterTable || !selectedTableObj)) {
       showError('Please select a valid dining table for Dine-In orders before sending.');
       return;
     }
 
-    if (!isTakeaway && selectedTableObj.status === 'OCCUPIED') {
-      showError(`Table "${waiterTable}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
+    if (!isTakeaway && !isModifyingExistingOrder && selectedTableObj?.status === 'OCCUPIED') {
+      showError(`Table "${formatTableNumber(waiterTable)}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
       return;
     }
 
@@ -604,6 +605,8 @@ export function WaiterPadView() {
 
   const selectedTableObj = tables.find((t) => t.tableNumber === waiterTable);
   const isCurrentTableOccupied = orderType === 'DINE_IN' && selectedTableObj?.status === 'OCCUPIED';
+  // Editing an existing draft or appending to an active ticket does not require the table to be free
+  const isTableBlockedForNewOrder = isCurrentTableOccupied && !editingDraftOrder && !appendingOrder;
 
   const getCategoryIcon = (name: string) => {
     const n = name.toLowerCase();
@@ -666,7 +669,7 @@ export function WaiterPadView() {
             <div className="text-white/90">
               {readyToast.orderType === 'TAKEAWAY'
                 ? `Takeaway (${readyToast.customerName})`
-                : `Table ${readyToast.table?.tableNumber || 'Guest'}`} • Ready for serving at kitchen counter!
+                : `Table ${formatTableNumber(readyToast.table?.tableNumber) || 'Guest'}`} • Ready for serving at kitchen counter!
             </div>
           </div>
           <button
@@ -693,7 +696,7 @@ export function WaiterPadView() {
                   {t('waiter_editing_draft', 'Editing')} {formatOrderNumber(editingDraftOrder.orderNumber)}
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-stone-200">
-                  Table {editingDraftOrder.tableNumber}
+                  Table {formatTableNumber(editingDraftOrder.tableNumber)}
                 </span>
               </div>
             </div>
@@ -793,7 +796,7 @@ export function WaiterPadView() {
                   {lang === 'am' ? 'ወደ ትዕዛዝ በማከል ላይ' : 'Adding to'} {formatOrderNumber(appendingOrder.orderNumber)}
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-stone-200">
-                  Table {appendingOrder.tableNumber}
+                  Table {formatTableNumber(appendingOrder.tableNumber)}
                 </span>
               </div>
             </div>
@@ -1451,7 +1454,7 @@ export function WaiterPadView() {
                     </div>
                     <div className="truncate">
                       <div className="text-xs font-black text-stone-900 truncate">
-                        {waiterTable ? `Table ${waiterTable}` : t('waiter_select_table')}
+                        {waiterTable ? `Table ${formatTableNumber(waiterTable)}` : t('waiter_select_table')}
                       </div>
                       <div className="text-[10px] text-stone-500 font-semibold truncate">
                         {selectedTableObj
@@ -1515,7 +1518,7 @@ export function WaiterPadView() {
                     {t('waiter_editing_draft', 'Editing Draft')} {formatOrderNumber(editingDraftOrder.orderNumber)}
                   </div>
                   <div className="text-[10px] text-stone-600 font-semibold truncate">
-                    Table {editingDraftOrder.tableNumber}
+                    Table {formatTableNumber(editingDraftOrder.tableNumber)}
                   </div>
                 </div>
               </div>
@@ -1555,7 +1558,7 @@ export function WaiterPadView() {
                     Adding to {formatOrderNumber(appendingOrder.orderNumber)}
                   </div>
                   <div className="text-[10px] text-emerald-800 font-semibold truncate">
-                    Table {appendingOrder.tableNumber} • Select items to add
+                    Table {formatTableNumber(appendingOrder.tableNumber)} • Select items to add
                   </div>
                 </div>
               </div>
@@ -1685,21 +1688,21 @@ export function WaiterPadView() {
               </div>
             </div>
 
-            {isCurrentTableOccupied && (
+            {isTableBlockedForNewOrder && (
               <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-800 text-xs font-bold mb-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                 <span className="text-[11px] leading-tight">
-                  Table {waiterTable} is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be sent.
+                  Table {formatTableNumber(waiterTable)} is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be sent.
                 </span>
               </div>
             )}
 
             <button
               type="button"
-              disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && (!waiterTable || isCurrentTableOccupied))}
+              disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && !editingDraftOrder && !appendingOrder && (!waiterTable || isTableBlockedForNewOrder))}
               onClick={handleSendToCashier}
               className={`w-full py-3 text-white font-black rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:pointer-events-none ${
-                isCurrentTableOccupied ? 'bg-rose-600' : 'bg-emerald-600 hover:bg-emerald-500'
+                isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600 hover:bg-emerald-500'
               }`}
             >
               <Send className="w-4 h-4" />
@@ -1709,9 +1712,9 @@ export function WaiterPadView() {
                   : editingDraftOrder
                   ? `${t('waiter_update_order')} (${formatOrderNumber(editingDraftOrder.orderNumber)})`
                   : appendingOrder
-                  ? `Send Items (Table ${appendingOrder.tableNumber})`
-                  : isCurrentTableOccupied
-                  ? `Table ${waiterTable} is Seated (Requires Settle Bill)`
+                  ? `Send Items (Table ${formatTableNumber(appendingOrder.tableNumber)})`
+                  : isTableBlockedForNewOrder
+                  ? `Table ${formatTableNumber(waiterTable)} is Seated (Requires Settle Bill)`
                   : t('waiter_send_to_cashier')}
               </span>
             </button>
@@ -1859,7 +1862,7 @@ export function WaiterPadView() {
                   type="button"
                   onClick={() => setTableModalOpen(true)}
                   className={`w-full text-left border rounded-xl p-3 transition shadow-2xs group cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
-                    isCurrentTableOccupied
+                    isTableBlockedForNewOrder
                       ? 'bg-rose-50 border-rose-300 hover:border-rose-500'
                       : 'bg-stone-50 hover:bg-emerald-50/60 border-stone-300 hover:border-emerald-500'
                   }`}
@@ -1867,32 +1870,40 @@ export function WaiterPadView() {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                      isCurrentTableOccupied ? 'bg-rose-200/80 text-rose-800' : 'bg-emerald-100/70 text-emerald-700'
+                      isTableBlockedForNewOrder ? 'bg-rose-200/80 text-rose-800' : 'bg-emerald-100/70 text-emerald-700'
                     }`}>
                       <LayoutGrid className="w-4 h-4" />
                     </div>
                     <div className="truncate">
                       <div className="text-xs font-black text-stone-900 truncate flex items-center gap-1.5">
-                        <span>{waiterTable ? `Table ${waiterTable}` : 'Select Dining Table'}</span>
+                        <span>{waiterTable ? `Table ${formatTableNumber(waiterTable)}` : 'Select Dining Table'}</span>
                         {isCurrentTableOccupied && (
-                          <span className="text-[9px] bg-rose-600 text-white px-1.5 py-0.2 rounded-full font-bold">
+                          <span className={`text-[9px] text-white px-1.5 py-0.2 rounded-full font-bold ${
+                            isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600'
+                          }`}>
                             Seated
                           </span>
                         )}
                       </div>
                       <div className={`text-[10px] font-semibold truncate ${
-                        isCurrentTableOccupied ? 'text-rose-700 font-bold' : 'text-stone-500'
+                        isTableBlockedForNewOrder ? 'text-rose-700 font-bold' : 'text-stone-500'
                       }`}>
                         {selectedTableObj
-                          ? `${selectedTableObj.capacity} seats • ${isCurrentTableOccupied ? 'Active Bill (Seated - Locked)' : 'Available (Open)'}`
+                          ? `${selectedTableObj.capacity} seats • ${
+                              isTableBlockedForNewOrder
+                                ? 'Active Bill (Seated - Locked)'
+                                : isCurrentTableOccupied
+                                ? 'Active Bill (Editing / Appending)'
+                                : 'Available (Open)'
+                            }`
                           : 'Tap to choose from floor plan'}
                       </div>
                     </div>
                   </div>
                   <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-lg text-white transition flex-shrink-0 shadow-2xs ${
-                    isCurrentTableOccupied ? 'bg-rose-600' : 'bg-emerald-600'
+                    isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600'
                   }`}>
-                    {isCurrentTableOccupied ? 'Pick Free Table' : 'Change Table'}
+                    {isTableBlockedForNewOrder ? 'Pick Free Table' : 'Change Table'}
                   </span>
                 </button>
               ) : (
@@ -2009,11 +2020,11 @@ export function WaiterPadView() {
               ))}
             </div>
 
-            {isCurrentTableOccupied && (
+            {isTableBlockedForNewOrder && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-800 text-xs font-bold mt-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                 <span className="text-xs leading-tight">
-                  Table {waiterTable} is currently seated with an active bill. Cashier must settle the bill before a new order can be sent.
+                  Table {formatTableNumber(waiterTable)} is currently seated with an active bill. Cashier must settle the bill before a new order can be sent.
                 </span>
               </div>
             )}
@@ -2032,10 +2043,10 @@ export function WaiterPadView() {
 
               <button
                 type="button"
-                disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && (!waiterTable || isCurrentTableOccupied))}
+                disabled={waiterCart.length === 0 || sending || (orderType === 'DINE_IN' && !editingDraftOrder && !appendingOrder && (!waiterTable || isTableBlockedForNewOrder))}
                 onClick={handleSendToCashier}
                 className={`w-full py-3.5 text-white rounded-xl text-xs font-black shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:pointer-events-none ${
-                  isCurrentTableOccupied ? 'bg-rose-600' : 'bg-emerald-600'
+                  isTableBlockedForNewOrder ? 'bg-rose-600' : 'bg-emerald-600'
                 }`}
               >
                 <Send className="w-4 h-4 text-white" />
@@ -2045,9 +2056,9 @@ export function WaiterPadView() {
                     : editingDraftOrder
                     ? `${t('waiter_update_order', 'Update Order')} ${formatOrderNumber(editingDraftOrder.orderNumber)}`
                     : appendingOrder
-                    ? `Send Additional Items (Table ${appendingOrder.tableNumber})`
-                    : isCurrentTableOccupied
-                    ? `Table ${waiterTable} is Seated (Requires Settle Bill)`
+                    ? `Send Additional Items (Table ${formatTableNumber(appendingOrder.tableNumber)})`
+                    : isTableBlockedForNewOrder
+                    ? `Table ${formatTableNumber(waiterTable)} is Seated (Requires Settle Bill)`
                     : 'Confirm & Send to Cashier'}
                 </span>
               </button>
