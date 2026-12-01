@@ -886,7 +886,7 @@ export function WaiterPadView() {
       <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
         {/* COLUMN 1: LEFT VERTICAL CATEGORY SIDEBAR (Always on side across all screen sizes) */}
         {activeTab === 'menu' && (
-          <aside className="flex w-16 sm:w-20 md:w-24 bg-[#F8F9FA] border-r border-stone-200/70 py-2 sm:py-3 px-1 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 z-10 flex-col pb-44 sm:pb-48 lg:pb-8">
+          <aside className="flex w-16 sm:w-20 md:w-24 bg-[#F8F9FA] border-r border-stone-200/70 py-2 sm:py-3 px-1 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 z-10 flex-col pb-6">
             {dynamicCategoryCards.map((cat) => {
               const isActive = groupFilter === cat.id;
               const Icon = cat.icon;
@@ -1722,39 +1722,39 @@ export function WaiterPadView() {
         </aside>
       </div>
 
-      {/* MOBILE / TABLET FLOATING DOCK (Visible on < lg screens) */}
+      {/* MOBILE / TABLET FLOATING DOCK (Visible on < lg screens; stays to the right of left category sidebar on menu tab) */}
       <div
-        className={`lg:hidden fixed bottom-3 z-40 bg-white/95 backdrop-blur-md border border-stone-200 rounded-2xl p-1.5 sm:p-2 px-2 sm:px-6 shadow-xl flex items-center justify-around transition-all duration-200 ${
+        className={`lg:hidden fixed bottom-3 z-40 bg-white/95 backdrop-blur-md border border-stone-200 rounded-2xl p-1.5 sm:p-2 px-1 sm:px-4 shadow-xl flex items-center justify-around gap-0.5 transition-all duration-200 ${
           activeTab === 'menu'
-            ? 'left-3 right-3 sm:left-6 sm:right-6 md:left-[6.5rem] md:right-6'
+            ? 'left-[4.5rem] right-2.5 sm:left-[5.75rem] sm:right-4 md:left-[6.5rem] md:right-6'
             : 'left-3 right-3 sm:left-6 sm:right-6'
         }`}
       >
         <button
           onClick={() => setActiveTab('menu')}
-          className={`flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1.5 sm:px-3 rounded-xl transition cursor-pointer ${
+          className={`flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1 sm:px-3 rounded-xl transition cursor-pointer min-w-0 ${
             activeTab === 'menu' ? 'text-emerald-600 font-black' : 'text-stone-500'
           }`}
         >
           <Utensils className="w-4 h-4 sm:w-5 sm:h-5" />
-          <span className="text-[10px] font-bold">{t('waiter_menu_tab')}</span>
+          <span className="text-[9px] sm:text-[10px] font-bold truncate">{t('waiter_menu_tab')}</span>
         </button>
 
         {/* Quick Table / Floor Plan Selector in Mobile Dock */}
         <button
           onClick={() => setTableModalOpen(true)}
-          className="flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1.5 sm:px-3 rounded-xl text-stone-600 hover:text-emerald-600 transition cursor-pointer"
+          className="flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1 sm:px-3 rounded-xl text-stone-600 hover:text-emerald-600 transition cursor-pointer min-w-0"
           title="Change Table or View Floor Plan"
         >
           <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-          <span className="text-[10px] font-black text-stone-900 truncate max-w-[85px] sm:max-w-none">
-            {orderType === 'DINE_IN' ? `Table ${waiterTable ? waiterTable.split('-')[0].trim() : '—'}` : t('waiter_takeaway')}
+          <span className="text-[9px] sm:text-[10px] font-black text-stone-900 truncate max-w-[68px] sm:max-w-none">
+            {orderType === 'DINE_IN' ? `Table ${waiterTable ? formatTableNumber(waiterTable).split('-')[0].trim() : '—'}` : t('waiter_takeaway')}
           </span>
         </button>
 
         <button
           onClick={() => setShowMobileDrawer(true)}
-          className="relative flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1.5 sm:px-3 rounded-xl text-stone-500 hover:text-emerald-600 transition cursor-pointer"
+          className="relative flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1 sm:px-3 rounded-xl text-stone-500 hover:text-emerald-600 transition cursor-pointer min-w-0"
         >
           <div className="relative">
             <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-stone-600" />
@@ -1764,30 +1764,30 @@ export function WaiterPadView() {
               </span>
             )}
           </div>
-          <span className="text-[10px] font-bold whitespace-nowrap">{t('waiter_review_slip')}</span>
+          <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">{t('waiter_review_slip')}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('tracker')}
-          className={`relative flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1.5 sm:px-3 rounded-xl transition cursor-pointer ${
+          className={`relative flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1 sm:px-3 rounded-xl transition cursor-pointer min-w-0 ${
             activeTab === 'tracker' ? 'text-emerald-600 font-black' : 'text-stone-500'
           }`}
         >
           <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
           {inFlightOrders.length > 0 && (
             <span
-              className={`absolute top-0 right-3 w-2 h-2 rounded-full ${
+              className={`absolute top-0 right-2 sm:right-3 w-2 h-2 rounded-full ${
                 delayedOrders.length > 0 ? 'bg-rose-500' : 'bg-emerald-500'
               }`}
             />
           )}
-          <span className="text-[10px] font-bold whitespace-nowrap">{t('waiter_kitchen_status')}</span>
+          <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">{t('waiter_kitchen_status')}</span>
         </button>
       </div>
 
       {/* Floating Bottom Quick Bar when items are selected on Mobile/Tablet */}
       {totalWaiterItems > 0 && activeTab === 'menu' && !showMobileDrawer && (
-        <div className="fixed bottom-[5.25rem] sm:bottom-24 z-40 lg:hidden animate-in slide-in-from-bottom-2 duration-200 left-3 right-3 sm:left-6 sm:right-6 md:left-[6.5rem] md:right-6">
+        <div className="fixed bottom-[5.25rem] sm:bottom-24 z-40 lg:hidden animate-in slide-in-from-bottom-2 duration-200 left-[4.5rem] right-2.5 sm:left-[5.75rem] sm:right-4 md:left-[6.5rem] md:right-6">
           <div
             onClick={() => setShowMobileDrawer(true)}
             className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl shadow-xl flex items-center justify-between cursor-pointer border border-emerald-500 active:scale-[0.99] transition"
