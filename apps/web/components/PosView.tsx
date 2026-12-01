@@ -1747,70 +1747,71 @@ export function PosView() {
           </div>
 
           {/* Search, Day Range & Active Header Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3 bg-white border border-stone-200/90 rounded-2xl p-2.5 px-3.5 shadow-2xs">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Receipt className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-xs sm:text-sm font-black text-stone-900 uppercase tracking-tight whitespace-nowrap">
-                Active Bills ({filteredOrders.length})
-              </h2>
-              {orderFilter !== 'ALL' && (
-                <button
-                  onClick={() => setOrderFilter('ALL')}
-                  className="text-[10px] font-bold text-emerald-700 hover:underline bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer"
-                >
-                  Clear Filter ({orderFilter === 'SERVED' ? 'Served' : orderFilter === 'UNPAID' ? 'Unpaid' : orderFilter === 'PAID' ? 'Paid' : orderFilter === 'PREPARING' ? 'Kitchen' : orderFilter === 'READY' ? 'Ready' : orderFilter === 'SLIPS' ? 'Pending Firing' : orderFilter}) ✕
-                </button>
-              )}
-            </div>
-
-            {/* Collapsible & Expandable Date Filter Controls */}
-            <div className="relative">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => setIsDateFilterExpanded(!isDateFilterExpanded)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs border ${
-                    dateFilter === 'today'
-                      ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
-                      : 'bg-stone-900 text-white border-stone-800 hover:bg-stone-800'
-                  }`}
-                  title="Filter orders by date, specific date, or date range"
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>{dateFilterLabel}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                    dateFilter === 'today' ? 'bg-emerald-800 text-white' : 'bg-stone-700 text-white'
-                  }`}>
-                    {dayFilteredOrders.length + daySlips.length}
-                  </span>
-                  {dayCounts.today.unpaid > 0 && dateFilter === 'today' && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" title={`${dayCounts.today.unpaid} unpaid bills today`} />
-                  )}
-                  {isDateFilterExpanded ? (
-                    <ChevronUp className="w-3.5 h-3.5 text-stone-300" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-stone-300" />
-                  )}
-                </button>
-
-                {dateFilter !== 'today' && (
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 mb-3 bg-white border border-stone-200/90 rounded-2xl p-2.5 px-3.5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap lg:flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <Receipt className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <h2 className="text-xs sm:text-sm font-black text-stone-900 uppercase tracking-tight whitespace-nowrap">
+                  Active Bills ({filteredOrders.length})
+                </h2>
+                {orderFilter !== 'ALL' && (
                   <button
-                    type="button"
-                    onClick={() => {
-                      setDateFilter('today');
-                      setIsDateFilterExpanded(false);
-                    }}
-                    className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 px-2 py-1 rounded-lg transition cursor-pointer"
-                    title="Reset to Today"
+                    onClick={() => setOrderFilter('ALL')}
+                    className="text-[10px] font-bold text-emerald-700 hover:underline bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer"
                   >
-                    Reset to Today ✕
+                    Clear Filter ({orderFilter === 'SERVED' ? 'Served' : orderFilter === 'UNPAID' ? 'Unpaid' : orderFilter === 'PAID' ? 'Paid' : orderFilter === 'PREPARING' ? 'Kitchen' : orderFilter === 'READY' ? 'Ready' : orderFilter === 'SLIPS' ? 'Pending Firing' : orderFilter}) ✕
                   </button>
                 )}
               </div>
 
-              {/* Collapsible Dropdown / Panel */}
-              {isDateFilterExpanded && (
-                <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 z-50 bg-white border border-stone-200/90 rounded-2xl shadow-2xl p-3.5 sm:p-4 w-[calc(100vw-2rem)] max-w-sm sm:max-w-md animate-in fade-in slide-in-from-top-2 duration-150">
+              {/* Collapsible & Expandable Date Filter Controls (Right-aligned on mobile row & grouped beside Search on desktop) */}
+              <div className="relative flex-shrink-0">
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsDateFilterExpanded(!isDateFilterExpanded)}
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs border ${
+                      dateFilter === 'today'
+                        ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
+                        : 'bg-stone-900 text-white border-stone-800 hover:bg-stone-800'
+                    }`}
+                    title="Filter orders by date, specific date, or date range"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>{dateFilterLabel}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                      dateFilter === 'today' ? 'bg-emerald-800 text-white' : 'bg-stone-700 text-white'
+                    }`}>
+                      {dayFilteredOrders.length + daySlips.length}
+                    </span>
+                    {dayCounts.today.unpaid > 0 && dateFilter === 'today' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" title={`${dayCounts.today.unpaid} unpaid bills today`} />
+                    )}
+                    {isDateFilterExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-stone-300" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-stone-300" />
+                    )}
+                  </button>
+
+                  {dateFilter !== 'today' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDateFilter('today');
+                        setIsDateFilterExpanded(false);
+                      }}
+                      className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 px-2 py-1 rounded-lg transition cursor-pointer"
+                      title="Reset to Today"
+                    >
+                      Reset ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Collapsible Dropdown / Panel */}
+                {isDateFilterExpanded && (
+                  <div className="absolute right-0 top-full mt-2 z-50 bg-white border border-stone-200/90 rounded-2xl shadow-2xl p-3.5 sm:p-4 w-[calc(100vw-2.5rem)] max-w-sm sm:max-w-md animate-in fade-in slide-in-from-top-2 duration-150">
                   <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-stone-100">
                     <span className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-emerald-600" />
@@ -1966,6 +1967,7 @@ export function PosView() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Quick Search Input */}
