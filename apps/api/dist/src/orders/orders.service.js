@@ -85,40 +85,6 @@ let OrdersService = class OrdersService {
         if (!cashier) {
             cashier = waiter || (await this.prisma.user.findFirst({ where: { isActive: true } })) || (await this.prisma.user.findFirst());
         }
-        if (resolvedTableId && data.orderType !== shared_types_1.OrderType.TAKEAWAY) {
-            const table = await this.prisma.diningTable.findUnique({
-                where: { id: resolvedTableId },
-            });
-            if (table && table.status === client_1.TableStatus.OCCUPIED) {
-                throw new common_1.BadRequestException(`Table "${table.tableNumber}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`);
-            }
-        }
-        const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
-        const nowUtc = new Date();
-        const eatNow = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
-        const startOfEatDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 0, 0, 0, 0) - EAT_OFFSET_MS);
-        const endOfEatDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 23, 59, 59, 999) - EAT_OFFSET_MS);
-        const todayOrders = await this.prisma.order.findMany({
-            where: {
-                createdAt: {
-                    gte: startOfEatDay,
-                    lte: endOfEatDay,
-                },
-            },
-            select: { orderNumber: true },
-        });
-        let maxDailySeq = 0;
-        for (const o of todayOrders) {
-            if (!o.orderNumber)
-                continue;
-            const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
-            const parsed = parseInt(cleaned, 10);
-            if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) {
-                maxDailySeq = parsed;
-            }
-        }
-        const nextOrderSeq = maxDailySeq + 1;
-        const orderNumber = `#${nextOrderSeq}`;
         const itemIds = data.items.map((i) => i.menuItemId);
         const menuItems = await this.prisma.menuItem.findMany({
             where: { id: { in: itemIds } },
@@ -231,15 +197,91 @@ let OrdersService = class OrdersService {
         const taxableAmount = Math.max(0, subtotal - discountAmount);
         const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
         const totalAmount = taxableAmount + totalTip;
-        let order;
-        try {
-            order = await this.prisma.order.create({
+        const incomingItemsSig = orderItemsCreate
+            .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
+            .sort()
+            .join('|');
+        const resolvedOrderType = data.orderType || shared_types_1.OrderType.DINE_IN;
+        const resolvedWaiterId = waiter ? waiter.id : null;
+        const { order, isDuplicateHit } = await this.prisma.$transaction(async (tx) => {
+            await tx.$executeRaw `SELECT pg_advisory_xact_lock(90421001)`;
+            const twentySecondsAgo = new Date(Date.now() - 20000);
+            const recentCandidates = await tx.order.findMany({
+                where: {
+                    status: shared_types_1.OrderStatus.DRAFT_NOTE,
+                    orderType: resolvedOrderType,
+                    tableId: resolvedTableId || null,
+                    waiterId: resolvedWaiterId,
+                    createdAt: { gte: twentySecondsAgo },
+                },
+                include: {
+                    table: true,
+                    waiter: { select: { id: true, name: true } },
+                    cashier: { select: { id: true, name: true } },
+                    items: { include: { menuItem: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 5,
+            });
+            for (const candidate of recentCandidates) {
+                const candidateSig = (candidate.items || [])
+                    .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
+                    .sort()
+                    .join('|');
+                if (candidateSig === incomingItemsSig &&
+                    Math.abs(Number(candidate.totalAmount) - totalAmount) < 0.01) {
+                    return { order: candidate, isDuplicateHit: true };
+                }
+            }
+            if (resolvedTableId && resolvedOrderType !== shared_types_1.OrderType.TAKEAWAY) {
+                const table = await tx.diningTable.findUnique({
+                    where: { id: resolvedTableId },
+                });
+                const existingActiveOrder = await tx.order.findFirst({
+                    where: {
+                        tableId: resolvedTableId,
+                        status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+                        paymentStatus: { not: shared_types_1.PaymentStatus.PAID },
+                    },
+                    select: { id: true, orderNumber: true },
+                });
+                if ((table && table.status === client_1.TableStatus.OCCUPIED) || existingActiveOrder) {
+                    throw new common_1.BadRequestException(`Table "${table?.tableNumber || resolvedTableId}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`);
+                }
+            }
+            const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
+            const nowUtc = new Date();
+            const eatNow = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
+            const startOfEatDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 0, 0, 0, 0) - EAT_OFFSET_MS);
+            const endOfEatDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 23, 59, 59, 999) - EAT_OFFSET_MS);
+            const todayOrders = await tx.order.findMany({
+                where: {
+                    createdAt: {
+                        gte: startOfEatDay,
+                        lte: endOfEatDay,
+                    },
+                },
+                select: { orderNumber: true },
+            });
+            let maxDailySeq = 0;
+            for (const o of todayOrders) {
+                if (!o.orderNumber)
+                    continue;
+                const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
+                const parsed = parseInt(cleaned, 10);
+                if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) {
+                    maxDailySeq = parsed;
+                }
+            }
+            const nextOrderSeq = maxDailySeq + 1;
+            const orderNumber = `#${nextOrderSeq}`;
+            const created = await tx.order.create({
                 data: {
                     orderNumber,
-                    orderType: data.orderType || shared_types_1.OrderType.DINE_IN,
+                    orderType: resolvedOrderType,
                     tableId: resolvedTableId || null,
                     customerName: data.customerName || 'Guest',
-                    waiterId: waiter ? waiter.id : null,
+                    waiterId: resolvedWaiterId,
                     cashierId: resolvedCashierId,
                     status: shared_types_1.OrderStatus.DRAFT_NOTE,
                     subtotal,
@@ -260,77 +302,19 @@ let OrdersService = class OrdersService {
                     items: { include: { menuItem: true } },
                 },
             });
-        }
-        catch (err) {
-            try {
-                await this.prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "notes" TEXT;`);
-                order = await this.prisma.order.create({
-                    data: {
-                        orderNumber,
-                        orderType: data.orderType || shared_types_1.OrderType.DINE_IN,
-                        tableId: resolvedTableId || null,
-                        customerName: data.customerName || 'Guest',
-                        waiterId: waiter ? waiter.id : null,
-                        cashierId: resolvedCashierId,
-                        status: shared_types_1.OrderStatus.DRAFT_NOTE,
-                        subtotal,
-                        tip: totalTip,
-                        tax,
-                        discount: discountAmount,
-                        totalAmount,
-                        paymentStatus: shared_types_1.PaymentStatus.UNPAID,
-                        notes: data.notes || null,
-                        items: {
-                            create: orderItemsCreate,
-                        },
-                    },
-                    include: {
-                        table: true,
-                        waiter: { select: { id: true, name: true } },
-                        cashier: { select: { id: true, name: true } },
-                        items: { include: { menuItem: true } },
-                    },
-                });
-            }
-            catch (retryErr) {
-                const fallbackData = {
-                    orderNumber,
-                    orderType: data.orderType || shared_types_1.OrderType.DINE_IN,
-                    tableId: resolvedTableId || null,
-                    customerName: data.customerName || 'Guest',
-                    waiterId: waiter ? waiter.id : null,
-                    cashierId: resolvedCashierId,
-                    status: shared_types_1.OrderStatus.DRAFT_NOTE,
-                    subtotal,
-                    tip: totalTip,
-                    tax,
-                    discount: discountAmount,
-                    totalAmount,
-                    paymentStatus: shared_types_1.PaymentStatus.UNPAID,
-                    items: {
-                        create: orderItemsCreate,
-                    },
-                };
-                if (data.notes) {
-                    fallbackData.cancellationReason = `NOTE: ${data.notes}`;
-                }
-                order = await this.prisma.order.create({
-                    data: fallbackData,
-                    include: {
-                        table: true,
-                        waiter: { select: { id: true, name: true } },
-                        cashier: { select: { id: true, name: true } },
-                        items: { include: { menuItem: true } },
-                    },
-                });
-            }
-        }
-        if (resolvedTableId) {
-            try {
-                await this.prisma.diningTable.update({
+            if (resolvedTableId) {
+                await tx.diningTable.update({
                     where: { id: resolvedTableId },
                     data: { status: client_1.TableStatus.OCCUPIED },
                 });
+            }
+            return { order: created, isDuplicateHit: false };
+        });
+        if (isDuplicateHit) {
+            return order;
+        }
+        if (resolvedTableId) {
+            try {
                 const allTables = await this.prisma.diningTable.findMany({
                     orderBy: { tableNumber: 'asc' },
                     include: {
@@ -346,7 +330,7 @@ let OrdersService = class OrdersService {
                 this.eventsGateway.broadcastTablesUpdated(allTables);
             }
             catch (tableErr) {
-                console.error('Failed to update table status to OCCUPIED:', tableErr);
+                console.error('Failed to broadcast table status update:', tableErr);
             }
         }
         this.eventsGateway.broadcastWaiterNote(order);

@@ -127,54 +127,6 @@ export class OrdersService {
       cashier = waiter || (await this.prisma.user.findFirst({ where: { isActive: true } })) || (await this.prisma.user.findFirst());
     }
 
-    // Dine-In requires an available dining table. Seated (OCCUPIED) tables cannot take new orders until the cashier settles the bill.
-    if (resolvedTableId && data.orderType !== OrderType.TAKEAWAY) {
-      const table = await this.prisma.diningTable.findUnique({
-        where: { id: resolvedTableId },
-      });
-      if (table && table.status === TableStatus.OCCUPIED) {
-        throw new BadRequestException(
-          `Table "${table.tableNumber}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`,
-        );
-      }
-    }
-
-    // Generate daily sequential order number starting at 1 each day
-    // Daily order IDs reset every day (East Africa Time UTC+3 / local date)
-    const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
-    const nowUtc = new Date();
-    const eatNow = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
-    const startOfEatDay = new Date(
-      Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 0, 0, 0, 0) - EAT_OFFSET_MS,
-    );
-    const endOfEatDay = new Date(
-      Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 23, 59, 59, 999) - EAT_OFFSET_MS,
-    );
-
-    const todayOrders = await this.prisma.order.findMany({
-      where: {
-        createdAt: {
-          gte: startOfEatDay,
-          lte: endOfEatDay,
-        },
-      },
-      select: { orderNumber: true },
-    });
-
-    let maxDailySeq = 0;
-    for (const o of todayOrders) {
-      if (!o.orderNumber) continue;
-      const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
-      const parsed = parseInt(cleaned, 10);
-      // Exclude legacy un-reset numbers (e.g. >= 10000 like 27004) from the daily sequence
-      if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) {
-        maxDailySeq = parsed;
-      }
-    }
-
-    const nextOrderSeq = maxDailySeq + 1; // Starts at 1 each day, incrementing sequentially (1, 2, 3, ...)
-    const orderNumber = `#${nextOrderSeq}`;
-
     // Fetch items with price and recipes to compute subtotal and portion cost snapshot
     const itemIds = data.items.map((i) => i.menuItemId);
     const menuItems = await this.prisma.menuItem.findMany({
@@ -302,15 +254,113 @@ export class OrdersService {
     const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
     const totalAmount = taxableAmount + totalTip;
 
-    let order;
-    try {
-      order = await this.prisma.order.create({
+    // Signature for database-backed duplicate detection across serverless instances
+    const incomingItemsSig = orderItemsCreate
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
+      .sort()
+      .join('|');
+    const resolvedOrderType = data.orderType || OrderType.DINE_IN;
+    const resolvedWaiterId = waiter ? waiter.id : null;
+
+    // Atomic locked transaction prevents race conditions across concurrent requests / serverless instances
+    const { order, isDuplicateHit } = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(90421001)`;
+
+      // 1. DB-backed deduplication: if an identical DRAFT_NOTE was created in the last 20 seconds, return it instead of creating another
+      const twentySecondsAgo = new Date(Date.now() - 20000);
+      const recentCandidates = await tx.order.findMany({
+        where: {
+          status: OrderStatus.DRAFT_NOTE,
+          orderType: resolvedOrderType,
+          tableId: resolvedTableId || null,
+          waiterId: resolvedWaiterId,
+          createdAt: { gte: twentySecondsAgo },
+        },
+        include: {
+          table: true,
+          waiter: { select: { id: true, name: true } },
+          cashier: { select: { id: true, name: true } },
+          items: { include: { menuItem: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      });
+
+      for (const candidate of recentCandidates) {
+        const candidateSig = (candidate.items || [])
+          .map((i: any) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
+          .sort()
+          .join('|');
+        if (
+          candidateSig === incomingItemsSig &&
+          Math.abs(Number(candidate.totalAmount) - totalAmount) < 0.01
+        ) {
+          return { order: candidate, isDuplicateHit: true };
+        }
+      }
+
+      // 2. Dine-In requires an available dining table (checked inside the advisory lock)
+      if (resolvedTableId && resolvedOrderType !== OrderType.TAKEAWAY) {
+        const table = await tx.diningTable.findUnique({
+          where: { id: resolvedTableId },
+        });
+        const existingActiveOrder = await tx.order.findFirst({
+          where: {
+            tableId: resolvedTableId,
+            status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+            paymentStatus: { not: PaymentStatus.PAID },
+          },
+          select: { id: true, orderNumber: true },
+        });
+        if ((table && table.status === TableStatus.OCCUPIED) || existingActiveOrder) {
+          throw new BadRequestException(
+            `Table "${table?.tableNumber || resolvedTableId}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`,
+          );
+        }
+      }
+
+      // 3. Compute daily sequential order number inside the locked transaction
+      const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
+      const nowUtc = new Date();
+      const eatNow = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
+      const startOfEatDay = new Date(
+        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 0, 0, 0, 0) - EAT_OFFSET_MS,
+      );
+      const endOfEatDay = new Date(
+        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 23, 59, 59, 999) - EAT_OFFSET_MS,
+      );
+
+      const todayOrders = await tx.order.findMany({
+        where: {
+          createdAt: {
+            gte: startOfEatDay,
+            lte: endOfEatDay,
+          },
+        },
+        select: { orderNumber: true },
+      });
+
+      let maxDailySeq = 0;
+      for (const o of todayOrders) {
+        if (!o.orderNumber) continue;
+        const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
+        const parsed = parseInt(cleaned, 10);
+        if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) {
+          maxDailySeq = parsed;
+        }
+      }
+
+      const nextOrderSeq = maxDailySeq + 1;
+      const orderNumber = `#${nextOrderSeq}`;
+
+      // 4. Create the order and lock the dining table atomically
+      const created = await tx.order.create({
         data: {
           orderNumber,
-          orderType: data.orderType || OrderType.DINE_IN,
+          orderType: resolvedOrderType,
           tableId: resolvedTableId || null,
           customerName: data.customerName || 'Guest',
-          waiterId: waiter ? waiter.id : null,
+          waiterId: resolvedWaiterId,
           cashierId: resolvedCashierId,
           status: OrderStatus.DRAFT_NOTE,
           subtotal,
@@ -331,78 +381,24 @@ export class OrdersService {
           items: { include: { menuItem: true } },
         },
       });
-    } catch (err: any) {
-      // In case column "notes" is missing in production DB, execute ALTER TABLE and retry or fallback
-      try {
-        await this.prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "notes" TEXT;`);
-        order = await this.prisma.order.create({
-          data: {
-            orderNumber,
-            orderType: data.orderType || OrderType.DINE_IN,
-            tableId: resolvedTableId || null,
-            customerName: data.customerName || 'Guest',
-            waiterId: waiter ? waiter.id : null,
-            cashierId: resolvedCashierId,
-            status: OrderStatus.DRAFT_NOTE,
-            subtotal,
-            tip: totalTip,
-            tax,
-            discount: discountAmount,
-            totalAmount,
-            paymentStatus: PaymentStatus.UNPAID,
-            notes: data.notes || null,
-            items: {
-              create: orderItemsCreate,
-            },
-          },
-          include: {
-            table: true,
-            waiter: { select: { id: true, name: true } },
-            cashier: { select: { id: true, name: true } },
-            items: { include: { menuItem: true } },
-          },
-        });
-      } catch (retryErr: any) {
-        const fallbackData: any = {
-          orderNumber,
-          orderType: data.orderType || OrderType.DINE_IN,
-          tableId: resolvedTableId || null,
-          customerName: data.customerName || 'Guest',
-          waiterId: waiter ? waiter.id : null,
-          cashierId: resolvedCashierId,
-          status: OrderStatus.DRAFT_NOTE,
-          subtotal,
-          tip: totalTip,
-          tax,
-          discount: discountAmount,
-          totalAmount,
-          paymentStatus: PaymentStatus.UNPAID,
-          items: {
-            create: orderItemsCreate,
-          },
-        };
-        if (data.notes) {
-          fallbackData.cancellationReason = `NOTE: ${data.notes}`;
-        }
-        order = await this.prisma.order.create({
-          data: fallbackData,
-          include: {
-            table: true,
-            waiter: { select: { id: true, name: true } },
-            cashier: { select: { id: true, name: true } },
-            items: { include: { menuItem: true } },
-          },
-        });
-      }
-    }
 
-    // Update table status to OCCUPIED and broadcast table update so waiters and cashiers see the table occupied immediately
-    if (resolvedTableId) {
-      try {
-        await this.prisma.diningTable.update({
+      if (resolvedTableId) {
+        await tx.diningTable.update({
           where: { id: resolvedTableId },
           data: { status: TableStatus.OCCUPIED },
         });
+      }
+
+      return { order: created, isDuplicateHit: false };
+    });
+
+    if (isDuplicateHit) {
+      return order;
+    }
+
+    // Broadcast updated tables & live slip only for newly created orders
+    if (resolvedTableId) {
+      try {
         const allTables = await this.prisma.diningTable.findMany({
           orderBy: { tableNumber: 'asc' },
           include: {
@@ -417,7 +413,7 @@ export class OrdersService {
         });
         this.eventsGateway.broadcastTablesUpdated(allTables);
       } catch (tableErr) {
-        console.error('Failed to update table status to OCCUPIED:', tableErr);
+        console.error('Failed to broadcast table status update:', tableErr);
       }
     }
 

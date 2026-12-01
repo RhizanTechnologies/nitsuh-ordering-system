@@ -135,7 +135,12 @@ export function PosView() {
 
   const loadActiveOrders = () => {
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED&limit=250')
-      .then(setActiveOrders)
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
+          setActiveOrders(unique);
+        }
+      })
       .catch(() => {});
   };
 
@@ -157,8 +162,11 @@ export function PosView() {
           .catch(() => {}),
         fetchApi('/orders/waiter-slips')
           .then((data) => {
-            setIncomingSlips(data);
-            setWaiterSlipsCount(data.length);
+            const uniqueSlips = Array.isArray(data)
+              ? Array.from(new Map(data.map((s: any) => [s.id, s])).values())
+              : [];
+            setIncomingSlips(uniqueSlips);
+            setWaiterSlipsCount(uniqueSlips.length);
           })
           .catch(() => {}),
         loadActiveOrders(),
@@ -172,47 +180,66 @@ export function PosView() {
     loadData();
 
     const socket = getSocket();
-    socket.on('waiter:new_order_note', (slip) => {
-      playSlipChime();
+
+    const handleNewWaiterNote = (slip: any) => {
+      if (!slip || !slip.id) return;
       setIncomingSlips((prev) => {
-        const next = [slip, ...prev];
+        const alreadyExists = prev.some((s) => s.id === slip.id);
+        if (!alreadyExists) {
+          playSlipChime();
+        }
+        const next = [slip, ...prev.filter((s) => s.id !== slip.id)];
         setWaiterSlipsCount(next.length);
         return next;
       });
-    });
+    };
 
-    socket.on('tables:updated', (updatedTables) => {
+    const handleTablesUpdated = (updatedTables: any[]) => {
       setTables(updatedTables);
-    });
+    };
 
-    socket.on('order:confirmed', () => {
+    const handleOrderConfirmed = (confirmedOrder?: any) => {
+      if (confirmedOrder?.id) {
+        setIncomingSlips((prev) => {
+          const next = prev.filter((s) => s.id !== confirmedOrder.id);
+          setWaiterSlipsCount(next.length);
+          return next;
+        });
+      }
       loadActiveOrders();
-    });
+    };
 
-    socket.on('order:updated', () => {
+    const handleOrderUpdated = (updatedOrder?: any) => {
+      if (updatedOrder?.id && updatedOrder.status && updatedOrder.status !== 'DRAFT_NOTE') {
+        setIncomingSlips((prev) => {
+          const next = prev.filter((s) => s.id !== updatedOrder.id);
+          setWaiterSlipsCount(next.length);
+          return next;
+        });
+      }
       loadActiveOrders();
-    });
+    };
 
-    socket.on('kitchen:order_status', () => {
+    const handleRefreshActive = () => {
       loadActiveOrders();
-    });
+    };
 
-    socket.on('kitchen:order_ready', () => {
-      loadActiveOrders();
-    });
-
-    socket.on('order:status_changed', () => {
-      loadActiveOrders();
-    });
+    socket.on('waiter:new_order_note', handleNewWaiterNote);
+    socket.on('tables:updated', handleTablesUpdated);
+    socket.on('order:confirmed', handleOrderConfirmed);
+    socket.on('order:updated', handleOrderUpdated);
+    socket.on('kitchen:order_status', handleRefreshActive);
+    socket.on('kitchen:order_ready', handleRefreshActive);
+    socket.on('order:status_changed', handleRefreshActive);
 
     return () => {
-      socket.off('waiter:new_order_note');
-      socket.off('tables:updated');
-      socket.off('order:confirmed');
-      socket.off('order:updated');
-      socket.off('kitchen:order_status');
-      socket.off('kitchen:order_ready');
-      socket.off('order:status_changed');
+      socket.off('waiter:new_order_note', handleNewWaiterNote);
+      socket.off('tables:updated', handleTablesUpdated);
+      socket.off('order:confirmed', handleOrderConfirmed);
+      socket.off('order:updated', handleOrderUpdated);
+      socket.off('kitchen:order_status', handleRefreshActive);
+      socket.off('kitchen:order_ready', handleRefreshActive);
+      socket.off('order:status_changed', handleRefreshActive);
     };
   }, []);
 

@@ -73,13 +73,13 @@ export declare class OrdersService {
             status: import("@prisma/client").$Enums.ItemPrepStatus;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
-            orderId: string;
-            menuItemId: string;
             quantity: number;
             unitPrice: Prisma.Decimal;
             specialInstructions: string | null;
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
+            menuItemId: string;
+            orderId: string;
         })[];
     } & {
         id: string;
@@ -152,13 +152,13 @@ export declare class OrdersService {
             status: import("@prisma/client").$Enums.ItemPrepStatus;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
-            orderId: string;
-            menuItemId: string;
             quantity: number;
             unitPrice: Prisma.Decimal;
             specialInstructions: string | null;
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
+            menuItemId: string;
+            orderId: string;
         })[];
     } & {
         id: string;
@@ -230,13 +230,13 @@ export declare class OrdersService {
             status: import("@prisma/client").$Enums.ItemPrepStatus;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
-            orderId: string;
-            menuItemId: string;
             quantity: number;
             unitPrice: Prisma.Decimal;
             specialInstructions: string | null;
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
+            menuItemId: string;
+            orderId: string;
         })[];
     } & {
         id: string;
@@ -307,13 +307,13 @@ export declare class OrdersService {
                 status: import("@prisma/client").$Enums.ItemPrepStatus;
                 subtotal: Prisma.Decimal;
                 tip: Prisma.Decimal;
-                orderId: string;
-                menuItemId: string;
                 quantity: number;
                 unitPrice: Prisma.Decimal;
                 specialInstructions: string | null;
                 costAtSale: Prisma.Decimal | null;
                 selectedAddons: Prisma.JsonValue | null;
+                menuItemId: string;
+                orderId: string;
             })[];
             payments: {
                 id: string;
@@ -397,13 +397,13 @@ export declare class OrdersService {
             status: import("@prisma/client").$Enums.ItemPrepStatus;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
-            orderId: string;
-            menuItemId: string;
             quantity: number;
             unitPrice: Prisma.Decimal;
             specialInstructions: string | null;
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
+            menuItemId: string;
+            orderId: string;
         })[];
         payments: {
             id: string;
@@ -466,13 +466,13 @@ export declare class OrdersService {
             status: import("@prisma/client").$Enums.ItemPrepStatus;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
-            orderId: string;
-            menuItemId: string;
             quantity: number;
             unitPrice: Prisma.Decimal;
             specialInstructions: string | null;
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
+            menuItemId: string;
+            orderId: string;
         })[];
     } & {
         id: string;

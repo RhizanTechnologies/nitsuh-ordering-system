@@ -107,6 +107,7 @@ export function WaiterPadView() {
   editingDraftOrderRef.current = editingDraftOrder;
   const appendingOrderRef = useRef(appendingOrder);
   appendingOrderRef.current = appendingOrder;
+  const lastSubmissionRef = useRef<{ fingerprint: string; timestamp: number }>({ fingerprint: '', timestamp: 0 });
 
   // In-App Tip Modal
   const [tipModal, setTipModal] = useState<{ itemId: string; name: string } | null>(null);
@@ -192,7 +193,7 @@ export function WaiterPadView() {
 
     const socket = getSocket();
 
-    socket.on('tables:updated', (updated: any[]) => {
+    const handleTablesUpdated = (updated: any[]) => {
       setTables(updated);
       if (!editingDraftOrderRef.current && !appendingOrderRef.current) {
         const current = updated.find((t: any) => t.tableNumber === waiterTable);
@@ -201,18 +202,18 @@ export function WaiterPadView() {
           if (firstAvail) setWaiterTable(firstAvail.tableNumber);
         }
       }
-    });
+    };
 
-    socket.on('waiter:new_order_note', (newOrder) => {
+    const handleNewOrderNote = (newOrder: any) => {
       setActiveOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
-    });
+    };
 
-    socket.on('order:confirmed', (confirmedOrder) => {
+    const handleOrderConfirmed = (confirmedOrder: any) => {
       setActiveOrders((prev) => [confirmedOrder, ...prev.filter((o) => o.id !== confirmedOrder.id)]);
       loadTables();
-    });
+    };
 
-    socket.on('kitchen:order_status', (updatedOrder) => {
+    const handleKitchenStatus = (updatedOrder: any) => {
       setActiveOrders((prev) =>
         prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
       );
@@ -222,31 +223,38 @@ export function WaiterPadView() {
           setReadyToast(updatedOrder);
         }
       }
-    });
+    };
 
-    socket.on('kitchen:order_ready', (readyOrder) => {
+    const handleKitchenReady = (readyOrder: any) => {
       if (readyOrder.waiterId === currentUser?.id) {
         playReadyChime();
         setReadyToast(readyOrder);
       }
-    });
+    };
 
-    socket.on('order:updated', (updatedOrder) => {
+    const handleOrderUpdated = (updatedOrder: any) => {
       setActiveOrders((prev) =>
         prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
       );
       loadTables();
-    });
+    };
+
+    socket.on('tables:updated', handleTablesUpdated);
+    socket.on('waiter:new_order_note', handleNewOrderNote);
+    socket.on('order:confirmed', handleOrderConfirmed);
+    socket.on('kitchen:order_status', handleKitchenStatus);
+    socket.on('kitchen:order_ready', handleKitchenReady);
+    socket.on('order:updated', handleOrderUpdated);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
-      socket.off('tables:updated');
-      socket.off('waiter:new_order_note');
-      socket.off('order:confirmed');
-      socket.off('kitchen:order_status');
-      socket.off('kitchen:order_ready');
-      socket.off('order:updated');
+      socket.off('tables:updated', handleTablesUpdated);
+      socket.off('waiter:new_order_note', handleNewOrderNote);
+      socket.off('order:confirmed', handleOrderConfirmed);
+      socket.off('kitchen:order_status', handleKitchenStatus);
+      socket.off('kitchen:order_ready', handleKitchenReady);
+      socket.off('order:updated', handleOrderUpdated);
     };
   }, []);
 
@@ -454,23 +462,47 @@ export function WaiterPadView() {
   const handleSendToCashier = async () => {
     if (isSubmittingRef.current || sending || waiterCart.length === 0) return;
 
+    // Lock synchronously immediately so double-taps cannot slip through before state updates
+    isSubmittingRef.current = true;
+
     const isTakeaway = orderType === 'TAKEAWAY';
     const isModifyingExistingOrder = Boolean(editingDraftOrder || appendingOrder);
     const selectedTableObj = isTakeaway ? null : tables.find((t) => t.tableNumber === waiterTable);
 
     if (!isTakeaway && !isModifyingExistingOrder && (!waiterTable || !selectedTableObj)) {
+      isSubmittingRef.current = false;
       showError('Please select a valid dining table for Dine-In orders before sending.');
       return;
     }
 
     if (!isTakeaway && !isModifyingExistingOrder && selectedTableObj?.status === 'OCCUPIED') {
+      isSubmittingRef.current = false;
       showError(`Table "${formatTableNumber(waiterTable)}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
       return;
     }
 
-    isSubmittingRef.current = true;
-    setSending(true);
     const cartSnapshot = [...waiterCart];
+    const itemsSig = cartSnapshot
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
+      .sort()
+      .join('|');
+    const modeTag = editingDraftOrder
+      ? `edit:${editingDraftOrder.id}`
+      : appendingOrder
+      ? `append:${appendingOrder.id}`
+      : `new:${orderType}:${selectedTableObj?.id || 'takeaway'}`;
+    const fingerprint = `${modeTag}:${itemsSig}`;
+    if (
+      !editingDraftOrder &&
+      lastSubmissionRef.current.fingerprint === fingerprint &&
+      Date.now() - lastSubmissionRef.current.timestamp < 5000
+    ) {
+      isSubmittingRef.current = false;
+      return;
+    }
+    lastSubmissionRef.current = { fingerprint, timestamp: Date.now() };
+
+    setSending(true);
 
     try {
       if (editingDraftOrder) {

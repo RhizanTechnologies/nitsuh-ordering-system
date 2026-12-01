@@ -60,23 +60,37 @@ export function Navbar() {
     loadTables();
 
     const socket = getSocket();
-    socket.on('tables:updated', (updated: any[]) => {
+    const handleTablesUpdated = (updated: any[]) => {
       setTables(updated);
-    });
+    };
+    socket.on('tables:updated', handleTablesUpdated);
 
-    if (currentUser?.role === 'CASHIER' || currentUser?.role === 'OWNER' || currentUser?.role === 'MANAGER') {
+    const refreshSlipsCount = () => {
       fetchApi('/orders/waiter-slips')
-        .then((slips) => setWaiterSlipsCount(slips.length))
+        .then((slips) => {
+          const unique = Array.isArray(slips)
+            ? Array.from(new Set(slips.map((s: any) => s.id)))
+            : [];
+          setWaiterSlipsCount(unique.length);
+        })
         .catch(() => {});
+    };
 
-      socket.on('waiter:new_order_note', () => {
-        setWaiterSlipsCount(waiterSlipsCount + 1);
-      });
+    const canSeeSlips =
+      currentUser?.role === 'CASHIER' || currentUser?.role === 'OWNER' || currentUser?.role === 'MANAGER';
+
+    if (canSeeSlips) {
+      refreshSlipsCount();
+      socket.on('waiter:new_order_note', refreshSlipsCount);
+      socket.on('order:confirmed', refreshSlipsCount);
     }
 
     return () => {
-      socket.off('tables:updated');
-      socket.off('waiter:new_order_note');
+      socket.off('tables:updated', handleTablesUpdated);
+      if (canSeeSlips) {
+        socket.off('waiter:new_order_note', refreshSlipsCount);
+        socket.off('order:confirmed', refreshSlipsCount);
+      }
     };
   }, [currentUser]);
 
