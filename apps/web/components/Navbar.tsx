@@ -106,7 +106,7 @@ export function Navbar() {
   };
 
   const navLinkClass = (path: string) => `
-    flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer font-sans ${
+    flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer font-sans whitespace-nowrap ${
       pathname === path || (path === '/dashboard' && pathname === '/profit')
         ? 'bg-emerald-600 text-white font-black shadow-xs'
         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 font-semibold'
@@ -125,25 +125,27 @@ export function Navbar() {
   ];
 
   const allowedNavItems = allNavItems.filter((item) => canRoleAccessPage(role, item.page));
+  // Use xl breakpoint for 5+ tabs so tablet viewports (md/lg) never overflow horizontally
+  const useXlDesktopNav = allowedNavItems.length > 4;
 
   return (
     <>
-      <header className="bg-white border-b border-stone-200/90 px-3.5 sm:px-6 py-2.5 sticky top-0 z-40 text-stone-900 shadow-2xs font-sans w-full flex-shrink-0">
-        <div className="flex items-center justify-between gap-2 sm:gap-4">
+      <header className="bg-white border-b border-stone-200/90 px-3 sm:px-6 py-2 sm:py-2.5 sticky top-0 z-40 text-stone-900 shadow-2xs font-sans w-full flex-shrink-0">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           {/* Left: Brand Identity */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-shrink">
             <NitsuhLogo variant="navbar" />
           </div>
 
-          {/* Center: ROLE STATION OR OWNER/MANAGER TABS */}
-          <div className="hidden md:flex items-center">
+          {/* Center: ROLE STATION OR OWNER/MANAGER TABS (xl+ when >4 items, md+ when <=4 items) */}
+          <div className={`${useXlDesktopNav ? 'hidden xl:flex' : 'hidden md:flex'} items-center min-w-0`}>
             {allowedNavItems.length > 0 && (
               <nav className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-full">
                 {allowedNavItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <Link key={item.path} href={item.path} className={navLinkClass(item.path)}>
-                      <Icon className="w-3.5 h-3.5" />
+                      <Icon className="w-3.5 h-3.5 flex-shrink-0" />
                       <span>{item.label}</span>
                     </Link>
                   );
@@ -153,7 +155,7 @@ export function Navbar() {
           </div>
 
           {/* Right: Notification Center, Language Switcher & Profile Pill */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             {/* Realtime Notification Center */}
             <NotificationCenter />
 
@@ -161,18 +163,19 @@ export function Navbar() {
             <button
               type="button"
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-full text-xs font-black text-stone-800 transition shadow-2xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-full text-xs font-black text-stone-800 transition shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap"
               title={lang === 'en' ? 'ወደ አማርኛ ቀይር (Switch to Amharic)' : 'Switch to English'}
             >
-              <Globe className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}</span>
+              <Globe className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+              <span className="sm:hidden">{lang === 'en' ? 'አማ' : 'EN'}</span>
+              <span className="hidden sm:inline">{lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}</span>
             </button>
 
             {/* User Profile Pill matching reference */}
             <div className="relative">
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-full shadow-xs transition cursor-pointer text-stone-900 font-sans"
+                className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-full shadow-xs transition cursor-pointer text-stone-900 font-sans"
                 title="View active session"
               >
                 {currentUser.avatarUrl ? (
@@ -186,10 +189,10 @@ export function Navbar() {
                     {currentUser.name?.slice(0, 2).toUpperCase() || 'ST'}
                   </div>
                 )}
-                <span className="text-xs font-bold text-stone-900 truncate max-w-[90px]">
+                <span className="text-xs font-bold text-stone-900 truncate max-w-[56px] sm:max-w-[90px]">
                   {currentUser.name.split(' ')[0]}
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-stone-400 transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 text-stone-400 transition-transform duration-200 flex-shrink-0 ${profileOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {profileOpen && (
@@ -256,9 +259,9 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* DYNAMIC ROLE STATION MOBILE SUB-NAVBAR (Only if multiple accessible stations exist) */}
+        {/* DYNAMIC ROLE STATION RESPONSIVE SUB-NAVBAR (Mobile + Tablet when inline nav is collapsed) */}
         {allowedNavItems.length > 1 && (
-          <div className="md:hidden flex items-center gap-1 overflow-x-auto pt-2 pb-0.5 no-scrollbar border-t border-stone-200 mt-2">
+          <div className={`${useXlDesktopNav ? 'xl:hidden' : 'md:hidden'} flex flex-wrap items-center gap-1.5 pt-2 pb-0.5 border-t border-stone-200 mt-2`}>
             {allowedNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.path || (item.path === '/dashboard' && pathname === '/profit');
@@ -266,13 +269,13 @@ export function Navbar() {
                 <Link
                   key={item.path}
                   href={item.path}
-                  className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  className={`flex-shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-emerald-600 text-white shadow-xs font-black'
                       : 'bg-stone-100 border border-stone-200 text-stone-700 hover:bg-stone-200'
                   }`}
                 >
-                  <Icon className="w-3 h-3" />
+                  <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0" />
                   <span>{item.label}</span>
                 </Link>
               );

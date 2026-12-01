@@ -200,17 +200,17 @@ export function KitchenDisplayView() {
           </div>
         </div>
 
-        {/* Live Counters */}
-        <div className="hidden sm:flex items-center gap-2 sm:gap-3 text-xs font-bold">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/90 shadow-2xs">
+        {/* Live Counters (Desktop 3-column view; mobile & tablet use interactive stage bar below) */}
+        <div className="hidden lg:flex items-center gap-2 lg:gap-3 text-xs font-bold flex-shrink-0">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/90 shadow-2xs whitespace-nowrap">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
             <span>{newOrders.length} New</span>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200/90 shadow-2xs">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200/90 shadow-2xs whitespace-nowrap">
             <Flame className="w-3.5 h-3.5 text-orange-600" />
             <span>{preparingOrders.length} Cooking</span>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/90 shadow-2xs">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/90 shadow-2xs whitespace-nowrap">
             <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span>{readyOrders.length} Ready</span>
           </div>
@@ -233,18 +233,21 @@ export function KitchenDisplayView() {
         </div>
       )}
 
-      {/* Mobile Stage Switcher (<md): 1 Tap to View Active Category */}
-      <div className="md:hidden flex items-center p-1 bg-white border border-stone-200/90 rounded-2xl mx-3 mt-2.5 mb-1 gap-1 flex-shrink-0 shadow-2xs">
+      {/* Mobile & Tablet Stage Switcher (<lg): Clean Equal Grid Tabs */}
+      <div className="lg:hidden grid grid-cols-3 p-1 bg-white border border-stone-200/90 rounded-2xl mx-3 sm:mx-5 mt-2.5 mb-1 gap-1 sm:gap-1.5 flex-shrink-0 shadow-2xs">
         <button
           onClick={() => setMobileTab('NEW')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
             mobileTab === 'NEW'
               ? 'bg-amber-500 text-white shadow-xs font-black'
               : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
           }`}
         >
-          <span>🟡 {t('kds_new_orders', 'New')}</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+          <span className="flex items-center gap-1 min-w-0 max-w-full">
+            <span className="flex-shrink-0">🟡</span>
+            <span className="truncate">{t('kds_new_orders', 'New')}</span>
+          </span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
             mobileTab === 'NEW' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
           }`}>
             {newOrders.length}
@@ -253,14 +256,17 @@ export function KitchenDisplayView() {
 
         <button
           onClick={() => setMobileTab('PREPARING')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
             mobileTab === 'PREPARING'
               ? 'bg-orange-500 text-white shadow-xs font-black'
               : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
           }`}
         >
-          <span>🔥 {t('kds_cooking', 'Cooking')}</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+          <span className="flex items-center gap-1 min-w-0 max-w-full">
+            <span className="flex-shrink-0">🔥</span>
+            <span className="truncate">{t('kds_cooking', 'Cooking')}</span>
+          </span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
             mobileTab === 'PREPARING' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
           }`}>
             {preparingOrders.length}
@@ -269,14 +275,17 @@ export function KitchenDisplayView() {
 
         <button
           onClick={() => setMobileTab('READY')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
             mobileTab === 'READY'
               ? 'bg-emerald-600 text-white shadow-xs font-black'
               : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
           }`}
         >
-          <span>✅ {t('kds_ready', 'Ready')}</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+          <span className="flex items-center gap-1 min-w-0 max-w-full">
+            <span className="flex-shrink-0">✅</span>
+            <span className="truncate">{t('kds_ready', 'Ready')}</span>
+          </span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
             mobileTab === 'READY' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
           }`}>
             {readyOrders.length}
@@ -284,10 +293,10 @@ export function KitchenDisplayView() {
         </button>
       </div>
 
-      {/* Kanban Board: 3 Columns on Tablet/Desktop, 1 Responsive Active Column on Mobile */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 p-3 sm:p-5 overflow-y-auto relative no-scrollbar">
+      {/* Kanban Board: 3 Columns on Desktop (lg+), Active Stage Grid (1 col mobile, 2 cols tablet) on <lg */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 p-3 sm:p-5 overflow-y-auto relative no-scrollbar">
         {/* Column 1: New Confirmed Orders */}
-        <div className={`${mobileTab === 'NEW' ? 'flex' : 'hidden md:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
+        <div className={`${mobileTab === 'NEW' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
           <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
             <span className="text-xs font-black uppercase tracking-wider text-amber-800 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
@@ -295,9 +304,9 @@ export function KitchenDisplayView() {
             </span>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto no-scrollbar">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
             {newOrders.length === 0 ? (
-              <div className="h-32 flex flex-col items-center justify-center text-xs text-stone-400">
+              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
                 <Clock className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
                 <span>{t('kds_awaiting_orders', 'No new tickets waiting')}</span>
               </div>
@@ -309,18 +318,19 @@ export function KitchenDisplayView() {
                 return (
                   <div
                     key={order.id}
-                    className="bg-white border border-stone-200/90 hover:border-amber-400 rounded-2xl p-4 shadow-xs transition"
+                    className="bg-white border border-stone-200/90 hover:border-amber-400 rounded-2xl p-4 shadow-xs transition flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-base font-black text-stone-900">
+                    <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                      <span className="text-base font-black text-stone-900 flex-shrink-0">
                         {formatOrderNumber(order.orderNumber)}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${prepStyle.badge}`}>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
                           {prep.formattedTime}
                         </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
                           order.orderType === 'TAKEAWAY'
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-stone-100 text-stone-800 border-stone-200'
@@ -377,6 +387,7 @@ export function KitchenDisplayView() {
                         </div>
                       ))}
                     </div>
+                    </div>
 
                     <button
                       disabled={isLoading}
@@ -403,7 +414,7 @@ export function KitchenDisplayView() {
         </div>
 
         {/* Column 2: In Preparation */}
-        <div className={`${mobileTab === 'PREPARING' ? 'flex' : 'hidden md:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
+        <div className={`${mobileTab === 'PREPARING' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
           <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
             <span className="text-xs font-black uppercase tracking-wider text-orange-800 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
@@ -411,9 +422,9 @@ export function KitchenDisplayView() {
             </span>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto no-scrollbar">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
             {preparingOrders.length === 0 ? (
-              <div className="h-32 flex flex-col items-center justify-center text-xs text-stone-400">
+              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
                 <Flame className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
                 <span>{t('kds_all_clear', 'Kitchen is all clear')}</span>
               </div>
@@ -425,18 +436,19 @@ export function KitchenDisplayView() {
                 return (
                   <div
                     key={order.id}
-                    className="bg-white border border-stone-200/90 hover:border-orange-400 rounded-2xl p-4 shadow-xs transition"
+                    className="bg-white border border-stone-200/90 hover:border-orange-400 rounded-2xl p-4 shadow-xs transition flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-base font-black text-stone-900">
+                    <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                      <span className="text-base font-black text-stone-900 flex-shrink-0">
                         {formatOrderNumber(order.orderNumber)}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${prepStyle.badge}`}>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
                           {prep.formattedTime}
                         </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
                           order.orderType === 'TAKEAWAY'
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-stone-100 text-stone-800 border-stone-200'
@@ -493,6 +505,7 @@ export function KitchenDisplayView() {
                         </div>
                       ))}
                     </div>
+                    </div>
 
                     <button
                       disabled={isLoading}
@@ -519,7 +532,7 @@ export function KitchenDisplayView() {
         </div>
 
         {/* Column 3: Ready for Serving */}
-        <div className={`${mobileTab === 'READY' ? 'flex' : 'hidden md:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
+        <div className={`${mobileTab === 'READY' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
           <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-800 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -527,9 +540,9 @@ export function KitchenDisplayView() {
             </span>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto no-scrollbar">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
             {readyOrders.length === 0 ? (
-              <div className="h-32 flex flex-col items-center justify-center text-xs text-stone-400">
+              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
                 <CheckCircle className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
                 <span>{t('kds_awaiting_orders', 'No orders waiting for pickup')}</span>
               </div>
@@ -541,18 +554,19 @@ export function KitchenDisplayView() {
                 return (
                   <div
                     key={order.id}
-                    className="bg-emerald-50/50 border border-emerald-200/90 hover:border-emerald-300 rounded-2xl p-4 shadow-xs transition animate-fade-in"
+                    className="bg-emerald-50/50 border border-emerald-200/90 hover:border-emerald-300 rounded-2xl p-4 shadow-xs transition animate-fade-in flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-base font-black text-emerald-800">
+                    <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                      <span className="text-base font-black text-emerald-800 flex-shrink-0">
                         {formatOrderNumber(order.orderNumber)}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${prepStyle.badge}`}>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
                           {prep.formattedTime}
                         </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
                           order.orderType === 'TAKEAWAY'
                             ? 'bg-purple-50 text-purple-800 border-purple-200'
                             : 'bg-emerald-100 text-emerald-900 border-emerald-200'
@@ -585,6 +599,7 @@ export function KitchenDisplayView() {
                           <span className="font-bold text-stone-800">{item.menuItem?.name || item.name || 'Dish'}</span>
                         </div>
                       ))}
+                    </div>
                     </div>
 
                     <button

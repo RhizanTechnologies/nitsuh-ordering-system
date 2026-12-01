@@ -61,12 +61,12 @@ export function NitsuhLogo({
   return (
     <Link
       href="/"
-      className={`group flex items-center gap-2.5 transition select-none ${className}`}
+      className={`group flex items-center gap-2 sm:gap-2.5 transition select-none min-w-0 ${className}`}
       title={brandFullTitle}
     >
       {/* Circular Emblem matching Reference (Clean circular brand icon) */}
       <div className="relative flex-shrink-0">
-        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full shadow-2xs ring-1 ring-stone-200/90 flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
+        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full shadow-2xs ring-1 ring-stone-200/90 flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
           <img
             src="/nitsuh-logo.png"
             alt={brandFullTitle}
@@ -76,16 +76,16 @@ export function NitsuhLogo({
       </div>
 
       {/* Typographic Identity: Brand Name + Tag Badge + Subtitle */}
-      <div className="flex flex-col text-left">
-        <div className="flex items-center gap-1.5 leading-none">
-          <span className="font-heading font-black text-sm sm:text-base tracking-tight text-stone-900 group-hover:text-emerald-700 transition">
+      <div className="flex flex-col text-left min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 leading-none">
+          <span className="font-heading font-black text-xs sm:text-base tracking-tight text-stone-900 group-hover:text-emerald-700 transition truncate">
             {brandName}
           </span>
-          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-500/30">
+          <span className="text-[8px] sm:text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-500/30 flex-shrink-0">
             {brandTag}
           </span>
         </div>
-        <span className="text-[10px] sm:text-[11px] text-stone-500 font-medium leading-none mt-1 truncate max-w-[120px] sm:max-w-none">
+        <span className="hidden sm:block text-[10px] sm:text-[11px] text-stone-500 font-medium leading-none mt-1 truncate max-w-[160px] lg:max-w-none">
           {brandSlogan}
         </span>
       </div>
