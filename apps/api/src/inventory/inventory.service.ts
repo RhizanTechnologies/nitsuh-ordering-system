@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import {
   LocationType,
@@ -832,23 +832,27 @@ export class InventoryService {
     });
   }
 
-  // 12. Direct Stock Adjustment (Add or Remove stock for Main Store or Kitchen Store)
+  // 12. Direct Stock Adjustment (Add stock or Edit/Adjust counted balance for Main Store or Kitchen Store)
   async adjustStock(
     userId: string,
     locationType: LocationType,
     ingredientId: string,
-    deltaQuantity: number,
+    deltaQuantity: number | undefined,
     reason: string,
+    options?: { targetQuantity?: number; actorRole?: string },
   ) {
-    let user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      user = await this.prisma.user.findFirst({
-        where: locationType === LocationType.MAIN_STORE ? { role: 'MAIN_STOREKEEPER' } : { role: 'HEAD_CHEF' },
-      });
+    const trimmedReason = (reason || '').trim();
+    if (!trimmedReason) {
+      throw new BadRequestException('A reason is required for every stock adjustment.');
     }
-    const resolvedUserId = user ? user.id : userId;
 
-    return this.prisma.$transaction(async (tx) => {
+    const user = userId ? await this.prisma.user.findUnique({ where: { id: userId } }) : null;
+    if (!user) {
+      throw new ForbiddenException('Authenticated user record not found for stock adjustment.');
+    }
+    const actorRole = options?.actorRole || user.role;
+
+    const result = await this.prisma.$transaction(async (tx) => {
       const location = await tx.inventoryLocation.findFirst({ where: { type: locationType } });
       if (!location) throw new BadRequestException(`Location ${locationType} not found`);
 
@@ -865,10 +869,38 @@ export class InventoryService {
       });
 
       const currentQty = balance ? Number(balance.quantity) : 0;
-      const newQty = currentQty + deltaQuantity;
+
+      let computedDelta: number;
+      let newQty: number;
+      if (options?.targetQuantity !== undefined && options?.targetQuantity !== null) {
+        const targetNum = Number(options.targetQuantity);
+        if (isNaN(targetNum) || targetNum < 0) {
+          throw new BadRequestException('Adjusted stock balance must be 0 or greater.');
+        }
+        newQty = targetNum;
+        computedDelta = Number((newQty - currentQty).toFixed(4));
+      } else {
+        computedDelta = Number(deltaQuantity);
+        if (isNaN(computedDelta)) {
+          throw new BadRequestException('Valid adjustment quantity is required.');
+        }
+        newQty = Number((currentQty + computedDelta).toFixed(4));
+      }
+
+      if (computedDelta === 0) {
+        throw new BadRequestException('New stock balance matches current balance. No adjustment needed.');
+      }
+
       if (newQty < 0) {
         throw new BadRequestException(
-          `Cannot remove ${Math.abs(deltaQuantity)} ${ingredient.baseUnit.symbol}. Current available balance is only ${currentQty} ${ingredient.baseUnit.symbol}.`,
+          `Cannot adjust below 0 ${ingredient.baseUnit.symbol}. Current available balance is ${currentQty} ${ingredient.baseUnit.symbol}.`,
+        );
+      }
+
+      // Restrict downward stock adjustments (reducing stock) strictly to OWNER
+      if (computedDelta < 0 && actorRole !== 'OWNER') {
+        throw new ForbiddenException(
+          'Only the Owner is authorized to reduce stock balances via adjustment. Record spoiled items under Wastage or request Owner approval.',
         );
       }
 
@@ -888,7 +920,7 @@ export class InventoryService {
       });
 
       const unitCost = ingredient.currentCostPerBaseUnit;
-      const absQty = Math.abs(deltaQuantity);
+      const absQty = Math.abs(computedDelta);
       const totalCost = new Prisma.Decimal(absQty).mul(unitCost);
 
       const txn = await tx.inventoryTransaction.create({
@@ -896,16 +928,44 @@ export class InventoryService {
           transactionType: InventoryTransactionType.ADJUSTMENT,
           sourceLocationId: location.id,
           ingredientId,
-          quantity: deltaQuantity,
+          quantity: computedDelta,
           unitCost,
           totalCost,
-          reason: reason || (deltaQuantity > 0 ? `Manual stock addition (${locationType})` : `Manual stock deduction (${locationType})`),
-          userId: resolvedUserId,
+          reason: trimmedReason,
+          userId: user.id,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: user.id,
+          action: 'STOCK_ADJUSTMENT',
+          entityName: 'InventoryBalance',
+          entityId: updatedBalance.id,
+          oldValue: {
+            ingredientId,
+            ingredientName: ingredient.name,
+            locationType,
+            quantity: currentQty,
+            unit: ingredient.baseUnit.symbol,
+          },
+          newValue: {
+            ingredientId,
+            ingredientName: ingredient.name,
+            locationType,
+            quantity: newQty,
+            deltaQuantity: computedDelta,
+            unit: ingredient.baseUnit.symbol,
+          },
+          reason: trimmedReason,
         },
       });
 
       return { balance: updatedBalance, transaction: txn };
     });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return result;
   }
 
   // 13. Direct Transfer Dispatch (Main Storekeeper sends directly to Kitchen Store)
@@ -1147,27 +1207,9 @@ export class InventoryService {
     return updated;
   }
 
-  async deleteIngredient(id: string) {
-    const recipesCount = await this.prisma.recipeIngredient.count({ where: { ingredientId: id } });
-    const directMenuItemsCount = await this.prisma.menuItem.count({ where: { directIngredientId: id } });
-
-    if (recipesCount > 0 || directMenuItemsCount > 0) {
-      const softDeleted = await this.prisma.ingredient.update({
-        where: { id },
-        data: { isActive: false },
-      });
-      this.eventsGateway.broadcastInventoryUpdated();
-      return { success: true, message: 'Stock item archived (linked to recipes)', item: softDeleted };
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      await tx.inventoryTransaction.deleteMany({ where: { ingredientId: id } });
-      await tx.inventoryBalance.deleteMany({ where: { ingredientId: id } });
-      await tx.stockTransferItem.deleteMany({ where: { ingredientId: id } });
-      await tx.purchaseOrderItem.deleteMany({ where: { ingredientId: id } });
-      const deleted = await tx.ingredient.delete({ where: { id } });
-      this.eventsGateway.broadcastInventoryUpdated();
-      return { success: true, message: 'Stock item deleted permanently', item: deleted };
-    });
+  async deleteIngredient(_id: string) {
+    throw new ForbiddenException(
+      'Deleting stock items is disabled to protect stock balances and audit history. Please edit the stock item instead.',
+    );
   }
 }

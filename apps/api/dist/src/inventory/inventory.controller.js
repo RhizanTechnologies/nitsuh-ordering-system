@@ -78,8 +78,12 @@ let InventoryController = class InventoryController {
     async updateRecipe(body) {
         return this.inventoryService.updateRecipe(body.menuItemId, body.yieldPortions, body.ingredientsList);
     }
-    async adjustStock(body) {
-        return this.inventoryService.adjustStock(body.userId, body.locationType, body.ingredientId, body.deltaQuantity, body.reason);
+    async adjustStock(req, body) {
+        const actorId = req.user?.id || body.userId || '';
+        return this.inventoryService.adjustStock(actorId, body.locationType, body.ingredientId, body.deltaQuantity, body.reason, {
+            targetQuantity: body.targetQuantity,
+            actorRole: req.user?.role,
+        });
     }
     async directDispatch(body) {
         const senderId = body.sentById || body.userId || '';
@@ -216,9 +220,10 @@ __decorate([
 ], InventoryController.prototype, "updateRecipe", null);
 __decorate([
     (0, common_1.Post)('adjust'),
-    __param(0, (0, common_1.Body)()),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], InventoryController.prototype, "adjustStock", null);
 __decorate([

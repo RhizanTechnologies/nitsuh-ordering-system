@@ -172,21 +172,28 @@ export class InventoryController {
 
   @Post('adjust')
   async adjustStock(
+    @Request() req: any,
     @Body()
     body: {
-      userId: string;
+      userId?: string;
       locationType: LocationType;
       ingredientId: string;
-      deltaQuantity: number;
+      deltaQuantity?: number;
+      targetQuantity?: number;
       reason: string;
     },
   ) {
+    const actorId = req.user?.id || body.userId || '';
     return this.inventoryService.adjustStock(
-      body.userId,
+      actorId,
       body.locationType,
       body.ingredientId,
       body.deltaQuantity,
       body.reason,
+      {
+        targetQuantity: body.targetQuantity,
+        actorRole: req.user?.role,
+      },
     );
   }
 

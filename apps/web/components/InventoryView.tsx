@@ -25,12 +25,10 @@ import {
   DollarSign,
   X,
   Plus,
-  Minus,
   Check,
   PackageCheck,
   ArrowRight,
   TrendingUp,
-  TrendingDown,
   Sliders,
   Search,
   Filter,
@@ -86,8 +84,6 @@ export function InventoryView() {
   const [units, setUnits] = useState<any[]>([]);
   const [stockItemModalOpen, setStockItemModalOpen] = useState(false);
   const [editingStockItem, setEditingStockItem] = useState<any | null>(null);
-  const [deleteConfirmItem, setDeleteConfirmItem] = useState<any | null>(null);
-  const [deletingItem, setDeletingItem] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState('ALL');
 
@@ -97,11 +93,11 @@ export function InventoryView() {
   const [recipeDishSearch, setRecipeDishSearch] = useState('');
   const [recipeDishFilter, setRecipeDishFilter] = useState<'ALL' | 'MISSING' | 'CONFIGURED'>('ALL');
 
-  // Quick Adjustment Modal State (Add or Remove stock directly)
+  // Quick Stock Adjustment Modal State (Add or Adjust/Edit counted balance)
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [adjustLocationType, setAdjustLocationType] = useState<'MAIN_STORE' | 'KITCHEN_STORE'>('MAIN_STORE');
   const [adjustIngredient, setAdjustIngredient] = useState<any | null>(null);
-  const [adjustMode, setAdjustMode] = useState<'ADD' | 'REMOVE'>('ADD');
+  const [adjustMode, setAdjustMode] = useState<'ADD' | 'ADJUST'>('ADD');
   const [adjustQuantity, setAdjustQuantity] = useState('');
   const [adjustReason, setAdjustReason] = useState('');
   const [adjustSubmitting, setAdjustSubmitting] = useState(false);
@@ -208,52 +204,83 @@ export function InventoryView() {
     loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch);
   }, [ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch]);
 
-  // Handle Quick Stock Adjust (Add or Remove stock directly)
-  const handleOpenAdjust = (ingredient: any, locationType: 'MAIN_STORE' | 'KITCHEN_STORE', mode: 'ADD' | 'REMOVE') => {
+  const getLocationCurrentQty = (ingredient: any, locationType: 'MAIN_STORE' | 'KITCHEN_STORE') => {
+    const currentLoc = locationType === 'MAIN_STORE' ? mainStoreLoc : kitchenStoreLoc;
+    const currentBalanceObj = currentLoc?.balances?.find(
+      (b: any) => b.ingredientId === ingredient?.id || b.ingredient?.id === ingredient?.id,
+    );
+    if (currentBalanceObj) return Number(currentBalanceObj.quantity || 0);
+    const fallbackBal = ingredient?.balances?.find((b: any) => b.location?.type === locationType);
+    return Number(fallbackBal?.quantity || 0);
+  };
+
+  // Handle Quick Stock Adjust (Add stock or Edit/Adjust physical counted balance)
+  const handleOpenAdjust = (ingredient: any, locationType: 'MAIN_STORE' | 'KITCHEN_STORE', mode: 'ADD' | 'ADJUST') => {
+    const currentQty = getLocationCurrentQty(ingredient, locationType);
     setAdjustIngredient(ingredient);
     setAdjustLocationType(locationType);
     setAdjustMode(mode);
-    setAdjustQuantity('');
-    setAdjustReason(mode === 'ADD' ? 'Manual stock addition' : 'Inventory count correction');
+    setAdjustQuantity(mode === 'ADJUST' ? String(currentQty) : '');
+    setAdjustReason(mode === 'ADD' ? 'Manual stock addition' : '');
     setAdjustModalOpen(true);
   };
 
   const handleCommitAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adjustIngredient || !adjustQuantity) return;
+    if (!adjustIngredient || adjustQuantity === '') return;
     const qtyNum = parseFloat(adjustQuantity);
-    if (isNaN(qtyNum) || qtyNum <= 0) {
-      showToast('Please enter a valid positive quantity', 'error');
+    const trimmedReason = adjustReason.trim();
+    if (!trimmedReason) {
+      showToast('Please enter a reason for this stock adjustment.', 'error');
       return;
     }
 
-    const currentLoc = adjustLocationType === 'MAIN_STORE' ? mainStoreLoc : kitchenStoreLoc;
-    const currentBalanceObj = currentLoc?.balances?.find(
-      (b: any) => b.ingredientId === adjustIngredient.id || b.ingredient?.id === adjustIngredient.id,
-    );
-    const currentQty = Number(currentBalanceObj?.quantity || 0);
+    const currentQty = getLocationCurrentQty(adjustIngredient, adjustLocationType);
 
-    if (adjustMode === 'REMOVE' && qtyNum > currentQty) {
-      showToast(
-        `Cannot remove ${qtyNum} ${adjustIngredient.baseUnit?.symbol || 'units'}. Current balance is ${currentQty} ${adjustIngredient.baseUnit?.symbol || 'units'}.`,
-        'error',
-      );
-      return;
+    if (adjustMode === 'ADD') {
+      if (isNaN(qtyNum) || qtyNum <= 0) {
+        showToast('Please enter a valid positive quantity to add.', 'error');
+        return;
+      }
+    } else {
+      if (isNaN(qtyNum) || qtyNum < 0) {
+        showToast('Adjusted stock balance must be 0 or greater.', 'error');
+        return;
+      }
+      if (qtyNum === currentQty) {
+        showToast('New stock balance matches current balance. No change to save.', 'error');
+        return;
+      }
+      if (qtyNum < currentQty && !isOwner) {
+        showToast(
+          'Only the Owner can reduce stock balances via adjustment. Use Wastage for spoilage or ask the Owner.',
+          'error',
+        );
+        return;
+      }
     }
-
-    const delta = adjustMode === 'ADD' ? qtyNum : -qtyNum;
 
     setAdjustSubmitting(true);
     try {
       await fetchApi('/inventory/adjust', {
         method: 'POST',
-        body: JSON.stringify({
-          userId: currentUser?.id,
-          locationType: adjustLocationType,
-          ingredientId: adjustIngredient.id,
-          deltaQuantity: delta,
-          reason: adjustReason || `${adjustMode === 'ADD' ? 'Added' : 'Removed'} by ${currentUser?.name}`,
-        }),
+        body: JSON.stringify(
+          adjustMode === 'ADD'
+            ? {
+                userId: currentUser?.id,
+                locationType: adjustLocationType,
+                ingredientId: adjustIngredient.id,
+                deltaQuantity: qtyNum,
+                reason: trimmedReason,
+              }
+            : {
+                userId: currentUser?.id,
+                locationType: adjustLocationType,
+                ingredientId: adjustIngredient.id,
+                targetQuantity: qtyNum,
+                reason: trimmedReason,
+              },
+        ),
       });
       setAdjustModalOpen(false);
       showToast('Stock balance adjusted successfully!', 'success');
@@ -481,27 +508,6 @@ export function InventoryView() {
   const handleOpenEditStockItem = (item: any) => {
     setEditingStockItem(item);
     setStockItemModalOpen(true);
-  };
-
-  const handleConfirmDeleteStockItem = (item: any) => {
-    setDeleteConfirmItem(item);
-  };
-
-  const executeDeleteStockItem = async () => {
-    if (!deleteConfirmItem) return;
-    setDeletingItem(true);
-    try {
-      const res = await fetchApi(`/inventory/ingredients/${deleteConfirmItem.id}`, {
-        method: 'DELETE',
-      });
-      showToast(res?.message || 'Stock item deleted successfully', 'success');
-      setDeleteConfirmItem(null);
-      loadData();
-    } catch (err: any) {
-      showToast(`Error deleting stock item: ${err.message}`, 'error');
-    } finally {
-      setDeletingItem(false);
-    }
   };
 
   const mainStoreLoc = locations.find((l) => l.type === 'MAIN_STORE');
@@ -1010,22 +1016,15 @@ export function InventoryView() {
                               </div>
                             </div>
 
-                            {/* Actions Menu */}
+                            {/* Actions Menu (Edit Item Metadata Only — Deletion Disabled) */}
                             {isOwnerOrManager && (
                               <div className="flex items-center gap-1 flex-shrink-0">
                                 <button
                                   onClick={() => handleOpenEditStockItem(item)}
                                   className="p-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.15] text-stone-700 dark:text-zinc-300 hover:text-stone-950 dark:hover:text-white rounded-xl transition cursor-pointer"
-                                  title="Edit stock item"
+                                  title="Edit stock item details"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleConfirmDeleteStockItem(item)}
-                                  className="p-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-500/30 rounded-xl transition cursor-pointer"
-                                  title="Delete or archive stock item"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             )}
@@ -1045,7 +1044,7 @@ export function InventoryView() {
                             </div>
                           </div>
 
-                          {/* Store Balance Split with Direct Addition / Removal */}
+                          {/* Store Balance Split with Addition & Count Adjustment */}
                           <div className={`grid gap-2.5 text-xs ${showMainPanel && showKitchenPanel ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                             {showMainPanel && (
                               <div className={`p-3 rounded-2xl border flex flex-col justify-between gap-2 ${isMainLow ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30' : 'bg-stone-50 dark:bg-white/[0.02] border-stone-200 dark:border-white/5'}`}>
@@ -1070,11 +1069,11 @@ export function InventoryView() {
                                       <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                                     </button>
                                     <button
-                                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'REMOVE')}
-                                      className="flex-1 py-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 border border-rose-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Remove stock from Main Store"
+                                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
+                                      className="flex-1 py-1.5 bg-stone-200/70 hover:bg-stone-200 text-stone-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-zinc-200 border border-stone-300 dark:border-white/15 rounded-xl transition cursor-pointer flex items-center justify-center"
+                                      title="Adjust / Edit Main Store stock count"
                                     >
-                                      <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      <Edit3 className="w-3.5 h-3.5" />
                                     </button>
                                     <button
                                       onClick={() => {
@@ -1114,11 +1113,11 @@ export function InventoryView() {
                                       <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                                     </button>
                                     <button
-                                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'REMOVE')}
-                                      className="flex-1 py-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 border border-rose-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                                      title="Remove stock from Kitchen Store"
+                                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
+                                      className="flex-1 py-1.5 bg-stone-200/70 hover:bg-stone-200 text-stone-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-zinc-200 border border-stone-300 dark:border-white/15 rounded-xl transition cursor-pointer flex items-center justify-center"
+                                      title="Adjust / Edit Kitchen Store stock count"
                                     >
-                                      <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      <Edit3 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
                                 )}
@@ -1979,98 +1978,161 @@ export function InventoryView() {
         })()}
       </div>
 
-      {/* QUICK STOCK ADJUSTMENT MODAL (Add or Remove stock directly) */}
-      {adjustModalOpen && adjustIngredient && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/15 rounded-3xl p-6 w-full max-w-md shadow-2xl text-stone-900 dark:text-white space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-xl ${adjustMode === 'ADD' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-700 dark:text-rose-400'}`}>
-                  {adjustMode === 'ADD' ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">
-                    {adjustMode === 'ADD' ? 'Add Stock Amount' : 'Remove Stock Amount'}
-                  </h3>
-                  <div className="text-xs text-stone-500 dark:text-zinc-400">
-                    {adjustLocationType === 'MAIN_STORE' ? 'Main Store (Bulk)' : 'Kitchen Store (Production floor)'}
+      {/* QUICK STOCK ADJUSTMENT MODAL (Add stock or Edit counted stock balance) */}
+      {adjustModalOpen && adjustIngredient && (() => {
+        const currentQty = getLocationCurrentQty(adjustIngredient, adjustLocationType);
+        const unitSym = adjustIngredient.baseUnit?.symbol || 'units';
+        const parsedQty = parseFloat(adjustQuantity);
+        const hasValidNumber = !isNaN(parsedQty);
+        const computedDelta =
+          adjustMode === 'ADD'
+            ? (hasValidNumber ? parsedQty : 0)
+            : (hasValidNumber ? Number((parsedQty - currentQty).toFixed(4)) : 0);
+        const projectedQty =
+          adjustMode === 'ADD'
+            ? Number((currentQty + computedDelta).toFixed(4))
+            : (hasValidNumber ? parsedQty : currentQty);
+        const isReduction = adjustMode === 'ADJUST' && hasValidNumber && computedDelta < 0;
+        const blockedByRole = isReduction && !isOwner;
+        const isNoChange = adjustMode === 'ADJUST' && hasValidNumber && computedDelta === 0;
+
+        return (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/15 rounded-3xl p-6 w-full max-w-md shadow-2xl text-stone-900 dark:text-white space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <div className={`p-2 rounded-xl ${adjustMode === 'ADD' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/20 text-amber-700 dark:text-amber-400'}`}>
+                    {adjustMode === 'ADD' ? <TrendingUp className="w-5 h-5" /> : <Edit3 className="w-5 h-5" />}
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">
+                      {adjustMode === 'ADD' ? 'Add Stock Amount' : 'Adjust Stock Balance'}
+                    </h3>
+                    <div className="text-xs text-stone-500 dark:text-zinc-400">
+                      {adjustLocationType === 'MAIN_STORE' ? 'Main Store (Bulk)' : 'Kitchen Store (Production floor)'}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <button
-                onClick={() => setAdjustModalOpen(false)}
-                className="p-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-xl text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCommitAdjust} className="space-y-4">
-              <div className="p-3 bg-stone-50 dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-bold text-stone-900 dark:text-white">{adjustIngredient.name}</div>
-                  <div className="text-[10px] text-stone-500 dark:text-zinc-400">Unit: {adjustIngredient.baseUnit?.symbol}</div>
-                </div>
-                <div className="text-right">
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${adjustMode === 'ADD' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300'}`}>
-                    {adjustMode}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                  Quantity to {adjustMode === 'ADD' ? 'Add' : 'Remove'} ({adjustIngredient.baseUnit?.symbol})
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  placeholder="e.g. 5000"
-                  value={adjustQuantity}
-                  onChange={(e) => setAdjustQuantity(e.target.value)}
-                  required
-                  autoFocus
-                  className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2.5 text-xs font-bold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                  Reason for Adjustment
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Physical inventory count correction"
-                  value={adjustReason}
-                  onChange={(e) => setAdjustReason(e.target.value)}
-                  className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2.5 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 dark:border-white/10">
                 <button
-                  type="button"
                   onClick={() => setAdjustModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+                  className="p-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-xl text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={adjustSubmitting}
-                  className={`px-5 py-2.5 font-black rounded-2xl text-xs transition shadow-lg flex items-center gap-1.5 cursor-pointer ${
-                    adjustMode === 'ADD'
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:brightness-110 text-white'
-                      : 'bg-gradient-to-r from-rose-600 to-rose-500 hover:brightness-110 text-white'
-                  }`}
-                >
-                  <span>{adjustSubmitting ? 'Updating...' : `Commit ${adjustMode === 'ADD' ? 'Addition' : 'Deduction'}`}</span>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleCommitAdjust} className="space-y-4">
+                <div className="p-3 bg-stone-50 dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl flex items-center justify-between text-xs">
+                  <div>
+                    <div className="font-bold text-stone-900 dark:text-white">{adjustIngredient.name}</div>
+                    <div className="text-[10px] text-stone-500 dark:text-zinc-400">
+                      Current Balance: <strong className="text-stone-800 dark:text-white">{currentQty.toLocaleString()} {unitSym}</strong>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${adjustMode === 'ADD' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}`}>
+                      {adjustMode === 'ADD' ? 'ADD STOCK' : 'ADJUSTMENT'}
+                    </span>
+                  </div>
+                </div>
+
+                {adjustMode === 'ADJUST' && !isOwner && (
+                  <div className="p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl text-[11px] text-amber-900 dark:text-amber-300 font-medium leading-snug">
+                    Only the <strong>Owner</strong> can reduce stock balances via adjustment. You can reconcile upward or log spoilage in Wastage.
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                    {adjustMode === 'ADD'
+                      ? `Quantity to Add (${unitSym})`
+                      : `New Counted Stock Balance (${unitSym})`}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min={adjustMode === 'ADD' ? '0.0001' : '0'}
+                    placeholder={adjustMode === 'ADD' ? 'e.g. 5000' : String(currentQty)}
+                    value={adjustQuantity}
+                    onChange={(e) => setAdjustQuantity(e.target.value)}
+                    required
+                    autoFocus
+                    className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2.5 text-xs font-bold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                  />
+                  {hasValidNumber && (
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
+                      <span className="text-stone-500 dark:text-zinc-400">
+                        New Balance: <strong className="text-stone-900 dark:text-white">{projectedQty.toLocaleString()} {unitSym}</strong>
+                      </span>
+                      <span
+                        className={`font-black ${
+                          computedDelta > 0
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : computedDelta < 0
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-stone-400'
+                        }`}
+                      >
+                        Variance: {computedDelta > 0 ? `+${computedDelta.toLocaleString()}` : computedDelta.toLocaleString()} {unitSym}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {blockedByRole && (
+                  <div className="p-2.5 bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-800 dark:text-rose-300 text-[11px] font-bold">
+                    <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                    <span>
+                      Reducing stock below {currentQty.toLocaleString()} {unitSym} requires Owner authorization.
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
+                    Reason for Adjustment <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Physical inventory count reconciliation"
+                    value={adjustReason}
+                    onChange={(e) => setAdjustReason(e.target.value)}
+                    className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2.5 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setAdjustModalOpen(false)}
+                    className="px-4 py-2 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={adjustSubmitting || blockedByRole || isNoChange || !adjustReason.trim()}
+                    className={`px-5 py-2.5 font-black rounded-2xl text-xs transition shadow-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      adjustMode === 'ADD'
+                        ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:brightness-110 text-white'
+                        : 'bg-gradient-to-r from-amber-600 to-amber-500 hover:brightness-110 text-white'
+                    }`}
+                  >
+                    <span>
+                      {adjustSubmitting
+                        ? 'Saving...'
+                        : adjustMode === 'ADD'
+                        ? 'Commit Addition'
+                        : 'Save Stock Adjustment'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* DIRECT BATCH SEND TO KITCHEN MODAL (Main Storekeeper dispatches multiple items in 1 batch) */}
       {sendDirectModalOpen && (
@@ -2429,44 +2491,6 @@ export function InventoryView() {
         units={units}
         onSaved={loadData}
       />
-
-      {/* DELETE / ARCHIVE STOCK ITEM CONFIRMATION DIALOG */}
-      {deleteConfirmItem && (
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center flex-shrink-0">
-              <Trash2 className="w-6 h-6" />
-            </div>
-
-            <div>
-              <h3 className="text-base font-black text-stone-900">Delete Stock Item</h3>
-              <p className="text-xs text-stone-500 mt-1 leading-relaxed">
-                Are you sure you want to delete <strong className="text-stone-800 font-bold">&quot;{deleteConfirmItem.name}&quot;</strong>?
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmItem(null)}
-                disabled={deletingItem}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={executeDeleteStockItem}
-                disabled={deletingItem}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{deletingItem ? 'Deleting...' : 'Delete'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* REJECT KITCHEN RECEIPT MODAL */}
       {rejectModal && (
