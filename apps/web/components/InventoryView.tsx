@@ -2088,8 +2088,22 @@ export function InventoryView() {
                 </div>
               </div>
 
-              {/* Filter Strip: Type buttons & Search Input */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              {/* Full-Width Search Input & Filter Strip */}
+              <div className="space-y-2.5">
+                <div className="relative w-full">
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search ingredient, #order..."
+                    value={ledgerSearch}
+                    onChange={(e) => {
+                      setLedgerSearch(e.target.value);
+                      setLedgerPage(1);
+                    }}
+                    className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+
                 <div ref={ledgerFilterRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
                   {[
                     { id: 'ALL', label: 'All Events' },
@@ -2115,20 +2129,6 @@ export function InventoryView() {
                       {f.label}
                     </button>
                   ))}
-                </div>
-
-                <div className="relative min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="text"
-                    placeholder="Search ingredient, #order..."
-                    value={ledgerSearch}
-                    onChange={(e) => {
-                      setLedgerSearch(e.target.value);
-                      setLedgerPage(1);
-                    }}
-                    className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                  />
                 </div>
               </div>
 

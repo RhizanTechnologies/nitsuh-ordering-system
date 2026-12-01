@@ -1750,8 +1750,8 @@ export function PosView() {
           </div>
 
           {/* Search, Day Range & Active Header Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 mb-3 bg-white border border-stone-200/90 rounded-2xl p-2.5 px-3.5 shadow-2xs">
-            <div className="flex items-center justify-between gap-2 flex-wrap lg:flex-1 min-w-0">
+          <div className="flex flex-col gap-2.5 mb-3 bg-white border border-stone-200/90 rounded-2xl p-2.5 px-3.5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <Receipt className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                 <h2 className="text-xs sm:text-sm font-black text-stone-900 uppercase tracking-tight whitespace-nowrap">
@@ -1974,7 +1974,7 @@ export function PosView() {
             </div>
 
             {/* Quick Search Input */}
-            <div className="relative w-full lg:w-64 flex-shrink-0">
+            <div className="relative w-full">
               <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -2428,9 +2428,9 @@ export function PosView() {
 
             {/* UNIFIED POS ACTION BAR */}
             <div className="bg-white/90 dark:bg-[#161311]/90 backdrop-blur-xl border border-stone-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 mb-2.5 shadow-xs transition-colors">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+              <div className="flex flex-col gap-2">
                 {/* Fulfillment Mode (Dine-In vs Takeaway) & Table Picker */}
-                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {/* Segmented Mode Switcher */}
                   <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200/80 flex-shrink-0">
                     <button
@@ -2469,14 +2469,14 @@ export function PosView() {
                       placeholder="Customer name..."
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="flex-1 sm:w-36 bg-stone-100 border border-stone-200/80 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="flex-1 sm:w-48 bg-stone-100 border border-stone-200/80 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   )}
                 </div>
 
-                {/* Search Input */}
-                <div className="flex items-center gap-2 flex-1 sm:max-w-md min-w-0">
-                  <div className="flex items-center bg-stone-100 border border-stone-200/80 focus-within:border-emerald-500 rounded-xl px-3 py-1.5 flex-1 min-w-0 transition relative">
+                {/* Search Input (Full Width across all devices) */}
+                <div className="flex items-center gap-2 w-full min-w-0">
+                  <div className="flex items-center bg-stone-100 border border-stone-200/80 focus-within:border-emerald-500 rounded-xl px-3 py-1.5 w-full min-w-0 transition relative">
                     <Search className="w-3.5 h-3.5 text-stone-400 mr-2 flex-shrink-0" />
                     <input
                       type="text"

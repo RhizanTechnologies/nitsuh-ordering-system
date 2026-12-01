@@ -1032,21 +1032,21 @@ export function StaffManagementView() {
       )}
 
       {/* Search & Status/Role Filters Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-1 flex-wrap">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              placeholder={t('common_search', 'Search staff...')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white border border-stone-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 shadow-xs"
-            />
-          </div>
+      <div className="flex flex-col gap-3">
+        <div className="relative w-full">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+          <input
+            type="text"
+            placeholder={t('common_search', 'Search staff...')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-white border border-stone-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 shadow-xs"
+          />
+        </div>
 
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {/* Status Filter: All / Active / Disabled */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200 shrink-0">
+          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200 w-fit shrink-0">
             {[
               { id: 'ALL', label: `${t('common_all', 'All')} (${totalStaff})` },
               { id: 'ACTIVE', label: `${t('common_active', 'Active')} (${activeStaff})` },
@@ -1065,29 +1065,29 @@ export function StaffManagementView() {
               </button>
             ))}
           </div>
-        </div>
 
-        <div ref={roleTabsRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-          {[
-            { id: 'ALL', label: 'All Roles' },
-            ...allRoles
-              .filter((r) => isOwner || r.role !== 'OWNER')
-              .filter((r) => r.role !== 'MAIN_STOREKEEPER' && r.role !== 'KITCHEN_STOREKEEPER' && r.role !== 'KITCHEN_STAFF')
-              .map((r) => ({ id: r.role, label: r.label.split(' / ')[0] })),
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              data-active={roleFilter === tab.id ? 'true' : 'false'}
-              onClick={() => setRoleFilter(tab.id)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                roleFilter === tab.id
-                  ? 'bg-emerald-600 text-white font-black shadow-xs'
-                  : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <div ref={roleTabsRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+            {[
+              { id: 'ALL', label: 'All Roles' },
+              ...allRoles
+                .filter((r) => isOwner || r.role !== 'OWNER')
+                .filter((r) => r.role !== 'MAIN_STOREKEEPER' && r.role !== 'KITCHEN_STOREKEEPER' && r.role !== 'KITCHEN_STAFF')
+                .map((r) => ({ id: r.role, label: r.label.split(' / ')[0] })),
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                data-active={roleFilter === tab.id ? 'true' : 'false'}
+                onClick={() => setRoleFilter(tab.id)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  roleFilter === tab.id
+                    ? 'bg-emerald-600 text-white font-black shadow-xs'
+                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

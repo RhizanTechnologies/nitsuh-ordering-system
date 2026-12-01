@@ -89,7 +89,19 @@ export function ActiveOrdersModal({
         </div>
 
         {/* Filter Controls & Search */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 flex-shrink-0">
+        <div className="flex flex-col gap-2.5 mb-4 flex-shrink-0">
+          {/* Search Box (Full Width) */}
+          <div className="relative w-full">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              type="text"
+              placeholder={t('active_orders_search', 'Search table, cashier, guest...')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-full"
+            />
+          </div>
+
           {/* Filter Pills */}
           <div ref={filterTabsRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold">
             <Button
@@ -139,18 +151,6 @@ export function ActiveOrdersModal({
             >
               {t('active_orders_ready', 'Ready')} ({orders.filter((o) => o.status === 'READY').length})
             </Button>
-          </div>
-
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              type="text"
-              placeholder={t('active_orders_search', 'Search table, cashier, guest...')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
           </div>
         </div>
 

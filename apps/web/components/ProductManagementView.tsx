@@ -686,8 +686,8 @@ export function ProductManagementView() {
 
         {/* Tab 1: Products Filter & Search Row */}
         {activeTab === 'products' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex-1 relative">
+          <div className="flex flex-col gap-3">
+            <div className="w-full relative">
               <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
