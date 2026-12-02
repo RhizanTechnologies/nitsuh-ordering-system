@@ -2767,9 +2767,9 @@ export function InventoryView() {
 
             {/* Bottom Form Actions */}
             <form onSubmit={handleSendBatchToKitchen} className="space-y-3 pt-3 border-t border-stone-200 dark:border-white/10 flex-shrink-0">
-              <div className="flex items-center justify-between text-xs">
-                <div className="text-stone-500 dark:text-zinc-400 flex items-center gap-1.5">
-                  <span className="font-bold text-stone-900 dark:text-white">
+              <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+                <div className="text-stone-600 flex items-center gap-1.5">
+                  <span className="font-bold text-stone-900">
                     {
                       Object.entries(batchQuantities).filter(([_, q]) => parseFloat(q) > 0).length
                     }{' '}
@@ -2777,15 +2777,32 @@ export function InventoryView() {
                   </span>{' '}
                   queued for delivery
                 </div>
-                {Object.entries(batchQuantities).filter(([_, q]) => parseFloat(q) > 0).length > 0 && (
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setBatchQuantities({})}
-                    className="text-[11px] text-rose-500 dark:text-rose-400 hover:underline cursor-pointer font-bold"
+                    onClick={() => {
+                      const allFilled: Record<string, string> = {};
+                      for (const b of mainStoreLoc?.balances || []) {
+                        if (Number(b.quantity) > 0) {
+                          allFilled[b.ingredient.id] = String(Number(b.quantity));
+                        }
+                      }
+                      setBatchQuantities(allFilled);
+                    }}
+                    className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                   >
-                    Clear All
+                    Fill All Available
                   </button>
-                )}
+                  {Object.entries(batchQuantities).filter(([_, q]) => parseFloat(q) > 0).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setBatchQuantities({})}
+                      className="text-xs text-rose-600 hover:underline cursor-pointer font-bold"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
               </div>
 
               <input
