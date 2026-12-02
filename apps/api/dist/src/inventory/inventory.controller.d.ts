@@ -488,20 +488,7 @@ export declare class InventoryController {
         ingredientId: string;
         quantity: number;
         reason: string;
-    }): Promise<{
-        id: string;
-        createdAt: Date;
-        ingredientId: string;
-        quantity: import("@prisma/client/runtime/library").Decimal;
-        sourceLocationId: string | null;
-        destLocationId: string | null;
-        transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
-        unitCost: import("@prisma/client/runtime/library").Decimal;
-        totalCost: import("@prisma/client/runtime/library").Decimal;
-        referenceId: string | null;
-        reason: string | null;
-        userId: string;
-    }>;
+    }): Promise<any>;
     getLedger(limit?: string, page?: string, type?: string, search?: string): Promise<{
         data: {
             id: string;

@@ -860,6 +860,249 @@ let OrdersService = class OrdersService {
         }
         return this.confirmOrder(draft.id, data.cashierId);
     }
+    async deductKitchenInventoryForOrder(order, status, resolvedUserId) {
+        const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+            where: { type: shared_types_1.LocationType.KITCHEN_STORE },
+        });
+        if (!kitchenStore || !order?.items?.length)
+            return;
+        const allIngredients = await this.prisma.ingredient.findMany({
+            where: { isActive: true },
+            include: { baseUnit: true },
+        });
+        const ingByName = (matchStr) => allIngredients.find((i) => i.name.toLowerCase().includes(matchStr.toLowerCase()) ||
+            (i.sku && i.sku.toLowerCase().includes(matchStr.toLowerCase())));
+        let deductedAny = false;
+        await this.prisma.$transaction(async (tx) => {
+            for (const itm of order.items) {
+                if (itm.status === shared_types_1.ItemPrepStatus.READY ||
+                    itm.status === shared_types_1.ItemPrepStatus.SERVED ||
+                    itm.status === shared_types_1.ItemPrepStatus.CANCELLED) {
+                    continue;
+                }
+                const portionQty = Number(itm.quantity || 1);
+                const itemDeductions = [];
+                if (itm.menuItem?.recipe && itm.menuItem.recipe.ingredients?.length > 0) {
+                    const yieldPortions = Math.max(1, Number(itm.menuItem.recipe.yieldPortions || 1));
+                    for (const ri of itm.menuItem.recipe.ingredients) {
+                        const recipeUnitMult = Number(ri.unit?.baseMultiplier || 1);
+                        const ingBaseMult = Math.max(0.000001, Number(ri.ingredient?.baseUnit?.baseMultiplier || 1));
+                        const baseQtyPerYield = Number(ri.quantity || 0) * (recipeUnitMult / ingBaseMult);
+                        const qtyToDeduct = Number(((baseQtyPerYield / yieldPortions) * portionQty).toFixed(4));
+                        if (qtyToDeduct > 0) {
+                            itemDeductions.push({
+                                ingredientId: ri.ingredientId,
+                                quantity: qtyToDeduct,
+                                unitCost: ri.ingredient.currentCostPerBaseUnit,
+                                name: ri.ingredient.name,
+                            });
+                        }
+                    }
+                }
+                else if (itm.menuItem?.isDirectSale && itm.menuItem?.directIngredientId) {
+                    const alreadyDeductedDirect = await tx.inventoryTransaction.findFirst({
+                        where: {
+                            referenceId: order.orderNumber,
+                            ingredientId: itm.menuItem.directIngredientId,
+                            transactionType: shared_types_1.InventoryTransactionType.DIRECT_SALE_DEDUCT,
+                        },
+                        select: { id: true },
+                    });
+                    if (!alreadyDeductedDirect) {
+                        const directIng = allIngredients.find((i) => i.id === itm.menuItem.directIngredientId);
+                        if (directIng) {
+                            itemDeductions.push({
+                                ingredientId: directIng.id,
+                                quantity: portionQty,
+                                unitCost: directIng.currentCostPerBaseUnit,
+                                name: directIng.name,
+                            });
+                        }
+                    }
+                }
+                else if (itm.menuItem) {
+                    const nameLower = (itm.menuItem.name || '').toLowerCase();
+                    const catLower = (itm.menuItem.category?.name || '').toLowerCase();
+                    if (nameLower.includes('burger') || catLower.includes('burger')) {
+                        const bun = ingByName('bun') || ingByName('brioche');
+                        if (bun)
+                            itemDeductions.push({ ingredientId: bun.id, quantity: 1 * portionQty, unitCost: bun.currentCostPerBaseUnit, name: bun.name });
+                        if (nameLower.includes('chicken')) {
+                            const chicken = ingByName('chicken');
+                            if (chicken)
+                                itemDeductions.push({ ingredientId: chicken.id, quantity: 150 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
+                        }
+                        else if (!nameLower.includes('fasting') && !nameLower.includes('vegi')) {
+                            const beef = ingByName('ground beef') || ingByName('beef');
+                            if (beef)
+                                itemDeductions.push({ ingredientId: beef.id, quantity: 150 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
+                        }
+                        if (nameLower.includes('cheese')) {
+                            const cheese = ingByName('mozzarella') || ingByName('cheese');
+                            if (cheese)
+                                itemDeductions.push({ ingredientId: cheese.id, quantity: 30 * portionQty, unitCost: cheese.currentCostPerBaseUnit, name: cheese.name });
+                        }
+                    }
+                    else if (nameLower.includes('pizza') || catLower.includes('pizza')) {
+                        const flour = ingByName('flour');
+                        if (flour)
+                            itemDeductions.push({ ingredientId: flour.id, quantity: 200 * portionQty, unitCost: flour.currentCostPerBaseUnit, name: flour.name });
+                        const cheese = ingByName('mozzarella') || ingByName('cheese');
+                        if (cheese)
+                            itemDeductions.push({ ingredientId: cheese.id, quantity: 100 * portionQty, unitCost: cheese.currentCostPerBaseUnit, name: cheese.name });
+                        const tomato = ingByName('tomato');
+                        if (tomato)
+                            itemDeductions.push({ ingredientId: tomato.id, quantity: 60 * portionQty, unitCost: tomato.currentCostPerBaseUnit, name: tomato.name });
+                        if (nameLower.includes('chicken')) {
+                            const chicken = ingByName('chicken');
+                            if (chicken)
+                                itemDeductions.push({ ingredientId: chicken.id, quantity: 100 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
+                        }
+                        else if (nameLower.includes('meet') || nameLower.includes('beef') || nameLower.includes('meat')) {
+                            const beef = ingByName('ground beef') || ingByName('beef');
+                            if (beef)
+                                itemDeductions.push({ ingredientId: beef.id, quantity: 100 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
+                        }
+                    }
+                    else if (nameLower.includes('pasta') || catLower.includes('pasta')) {
+                        const pasta = ingByName('pasta');
+                        if (pasta)
+                            itemDeductions.push({ ingredientId: pasta.id, quantity: 120 * portionQty, unitCost: pasta.currentCostPerBaseUnit, name: pasta.name });
+                        const tomato = ingByName('tomato');
+                        if (tomato)
+                            itemDeductions.push({ ingredientId: tomato.id, quantity: 50 * portionQty, unitCost: tomato.currentCostPerBaseUnit, name: tomato.name });
+                        if (nameLower.includes('chicken')) {
+                            const chicken = ingByName('chicken');
+                            if (chicken)
+                                itemDeductions.push({ ingredientId: chicken.id, quantity: 100 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
+                        }
+                        else if (nameLower.includes('meat') || nameLower.includes('bolognese')) {
+                            const beef = ingByName('ground beef') || ingByName('beef');
+                            if (beef)
+                                itemDeductions.push({ ingredientId: beef.id, quantity: 80 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
+                        }
+                    }
+                    else if (nameLower.includes('chicken') || catLower.includes('chicken')) {
+                        const chicken = ingByName('chicken');
+                        if (chicken)
+                            itemDeductions.push({ ingredientId: chicken.id, quantity: 180 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
+                        const oil = ingByName('oil');
+                        if (oil)
+                            itemDeductions.push({ ingredientId: oil.id, quantity: 25 * portionQty, unitCost: oil.currentCostPerBaseUnit, name: oil.name });
+                    }
+                    else if (nameLower.includes('coffee') ||
+                        nameLower.includes('americano') ||
+                        nameLower.includes('espresso') ||
+                        nameLower.includes('latte') ||
+                        nameLower.includes('cappuccino') ||
+                        nameLower.includes('macchiato') ||
+                        catLower.includes('coffee') ||
+                        catLower.includes('hot drink')) {
+                        const coffee = ingByName('coffee') || ingByName('arabica');
+                        if (coffee)
+                            itemDeductions.push({ ingredientId: coffee.id, quantity: 18 * portionQty, unitCost: coffee.currentCostPerBaseUnit, name: coffee.name });
+                        if (nameLower.includes('latte') || nameLower.includes('cappuccino') || nameLower.includes('macchiato')) {
+                            const milk = ingByName('milk');
+                            if (milk)
+                                itemDeductions.push({ ingredientId: milk.id, quantity: 180 * portionQty, unitCost: milk.currentCostPerBaseUnit, name: milk.name });
+                        }
+                    }
+                    else if (nameLower.includes('tea') || catLower.includes('tea')) {
+                        const tea = ingByName('tea');
+                        if (tea)
+                            itemDeductions.push({ ingredientId: tea.id, quantity: 5 * portionQty, unitCost: tea.currentCostPerBaseUnit, name: tea.name });
+                    }
+                    else if (nameLower.includes('coke') || nameLower.includes('coca') || nameLower.includes('soft drink')) {
+                        const coke = ingByName('coca') || ingByName('coke');
+                        if (coke)
+                            itemDeductions.push({ ingredientId: coke.id, quantity: 1 * portionQty, unitCost: coke.currentCostPerBaseUnit, name: coke.name });
+                    }
+                    else if (nameLower.includes('water') || nameLower.includes('ውሃ')) {
+                        const water = ingByName('water') || ingByName('yes');
+                        if (water)
+                            itemDeductions.push({ ingredientId: water.id, quantity: 1 * portionQty, unitCost: water.currentCostPerBaseUnit, name: water.name });
+                    }
+                }
+                const decrementKitchenBalance = async (ingredientId, qty) => {
+                    const existingBal = await tx.inventoryBalance.findUnique({
+                        where: {
+                            locationId_ingredientId: {
+                                locationId: kitchenStore.id,
+                                ingredientId,
+                            },
+                        },
+                    });
+                    if (existingBal) {
+                        await tx.inventoryBalance.update({
+                            where: { id: existingBal.id },
+                            data: { quantity: { decrement: qty } },
+                        });
+                    }
+                    else {
+                        await tx.inventoryBalance.create({
+                            data: {
+                                locationId: kitchenStore.id,
+                                ingredientId,
+                                quantity: -qty,
+                            },
+                        });
+                    }
+                };
+                for (const d of itemDeductions) {
+                    await decrementKitchenBalance(d.ingredientId, d.quantity);
+                    await tx.inventoryTransaction.create({
+                        data: {
+                            transactionType: shared_types_1.InventoryTransactionType.PRODUCTION_CONSUMPTION,
+                            sourceLocationId: kitchenStore.id,
+                            ingredientId: d.ingredientId,
+                            quantity: d.quantity,
+                            unitCost: d.unitCost,
+                            totalCost: new client_1.Prisma.Decimal(d.quantity).mul(d.unitCost),
+                            referenceId: order.orderNumber,
+                            reason: `Plate Served for Order ${order.orderNumber}: ${itm.menuItem.name} x${portionQty}`,
+                            userId: resolvedUserId,
+                        },
+                    });
+                    deductedAny = true;
+                }
+                const itmAddons = itm.selectedAddons || [];
+                if (Array.isArray(itmAddons) && itmAddons.length > 0) {
+                    for (const addon of itmAddons) {
+                        if (addon.ingredientId && Number(addon.quantity) > 0) {
+                            const totalAddonGrams = Number(addon.quantity) * portionQty;
+                            const addonIng = allIngredients.find((i) => i.id === addon.ingredientId);
+                            const unitCost = addonIng ? addonIng.currentCostPerBaseUnit : new client_1.Prisma.Decimal(0);
+                            await decrementKitchenBalance(addon.ingredientId, totalAddonGrams);
+                            await tx.inventoryTransaction.create({
+                                data: {
+                                    transactionType: shared_types_1.InventoryTransactionType.PRODUCTION_CONSUMPTION,
+                                    sourceLocationId: kitchenStore.id,
+                                    ingredientId: addon.ingredientId,
+                                    quantity: totalAddonGrams,
+                                    unitCost,
+                                    totalCost: new client_1.Prisma.Decimal(totalAddonGrams).mul(unitCost),
+                                    referenceId: order.orderNumber,
+                                    reason: `Add-on Plate Served for Order ${order.orderNumber}: ${addon.name} for ${itm.menuItem.name} x${portionQty}`,
+                                    userId: resolvedUserId,
+                                },
+                            });
+                            deductedAny = true;
+                        }
+                    }
+                }
+                const targetItemStatus = status === shared_types_1.OrderStatus.SERVED || status === shared_types_1.OrderStatus.COMPLETED
+                    ? shared_types_1.ItemPrepStatus.SERVED
+                    : shared_types_1.ItemPrepStatus.READY;
+                await tx.orderItem.update({
+                    where: { id: itm.id },
+                    data: { status: targetItemStatus },
+                });
+            }
+        });
+        if (deductedAny) {
+            this.eventsGateway.broadcastInventoryUpdated();
+        }
+    }
     async updateOrderStatus(orderId, status, actorUserId) {
         let validUser = null;
         if (actorUserId) {
@@ -885,7 +1128,10 @@ let OrdersService = class OrdersService {
                                 recipe: {
                                     include: {
                                         ingredients: {
-                                            include: { ingredient: true },
+                                            include: {
+                                                ingredient: { include: { baseUnit: true } },
+                                                unit: true,
+                                            },
                                         },
                                     },
                                 },
@@ -900,215 +1146,7 @@ let OrdersService = class OrdersService {
         if (status === shared_types_1.OrderStatus.READY ||
             status === shared_types_1.OrderStatus.SERVED ||
             status === shared_types_1.OrderStatus.COMPLETED) {
-            const kitchenStore = await this.prisma.inventoryLocation.findUnique({
-                where: { type: shared_types_1.LocationType.KITCHEN_STORE },
-            });
-            if (kitchenStore) {
-                const allIngredients = await this.prisma.ingredient.findMany({
-                    where: { isActive: true },
-                    include: { baseUnit: true },
-                });
-                const ingByName = (matchStr) => allIngredients.find((i) => i.name.toLowerCase().includes(matchStr.toLowerCase()) ||
-                    (i.sku && i.sku.toLowerCase().includes(matchStr.toLowerCase())));
-                let deductedAny = false;
-                await this.prisma.$transaction(async (tx) => {
-                    for (const itm of order.items) {
-                        if (itm.status === shared_types_1.ItemPrepStatus.READY ||
-                            itm.status === shared_types_1.ItemPrepStatus.SERVED ||
-                            itm.status === shared_types_1.ItemPrepStatus.CANCELLED) {
-                            continue;
-                        }
-                        const portionQty = itm.quantity;
-                        const itemDeductions = [];
-                        if (!itm.menuItem.isDirectSale && itm.menuItem.recipe && itm.menuItem.recipe.ingredients.length > 0) {
-                            for (const ri of itm.menuItem.recipe.ingredients) {
-                                itemDeductions.push({
-                                    ingredientId: ri.ingredientId,
-                                    quantity: Number(ri.quantity) * portionQty,
-                                    unitCost: ri.ingredient.currentCostPerBaseUnit,
-                                    name: ri.ingredient.name,
-                                });
-                            }
-                        }
-                        else if (itm.menuItem.isDirectSale && itm.menuItem.directIngredientId) {
-                            const directIng = allIngredients.find((i) => i.id === itm.menuItem.directIngredientId);
-                            if (directIng) {
-                                itemDeductions.push({
-                                    ingredientId: directIng.id,
-                                    quantity: portionQty,
-                                    unitCost: directIng.currentCostPerBaseUnit,
-                                    name: directIng.name,
-                                });
-                            }
-                        }
-                        else {
-                            const nameLower = (itm.menuItem.name || '').toLowerCase();
-                            const catLower = (itm.menuItem.category?.name || '').toLowerCase();
-                            if (nameLower.includes('burger') || catLower.includes('burger')) {
-                                const bun = ingByName('bun') || ingByName('brioche');
-                                if (bun)
-                                    itemDeductions.push({ ingredientId: bun.id, quantity: 1 * portionQty, unitCost: bun.currentCostPerBaseUnit, name: bun.name });
-                                if (nameLower.includes('chicken')) {
-                                    const chicken = ingByName('chicken');
-                                    if (chicken)
-                                        itemDeductions.push({ ingredientId: chicken.id, quantity: 150 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
-                                }
-                                else if (!nameLower.includes('fasting') && !nameLower.includes('vegi')) {
-                                    const beef = ingByName('ground beef') || ingByName('beef');
-                                    if (beef)
-                                        itemDeductions.push({ ingredientId: beef.id, quantity: 150 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
-                                }
-                                if (nameLower.includes('cheese')) {
-                                    const cheese = ingByName('mozzarella') || ingByName('cheese');
-                                    if (cheese)
-                                        itemDeductions.push({ ingredientId: cheese.id, quantity: 30 * portionQty, unitCost: cheese.currentCostPerBaseUnit, name: cheese.name });
-                                }
-                            }
-                            else if (nameLower.includes('pizza') || catLower.includes('pizza')) {
-                                const flour = ingByName('flour');
-                                if (flour)
-                                    itemDeductions.push({ ingredientId: flour.id, quantity: 200 * portionQty, unitCost: flour.currentCostPerBaseUnit, name: flour.name });
-                                const cheese = ingByName('mozzarella') || ingByName('cheese');
-                                if (cheese)
-                                    itemDeductions.push({ ingredientId: cheese.id, quantity: 100 * portionQty, unitCost: cheese.currentCostPerBaseUnit, name: cheese.name });
-                                const tomato = ingByName('tomato');
-                                if (tomato)
-                                    itemDeductions.push({ ingredientId: tomato.id, quantity: 60 * portionQty, unitCost: tomato.currentCostPerBaseUnit, name: tomato.name });
-                                if (nameLower.includes('chicken')) {
-                                    const chicken = ingByName('chicken');
-                                    if (chicken)
-                                        itemDeductions.push({ ingredientId: chicken.id, quantity: 100 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
-                                }
-                                else if (nameLower.includes('meet') || nameLower.includes('beef') || nameLower.includes('meat')) {
-                                    const beef = ingByName('ground beef') || ingByName('beef');
-                                    if (beef)
-                                        itemDeductions.push({ ingredientId: beef.id, quantity: 100 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
-                                }
-                            }
-                            else if (nameLower.includes('pasta') || catLower.includes('pasta')) {
-                                const pasta = ingByName('pasta');
-                                if (pasta)
-                                    itemDeductions.push({ ingredientId: pasta.id, quantity: 120 * portionQty, unitCost: pasta.currentCostPerBaseUnit, name: pasta.name });
-                                const tomato = ingByName('tomato');
-                                if (tomato)
-                                    itemDeductions.push({ ingredientId: tomato.id, quantity: 50 * portionQty, unitCost: tomato.currentCostPerBaseUnit, name: tomato.name });
-                                if (nameLower.includes('chicken')) {
-                                    const chicken = ingByName('chicken');
-                                    if (chicken)
-                                        itemDeductions.push({ ingredientId: chicken.id, quantity: 100 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
-                                }
-                                else if (nameLower.includes('meat') || nameLower.includes('bolognese')) {
-                                    const beef = ingByName('ground beef') || ingByName('beef');
-                                    if (beef)
-                                        itemDeductions.push({ ingredientId: beef.id, quantity: 80 * portionQty, unitCost: beef.currentCostPerBaseUnit, name: beef.name });
-                                }
-                            }
-                            else if (nameLower.includes('chicken') || catLower.includes('chicken')) {
-                                const chicken = ingByName('chicken');
-                                if (chicken)
-                                    itemDeductions.push({ ingredientId: chicken.id, quantity: 180 * portionQty, unitCost: chicken.currentCostPerBaseUnit, name: chicken.name });
-                                const oil = ingByName('oil');
-                                if (oil)
-                                    itemDeductions.push({ ingredientId: oil.id, quantity: 25 * portionQty, unitCost: oil.currentCostPerBaseUnit, name: oil.name });
-                            }
-                            else if (nameLower.includes('coffee') ||
-                                nameLower.includes('americano') ||
-                                nameLower.includes('espresso') ||
-                                nameLower.includes('latte') ||
-                                nameLower.includes('cappuccino') ||
-                                nameLower.includes('macchiato') ||
-                                catLower.includes('coffee') ||
-                                catLower.includes('hot drink')) {
-                                const coffee = ingByName('coffee') || ingByName('arabica');
-                                if (coffee)
-                                    itemDeductions.push({ ingredientId: coffee.id, quantity: 18 * portionQty, unitCost: coffee.currentCostPerBaseUnit, name: coffee.name });
-                                if (nameLower.includes('latte') || nameLower.includes('cappuccino') || nameLower.includes('macchiato')) {
-                                    const milk = ingByName('milk');
-                                    if (milk)
-                                        itemDeductions.push({ ingredientId: milk.id, quantity: 180 * portionQty, unitCost: milk.currentCostPerBaseUnit, name: milk.name });
-                                }
-                            }
-                            else if (nameLower.includes('tea') || catLower.includes('tea')) {
-                                const tea = ingByName('tea');
-                                if (tea)
-                                    itemDeductions.push({ ingredientId: tea.id, quantity: 5 * portionQty, unitCost: tea.currentCostPerBaseUnit, name: tea.name });
-                            }
-                            else if (nameLower.includes('coke') || nameLower.includes('coca') || nameLower.includes('soft drink')) {
-                                const coke = ingByName('coca') || ingByName('coke');
-                                if (coke)
-                                    itemDeductions.push({ ingredientId: coke.id, quantity: 1 * portionQty, unitCost: coke.currentCostPerBaseUnit, name: coke.name });
-                            }
-                            else if (nameLower.includes('water') || nameLower.includes('ውሃ')) {
-                                const water = ingByName('water') || ingByName('yes');
-                                if (water)
-                                    itemDeductions.push({ ingredientId: water.id, quantity: 1 * portionQty, unitCost: water.currentCostPerBaseUnit, name: water.name });
-                            }
-                        }
-                        for (const d of itemDeductions) {
-                            await tx.inventoryBalance.updateMany({
-                                where: {
-                                    locationId: kitchenStore.id,
-                                    ingredientId: d.ingredientId,
-                                },
-                                data: { quantity: { decrement: d.quantity } },
-                            });
-                            await tx.inventoryTransaction.create({
-                                data: {
-                                    transactionType: shared_types_1.InventoryTransactionType.PRODUCTION_CONSUMPTION,
-                                    sourceLocationId: kitchenStore.id,
-                                    ingredientId: d.ingredientId,
-                                    quantity: d.quantity,
-                                    unitCost: d.unitCost,
-                                    totalCost: new client_1.Prisma.Decimal(d.quantity).mul(d.unitCost),
-                                    referenceId: order.orderNumber,
-                                    reason: `Plate Served for Order ${order.orderNumber}: ${itm.menuItem.name} x${portionQty}`,
-                                    userId: resolvedUserId,
-                                },
-                            });
-                            deductedAny = true;
-                        }
-                        const itmAddons = itm.selectedAddons || [];
-                        if (Array.isArray(itmAddons) && itmAddons.length > 0) {
-                            for (const addon of itmAddons) {
-                                if (addon.ingredientId && Number(addon.quantity) > 0) {
-                                    const totalAddonGrams = Number(addon.quantity) * portionQty;
-                                    const addonIng = allIngredients.find((i) => i.id === addon.ingredientId);
-                                    const unitCost = addonIng ? addonIng.currentCostPerBaseUnit : new client_1.Prisma.Decimal(0);
-                                    await tx.inventoryBalance.updateMany({
-                                        where: {
-                                            locationId: kitchenStore.id,
-                                            ingredientId: addon.ingredientId,
-                                        },
-                                        data: { quantity: { decrement: totalAddonGrams } },
-                                    });
-                                    await tx.inventoryTransaction.create({
-                                        data: {
-                                            transactionType: shared_types_1.InventoryTransactionType.PRODUCTION_CONSUMPTION,
-                                            sourceLocationId: kitchenStore.id,
-                                            ingredientId: addon.ingredientId,
-                                            quantity: totalAddonGrams,
-                                            unitCost,
-                                            totalCost: new client_1.Prisma.Decimal(totalAddonGrams).mul(unitCost),
-                                            referenceId: order.orderNumber,
-                                            reason: `Add-on Plate Served for Order ${order.orderNumber}: ${addon.name} for ${itm.menuItem.name} x${portionQty}`,
-                                            userId: resolvedUserId,
-                                        },
-                                    });
-                                    deductedAny = true;
-                                }
-                            }
-                        }
-                        const targetItemStatus = status === shared_types_1.OrderStatus.SERVED ? shared_types_1.ItemPrepStatus.SERVED : shared_types_1.ItemPrepStatus.READY;
-                        await tx.orderItem.update({
-                            where: { id: itm.id },
-                            data: { status: targetItemStatus },
-                        });
-                    }
-                });
-                if (deductedAny) {
-                    this.eventsGateway.broadcastInventoryUpdated();
-                }
-            }
+            await this.deductKitchenInventoryForOrder(order, status, resolvedUserId);
         }
         if (status === shared_types_1.OrderStatus.SERVED) {
             await this.prisma.orderItem.updateMany({
@@ -1190,7 +1228,28 @@ let OrdersService = class OrdersService {
     async recordPayment(orderId, data) {
         const order = await this.prisma.order.findUnique({
             where: { id: orderId },
-            include: { payments: true },
+            include: {
+                payments: true,
+                items: {
+                    include: {
+                        menuItem: {
+                            include: {
+                                category: true,
+                                recipe: {
+                                    include: {
+                                        ingredients: {
+                                            include: {
+                                                ingredient: { include: { baseUnit: true } },
+                                                unit: true,
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         });
         if (!order)
             throw new common_1.NotFoundException('Order not found');
@@ -1204,6 +1263,10 @@ let OrdersService = class OrdersService {
         });
         const totalPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0) + data.amount;
         const isFullyPaid = totalPaid >= Number(order.totalAmount);
+        if (isFullyPaid) {
+            const actorId = order.cashierId || order.waiterId || '';
+            await this.deductKitchenInventoryForOrder(order, shared_types_1.OrderStatus.COMPLETED, actorId);
+        }
         const updatedOrder = await this.prisma.order.update({
             where: { id: orderId },
             data: {

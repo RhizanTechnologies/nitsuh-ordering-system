@@ -19,6 +19,7 @@ let InventoryService = class InventoryService {
     constructor(prisma, eventsGateway) {
         this.prisma = prisma;
         this.eventsGateway = eventsGateway;
+        this.recentWastageSubmissions = new Map();
     }
     async getStockBalances(locationType) {
         const locations = await this.prisma.inventoryLocation.findMany({
@@ -435,6 +436,26 @@ let InventoryService = class InventoryService {
         return updated;
     }
     async recordWastage(userId, ingredientId, quantity, reason) {
+        const qty = Number(quantity);
+        if (!Number.isFinite(qty) || qty <= 0) {
+            throw new common_1.BadRequestException('Wastage quantity must be greater than zero');
+        }
+        const trimmedReason = (reason || 'Kitchen wastage').trim();
+        const now = Date.now();
+        for (const [k, v] of this.recentWastageSubmissions.entries()) {
+            if (now - v.timestamp > 5000)
+                this.recentWastageSubmissions.delete(k);
+        }
+        const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}`;
+        const existingSubmission = this.recentWastageSubmissions.get(dedupKey);
+        if (existingSubmission && now - existingSubmission.timestamp < 5000) {
+            return existingSubmission.promise;
+        }
+        const task = this.executeRecordWastage(userId, ingredientId, qty, trimmedReason);
+        this.recentWastageSubmissions.set(dedupKey, { timestamp: now, promise: task });
+        return task;
+    }
+    async executeRecordWastage(userId, ingredientId, quantity, reason) {
         const kitchenStore = await this.prisma.inventoryLocation.findUnique({
             where: { type: shared_types_1.LocationType.KITCHEN_STORE },
         });
@@ -451,7 +472,7 @@ let InventoryService = class InventoryService {
             user = await this.prisma.user.findFirst({ where: { role: 'KITCHEN_STOREKEEPER', isActive: true } });
         }
         const resolvedUserId = user ? user.id : userId;
-        return this.prisma.$transaction(async (tx) => {
+        const txn = await this.prisma.$transaction(async (tx) => {
             const balance = await tx.inventoryBalance.findUnique({
                 where: {
                     locationId_ingredientId: {
@@ -469,7 +490,7 @@ let InventoryService = class InventoryService {
             });
             const unitCost = ingredient.currentCostPerBaseUnit;
             const totalCost = new client_1.Prisma.Decimal(quantity).mul(unitCost);
-            const txn = await tx.inventoryTransaction.create({
+            return tx.inventoryTransaction.create({
                 data: {
                     transactionType: shared_types_1.InventoryTransactionType.WASTAGE,
                     sourceLocationId: kitchenStore.id,
@@ -481,8 +502,9 @@ let InventoryService = class InventoryService {
                     userId: resolvedUserId,
                 },
             });
-            return txn;
         });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return txn;
     }
     async getTransfers() {
         return this.prisma.stockTransfer.findMany({

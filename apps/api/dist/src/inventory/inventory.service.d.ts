@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 export declare class InventoryService {
     private prisma;
     private eventsGateway;
+    private recentWastageSubmissions;
     constructor(prisma: PrismaService, eventsGateway: EventsGateway);
     getStockBalances(locationType?: LocationType): Promise<({
         balances: ({
@@ -398,20 +399,8 @@ export declare class InventoryService {
         isActive: boolean;
         updatedAt: Date;
     }>;
-    recordWastage(userId: string, ingredientId: string, quantity: number, reason: string): Promise<{
-        id: string;
-        createdAt: Date;
-        ingredientId: string;
-        quantity: Prisma.Decimal;
-        sourceLocationId: string | null;
-        destLocationId: string | null;
-        transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
-        unitCost: Prisma.Decimal;
-        totalCost: Prisma.Decimal;
-        referenceId: string | null;
-        reason: string | null;
-        userId: string;
-    }>;
+    recordWastage(userId: string, ingredientId: string, quantity: number, reason: string): Promise<any>;
+    private executeRecordWastage;
     getTransfers(): Promise<({
         requestedBy: {
             id: string;
