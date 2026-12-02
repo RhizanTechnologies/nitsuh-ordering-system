@@ -12,6 +12,7 @@ import {
   CheckCheck,
   Trash2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   NotificationItem,
@@ -113,13 +114,13 @@ export function NotificationCenter() {
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-transparent"
+            className="fixed inset-0 z-40 bg-stone-950/20 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-none"
             onClick={() => setIsOpen(false)}
           />
 
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-stone-200 p-4 z-50 text-stone-900 animate-in fade-in zoom-in-95 duration-150 font-sans">
+          <div className="fixed left-3 right-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[calc(100dvh-5.5rem)] flex flex-col bg-white rounded-3xl shadow-2xl border border-stone-200 p-4 z-50 text-stone-900 animate-in fade-in zoom-in-95 duration-150 font-sans">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <h3 className="font-heading font-black text-sm text-stone-900">
                   {lang === 'am' ? 'ማሳወቂያዎች' : 'Notifications'}
@@ -139,7 +140,7 @@ export function NotificationCenter() {
                       markAllNotificationsRead();
                       refresh();
                     }}
-                    className="p-1 rounded-lg text-stone-500 hover:text-emerald-700 hover:bg-stone-100 transition cursor-pointer text-[11px] font-bold inline-flex items-center gap-1"
+                    className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-700 hover:bg-stone-100 transition cursor-pointer text-[11px] font-bold inline-flex items-center gap-1"
                     title="Mark all as read"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
@@ -153,21 +154,29 @@ export function NotificationCenter() {
                       clearAllNotifications();
                       refresh();
                     }}
-                    className="p-1 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-stone-100 transition cursor-pointer"
+                    className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-stone-100 transition cursor-pointer"
                     title="Clear history"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="sm:hidden p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+                  aria-label="Close notifications"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
             {/* PWA / Web Push Permission Prompt Banner */}
             {permission !== 'granted' && (
-              <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between gap-2 text-xs">
+              <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between gap-2 text-xs flex-shrink-0">
                 <div className="min-w-0">
                   <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                     <span>{lang === 'am' ? 'የPWA ማሳወቂያዎችን ያብሩ' : 'Enable PWA Alerts'}</span>
                   </div>
                   <p className="text-[11px] text-emerald-800 mt-0.5">
@@ -185,7 +194,7 @@ export function NotificationCenter() {
             )}
 
             {/* Notifications List */}
-            <div className="mt-3 space-y-2 max-h-80 overflow-y-auto no-scrollbar pr-0.5">
+            <div className="mt-3 space-y-2 flex-1 min-h-0 max-h-80 overflow-y-auto no-scrollbar pr-0.5">
               {notifications.length === 0 ? (
                 <div className="py-8 text-center text-stone-400">
                   <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
