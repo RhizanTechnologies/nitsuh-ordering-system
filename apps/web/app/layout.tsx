@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { PwaManager } from '@/components/PwaManager';
 
 export const metadata: Metadata = {
   title: 'Nitsuh Foods & Cafe Operations System',
@@ -11,8 +12,11 @@ export const metadata: Metadata = {
     title: 'Nitsuh',
   },
   icons: {
-    icon: '/nitsuh-logo-circular.png',
-    apple: '/nitsuh-logo.png',
+    icon: [
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 
@@ -33,6 +37,7 @@ export default function RootLayout({
     <html lang="en" data-theme="light" className="light theme-light" suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta name="theme-color" content="#059669" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -62,6 +67,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-200">
         {children}
+        <PwaManager />
       </body>
     </html>
   );
