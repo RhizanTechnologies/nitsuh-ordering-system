@@ -1,10 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2, Calculator, Check, ChefHat, Search, Sliders, Layers, ArrowRight } from 'lucide-react';
+import { X, Plus, Trash2, Check, ChefHat, ArrowLeft } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
+
+interface RecipeEditorWorkspaceProps {
+  mode?: 'modal' | 'page';
+  onClose: () => void;
+  menuItem: any;
+  allMenuItems?: any[];
+  onRecipeSaved: () => void;
+  onOpenCreateStockItem?: () => void;
+  onDishChange?: (dishId: string) => void;
+}
 
 interface RecipeEditorModalProps {
   isOpen: boolean;
@@ -15,14 +25,15 @@ interface RecipeEditorModalProps {
   onOpenCreateStockItem?: () => void;
 }
 
-export function RecipeEditorModal({
-  isOpen,
+export function RecipeEditorWorkspace({
+  mode = 'modal',
   onClose,
   menuItem,
   allMenuItems = [],
   onRecipeSaved,
   onOpenCreateStockItem,
-}: RecipeEditorModalProps) {
+  onDishChange,
+}: RecipeEditorWorkspaceProps) {
   const { t, lang } = useTranslation();
   const { currentUser } = useAppStore();
   const isOwner = currentUser?.role === 'OWNER';
@@ -47,7 +58,7 @@ export function RecipeEditorModal({
 
   // Load ingredients pool and active item's recipe lines
   useEffect(() => {
-    if (!isOpen || !activeItem) return;
+    if (!activeItem) return;
 
     fetchApi('/inventory/ingredients')
       .then((data) => {
@@ -78,9 +89,9 @@ export function RecipeEditorModal({
     setError(null);
     setSelectedIngredientId('');
     setIngredientSearch('');
-  }, [isOpen, activeItem]);
+  }, [activeItem]);
 
-  if (!isOpen || !activeItem) return null;
+  if (!activeItem) return null;
 
   // Add an ingredient line to the recipe
   const handleAddIngredient = (ingredientId: string) => {
@@ -126,11 +137,12 @@ export function RecipeEditorModal({
     setRecipeLines((prev) => prev.filter((l) => l.ingredientId !== ingredientId));
   };
 
-  // Switch target dish within the modal
+  // Switch target dish within the editor
   const handleSwitchDish = (dishId: string) => {
     const found = allMenuItems.find((m) => m.id === dishId);
     if (found) {
       setActiveItem(found);
+      onDishChange?.(dishId);
     }
   };
 
@@ -180,44 +192,85 @@ export function RecipeEditorModal({
       i.category?.toLowerCase().includes(ingredientSearch.toLowerCase()),
     );
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="bg-white text-stone-900 rounded-3xl max-w-2xl sm:max-w-3xl w-full p-4 sm:p-6 shadow-2xl border border-stone-200/90 space-y-4 max-h-[92vh] flex flex-col overflow-hidden">
-        {/* Header with Dish Switcher */}
-        <div className="flex items-start sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 flex-shrink-0">
-          <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 flex-shrink-0">
-              <ChefHat className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-stone-900 whitespace-nowrap">{t('recipe_studio_title', 'Recipe Studio')}</h3>
-                {allMenuItems.length > 1 ? (
-                  <select
-                    value={activeItem.id}
-                    onChange={(e) => handleSwitchDish(e.target.value)}
-                    className="w-full sm:w-auto sm:max-w-[320px] min-w-0 bg-stone-50 border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-black text-stone-900 focus:outline-none focus:border-emerald-600 cursor-pointer truncate"
-                  >
-                    {allMenuItems.map((item) => (
-                      <option key={item.id} value={item.id} className="bg-white text-stone-900">
-                        {item.name} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-sm sm:text-base font-black text-emerald-700 truncate">{activeItem.name}</span>
-                )}
-              </div>
+  const isPage = mode === 'page';
+
+  const outerClass = isPage
+    ? 'min-h-screen bg-stone-50 dark:bg-[#0D0B0A] text-stone-900 dark:text-white pb-24 sm:pb-12'
+    : 'fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200';
+
+  const cardClass = isPage
+    ? 'max-w-3xl mx-auto w-full p-4 sm:p-6 space-y-5'
+    : 'bg-white text-stone-900 rounded-3xl max-w-2xl sm:max-w-3xl w-full p-4 sm:p-6 shadow-2xl border border-stone-200/90 space-y-4 max-h-[92vh] flex flex-col overflow-hidden';
+
+  const headerBlock = (
+    <div
+      className={
+        isPage
+          ? 'sticky top-0 z-20 bg-white/95 dark:bg-[#161311]/95 backdrop-blur-md border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-3.5'
+          : 'pb-3 border-b border-stone-200 flex-shrink-0'
+      }
+    >
+      <div className={`${isPage ? 'max-w-3xl mx-auto' : ''} flex items-start sm:items-center justify-between gap-3`}>
+        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+          {isPage && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-white/[0.06] hover:bg-stone-200 dark:hover:bg-white/[0.12] flex items-center justify-center transition text-stone-700 dark:text-zinc-200 cursor-pointer flex-shrink-0"
+              aria-label={t('common_back', 'Back')}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-emerald-700 dark:text-emerald-400 flex-shrink-0">
+            <ChefHat className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0">
+              <h3 className={`text-sm sm:text-base font-black whitespace-nowrap ${isPage ? 'text-stone-900 dark:text-white' : 'text-stone-900'}`}>
+                {t('recipe_studio_title', 'Recipe Studio')}
+              </h3>
+              {allMenuItems.length > 1 ? (
+                <select
+                  value={activeItem.id}
+                  onChange={(e) => handleSwitchDish(e.target.value)}
+                  className={`w-full sm:w-auto sm:max-w-[320px] min-w-0 rounded-xl px-3 py-1.5 text-xs font-black focus:outline-none focus:border-emerald-600 cursor-pointer truncate ${
+                    isPage
+                      ? 'bg-stone-50 dark:bg-[#1E1A18] border border-stone-300 dark:border-white/15 text-stone-900 dark:text-white'
+                      : 'bg-stone-50 border border-stone-300 text-stone-900'
+                  }`}
+                >
+                  {allMenuItems.map((item) => (
+                    <option key={item.id} value={item.id} className="bg-white text-stone-900">
+                      {item.name} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 truncate">{activeItem.name}</span>
+              )}
             </div>
           </div>
+        </div>
+        {!isPage && (
           <button
+            type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center transition text-stone-500 hover:text-stone-900 cursor-pointer flex-shrink-0"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
-        </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={outerClass}>
+      {isPage && headerBlock}
+      <div className={cardClass}>
+        {!isPage && headerBlock}
 
         {error && (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 flex items-center justify-between flex-shrink-0">
@@ -329,7 +382,7 @@ export function RecipeEditorModal({
         </div>
 
         {/* Recipe Ingredient Requirements List */}
-        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 no-scrollbar min-h-0">
+        <div className={isPage ? 'space-y-2.5' : 'flex-1 overflow-y-auto space-y-2.5 pr-1 no-scrollbar min-h-0'}>
           {recipeLines.length === 0 ? (
             <div className="py-12 text-center text-xs text-stone-500 bg-stone-50 border border-stone-200 rounded-3xl p-6">
               <ChefHat className="w-8 h-8 text-emerald-600/40 mx-auto mb-2" />
@@ -437,5 +490,27 @@ export function RecipeEditorModal({
         </div>
       </div>
     </div>
+  );
+}
+
+export function RecipeEditorModal({
+  isOpen,
+  onClose,
+  menuItem,
+  allMenuItems = [],
+  onRecipeSaved,
+  onOpenCreateStockItem,
+}: RecipeEditorModalProps) {
+  if (!isOpen || !menuItem) return null;
+
+  return (
+    <RecipeEditorWorkspace
+      mode="modal"
+      onClose={onClose}
+      menuItem={menuItem}
+      allMenuItems={allMenuItems}
+      onRecipeSaved={onRecipeSaved}
+      onOpenCreateStockItem={onOpenCreateStockItem}
+    />
   );
 }
