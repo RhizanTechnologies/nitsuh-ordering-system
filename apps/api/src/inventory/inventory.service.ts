@@ -10,6 +10,8 @@ import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class InventoryService {
+  private recentWastageSubmissions = new Map<string, { timestamp: number; promise: Promise<any> }>();
+
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
@@ -532,6 +534,34 @@ export class InventoryService {
     quantity: number,
     reason: string,
   ) {
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new BadRequestException('Wastage quantity must be greater than zero');
+    }
+
+    const trimmedReason = (reason || 'Kitchen wastage').trim();
+    const now = Date.now();
+    for (const [k, v] of this.recentWastageSubmissions.entries()) {
+      if (now - v.timestamp > 5000) this.recentWastageSubmissions.delete(k);
+    }
+
+    const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}`;
+    const existingSubmission = this.recentWastageSubmissions.get(dedupKey);
+    if (existingSubmission && now - existingSubmission.timestamp < 5000) {
+      return existingSubmission.promise;
+    }
+
+    const task = this.executeRecordWastage(userId, ingredientId, qty, trimmedReason);
+    this.recentWastageSubmissions.set(dedupKey, { timestamp: now, promise: task });
+    return task;
+  }
+
+  private async executeRecordWastage(
+    userId: string,
+    ingredientId: string,
+    quantity: number,
+    reason: string,
+  ) {
     const kitchenStore = await this.prisma.inventoryLocation.findUnique({
       where: { type: LocationType.KITCHEN_STORE },
     });
@@ -549,7 +579,7 @@ export class InventoryService {
     }
     const resolvedUserId = user ? user.id : userId;
 
-    return this.prisma.$transaction(async (tx) => {
+    const txn = await this.prisma.$transaction(async (tx) => {
       const balance = await tx.inventoryBalance.findUnique({
         where: {
           locationId_ingredientId: {
@@ -571,7 +601,7 @@ export class InventoryService {
       const unitCost = ingredient.currentCostPerBaseUnit;
       const totalCost = new Prisma.Decimal(quantity).mul(unitCost);
 
-      const txn = await tx.inventoryTransaction.create({
+      return tx.inventoryTransaction.create({
         data: {
           transactionType: InventoryTransactionType.WASTAGE,
           sourceLocationId: kitchenStore.id,
@@ -583,9 +613,10 @@ export class InventoryService {
           userId: resolvedUserId,
         },
       });
-
-      return txn;
     });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return txn;
   }
 
   // 7. Get All Transfers

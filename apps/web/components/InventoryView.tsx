@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
+import { canRolePerformAction } from '@/lib/permissions';
 import { fetchApi } from '@/lib/api';
 import { RecipeEditorModal } from '@/components/RecipeEditorModal';
 import { PurchaseOrderModal } from '@/components/PurchaseOrderModal';
@@ -106,8 +107,10 @@ export function InventoryView() {
   const [adjustReason, setAdjustReason] = useState('');
   const [adjustSubmitting, setAdjustSubmitting] = useState(false);
 
-  // Direct Batch Send to Kitchen Modal State (Main Storekeeper dispatches multiple items)
+  // Direct Send to Kitchen Modal State (Global Batch mode vs Single-Item card mode)
   const [sendDirectModalOpen, setSendDirectModalOpen] = useState(false);
+  const [sendDirectTargetItem, setSendDirectTargetItem] = useState<any | null>(null);
+  const [singleSendQty, setSingleSendQty] = useState('');
   const [batchQuantities, setBatchQuantities] = useState<Record<string, string>>({});
   const [sendNotes, setSendNotes] = useState('');
   const [sendSearch, setSendSearch] = useState('');
@@ -136,18 +139,21 @@ export function InventoryView() {
   const isKitchenReceiver = role === 'KITCHEN_STOREKEEPER' || role === 'HEAD_CHEF' || role === 'OWNER';
   const isOwnerOrManager = role === 'OWNER' || role === 'MANAGER';
   const isOwner = role === 'OWNER';
+  const canAddStock = canRolePerformAction(role, 'adjust_stock');
+  const canAdjustStock = isOwner && canRolePerformAction(role, 'adjust_stock');
 
   const mainTabsRef = useCenterActiveTab(activeTab);
   const recipeFilterRef = useCenterActiveTab(recipeDishFilter);
   const ledgerFilterRef = useCenterActiveTab(ledgerTypeFilter);
 
-  // Wastage form state (Supports multi-item batch selection)
+  // Wastage form state (Supports multi-item batch selection with synchronous double-submit lock)
   const [wasteQuantities, setWasteQuantities] = useState<Record<string, string>>({});
   const [wasteSearch, setWasteSearch] = useState('');
   const [wasteReason, setWasteReason] = useState('Spoilage / Expired');
   const [customWasteReason, setCustomWasteReason] = useState('');
   const [wasteSubmitting, setWasteSubmitting] = useState(false);
   const [wasteSuccess, setWasteSuccess] = useState(false);
+  const wasteSubmitLockRef = useRef(false);
 
   const loadLedger = (
     page = ledgerPage,
@@ -308,15 +314,35 @@ export function InventoryView() {
     }
   };
 
-  // Main Storekeeper directly dispatches multiple stock items in 1 batch to Kitchen
+  const handleOpenBatchSendModal = () => {
+    setSendDirectTargetItem(null);
+    setSingleSendQty('');
+    setSendSearch('');
+    setSendNotes('');
+    setSendDirectModalOpen(true);
+  };
+
+  const handleOpenSingleSendModal = (item: any) => {
+    setSendDirectTargetItem(item);
+    setSingleSendQty('');
+    setSendSearch('');
+    setSendNotes('');
+    setSendDirectModalOpen(true);
+  };
+
+  // Main Storekeeper dispatches either a single card item or multiple batch items to Kitchen
   const handleSendBatchToKitchen = async (e: React.FormEvent) => {
     e.preventDefault();
-    const activeItems = Object.entries(batchQuantities)
-      .map(([ingredientId, qtyStr]) => ({ ingredientId, quantity: parseFloat(qtyStr) }))
-      .filter((i) => !isNaN(i.quantity) && i.quantity > 0);
+    const activeItems = sendDirectTargetItem
+      ? [{ ingredientId: sendDirectTargetItem.id, quantity: parseFloat(singleSendQty) }].filter(
+          (i) => !isNaN(i.quantity) && i.quantity > 0,
+        )
+      : Object.entries(batchQuantities)
+          .map(([ingredientId, qtyStr]) => ({ ingredientId, quantity: parseFloat(qtyStr) }))
+          .filter((i) => !isNaN(i.quantity) && i.quantity > 0);
 
     if (activeItems.length === 0) {
-      showToast('Please enter a delivery quantity for at least one item.', 'error');
+      showToast('Please enter a valid delivery quantity.', 'error');
       return;
     }
 
@@ -327,17 +353,28 @@ export function InventoryView() {
         body: JSON.stringify({
           senderId: currentUser?.id,
           items: activeItems,
-          notes: sendNotes.trim() || 'Direct batch delivery from Main Store',
+          notes:
+            sendNotes.trim() ||
+            (sendDirectTargetItem
+              ? `Direct delivery of ${sendDirectTargetItem.name} from Main Store`
+              : 'Direct batch delivery from Main Store'),
         }),
       });
       setSendDirectModalOpen(false);
+      setSendDirectTargetItem(null);
+      setSingleSendQty('');
       setBatchQuantities({});
       setSendNotes('');
       setSendSearch('');
-      showToast('Batch delivery dispatched to kitchen!', 'success');
+      showToast(
+        sendDirectTargetItem
+          ? `${sendDirectTargetItem.name} dispatched to kitchen!`
+          : 'Batch delivery dispatched to kitchen!',
+        'success',
+      );
       loadData();
     } catch (err: any) {
-      showToast(`Error dispatching batch to kitchen: ${err.message}`, 'error');
+      showToast(`Error dispatching to kitchen: ${err.message}`, 'error');
     } finally {
       setSendSubmitting(false);
     }
@@ -478,12 +515,15 @@ export function InventoryView() {
 
   const handleRecordWastage = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (wasteSubmitLockRef.current || wasteSubmitting) return;
+
     const activeEntries = Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0);
     if (activeEntries.length === 0) {
       showToast('Please enter quantity for at least one ingredient to record wastage', 'error');
       return;
     }
 
+    wasteSubmitLockRef.current = true;
     setWasteSubmitting(true);
     try {
       const finalReason =
@@ -511,6 +551,7 @@ export function InventoryView() {
     } catch (err: any) {
       showToast(`Error recording wastage: ${err.message}`, 'error');
     } finally {
+      wasteSubmitLockRef.current = false;
       setWasteSubmitting(false);
     }
   };
@@ -616,8 +657,8 @@ export function InventoryView() {
               </div>
             </div>
 
-            {/* Actions Menu (Edit Item Metadata Only — Deletion Disabled) */}
-            {isOwnerOrManager && (
+            {/* Actions Menu (Edit Item Metadata Only — Hidden if unauthorized) */}
+            {isOwnerOrManager && canAddStock && (
               <div className="flex items-center gap-1 flex-shrink-0">
                 <button
                   onClick={() => handleOpenEditStockItem(item)}
@@ -677,29 +718,30 @@ export function InventoryView() {
                   </div>
                 </div>
 
-                {isMainStorekeeper && (
+                {isMainStorekeeper && (canAddStock || canAdjustStock || isMainStorekeeper) && (
                   <div className="flex items-center gap-1.5 pt-2 border-t border-stone-200/80">
+                    {canAddStock && (
+                      <button
+                        onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADD')}
+                        className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
+                        title="Add stock to Main Store"
+                      >
+                        <Plus className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                    )}
+                    {canAdjustStock && (
+                      <button
+                        onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
+                        className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
+                        title="Adjust / Edit Main Store stock count"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
-                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADD')}
-                      className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title="Add stock to Main Store"
-                    >
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                    </button>
-                    <button
-                      onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
-                      className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title="Adjust / Edit Main Store stock count"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setBatchQuantities((prev) => ({ ...prev, [item.id]: prev[item.id] || '' }));
-                        setSendDirectModalOpen(true);
-                      }}
+                      onClick={() => handleOpenSingleSendModal(item)}
                       className="flex-1 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 border border-amber-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title="Send this ingredient to Kitchen Store"
+                      title={`Send ${item.name} to Kitchen Store`}
                     >
                       <Send className="w-4 h-4" />
                     </button>
@@ -732,22 +774,26 @@ export function InventoryView() {
                   </div>
                 </div>
 
-                {isKitchenChef && (
+                {isKitchenChef && (canAddStock || canAdjustStock) && (
                   <div className="flex items-center gap-1.5 pt-2 border-t border-stone-200/80">
-                    <button
-                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADD')}
-                      className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title="Add stock to Kitchen Store"
-                    >
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                    </button>
-                    <button
-                      onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
-                      className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title="Adjust / Edit Kitchen Store stock count"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
+                    {canAddStock && (
+                      <button
+                        onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADD')}
+                        className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
+                        title="Add stock to Kitchen Store"
+                      >
+                        <Plus className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                    )}
+                    {canAdjustStock && (
+                      <button
+                        onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
+                        className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
+                        title="Adjust / Edit Kitchen Store stock count"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -958,60 +1004,76 @@ export function InventoryView() {
             <div className="space-y-6">
               {/* PENDING KITCHEN CONFIRMATION BANNER (For Head Chef) */}
               {isKitchenChef && pendingKitchenReceipts.length > 0 && (
-                <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-3xl shadow-xs animate-in fade-in">
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-emerald-200">
+                <div className="bg-white border-2 border-emerald-300 p-4 sm:p-5 rounded-3xl shadow-sm animate-in fade-in">
+                  <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-stone-200 flex-wrap gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center shrink-0">
-                        <PackageCheck className="w-4 h-4 text-emerald-700" />
+                      <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center shrink-0">
+                        <PackageCheck className="w-5 h-5 text-emerald-700" />
                       </div>
-                      <div>
-                        <h3 className="text-sm font-black text-stone-900 dark:text-white flex items-center gap-2 flex-wrap">
-                          <span>Incoming Deliveries from Main Storekeeper</span>
-                          <span className="bg-rose-600 text-white text-[10px] px-2.5 py-0.5 rounded-full font-black whitespace-nowrap inline-flex items-center shrink-0">
-                            {pendingKitchenReceipts.length} Pending Confirmation
-                          </span>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="text-base sm:text-lg font-black text-stone-900">
+                          Incoming Deliveries from Main Storekeeper
                         </h3>
+                        <span className="bg-rose-600 text-white text-xs px-3 py-1 rounded-full font-black whitespace-nowrap inline-flex items-center shrink-0 shadow-2xs">
+                          {pendingKitchenReceipts.length} Pending Confirmation
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {pendingKitchenReceipts.map((tItem) => (
                       <div
                         key={tItem.id}
-                        className="p-4 bg-white border border-stone-200 rounded-2xl flex flex-col justify-between gap-3 shadow-xs"
+                        className="p-4 sm:p-5 bg-stone-50/80 border border-stone-300 rounded-2xl flex flex-col justify-between gap-4 shadow-xs hover:border-emerald-400 transition"
                       >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-sm font-black text-stone-900">{tItem.transferNumber}</span>
-                            <span className="text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full animate-pulse">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-base sm:text-lg font-black text-stone-900 tracking-tight">
+                              {tItem.transferNumber}
+                            </span>
+                            <span className="text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1 rounded-full">
                               In-Transit
                             </span>
                           </div>
-                          <div className="text-sm text-stone-900 font-bold mb-1.5 leading-snug">
-                            {tItem.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
+
+                          <div className="p-3 bg-white border border-stone-200 rounded-xl space-y-1.5">
+                            {tItem.items.map((i: any) => (
+                              <div key={i.id || i.ingredientId} className="flex items-center justify-between gap-2 text-sm sm:text-base font-black text-stone-900">
+                                <span className="truncate">{i.ingredient?.name}</span>
+                                <span className="text-emerald-800 whitespace-nowrap shrink-0">
+                                  {i.dispatchedQty || i.requestedQty} {i.unit?.symbol || i.ingredient?.baseUnit?.symbol}
+                                </span>
+                              </div>
+                            ))}
                           </div>
-                          <div className="text-xs sm:text-sm text-stone-700 font-medium leading-relaxed">
-                            <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-900">{tItem.approvedBy?.name || 'Main Storekeeper'}</strong></span>
-                            <span className="mx-1.5 text-stone-400">•</span>
-                            <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-800">{tItem.notes || 'Direct dispatch'}</strong></span>
+
+                          <div className="text-xs sm:text-sm text-stone-800 font-medium leading-relaxed bg-stone-100/90 border border-stone-200 rounded-xl px-3 py-2.5 space-y-1">
+                            <div>
+                              <span className="text-stone-600 font-semibold">{t('inv_dispatched_by', 'Dispatched by:')} </span>
+                              <strong className="text-stone-950 font-black">{tItem.approvedBy?.name || 'Main Storekeeper'}</strong>
+                            </div>
+                            <div>
+                              <span className="text-stone-600 font-semibold">{t('inv_notes', 'Notes:')} </span>
+                              <span className="text-stone-900 font-semibold">{tItem.notes || 'Direct dispatch'}</span>
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="flex items-center gap-2.5 pt-1">
                           <button
                             onClick={() => handleConfirmKitchenReceipt(tItem.id)}
-                            className="flex-1 py-2 px-3 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-black text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                            className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
                           >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            <Check className="w-4 h-4 stroke-[3]" />
                             <span>Accept & Add to Kitchen</span>
                           </button>
                           <button
                             onClick={() => handleRejectKitchenReceipt(tItem.id)}
-                            className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-xs rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1"
+                            className="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-black text-xs sm:text-sm rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1.5"
                             title="Reject delivery and return to Main Store"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-4 h-4" />
                             <span>Reject</span>
                           </button>
                         </div>
@@ -1085,7 +1147,7 @@ export function InventoryView() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {isMainStorekeeper && (
                       <button
-                        onClick={() => setSendDirectModalOpen(true)}
+                        onClick={handleOpenBatchSendModal}
                         className="h-9 px-3 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
                         title="Send items directly to kitchen floor"
                       >
@@ -1304,7 +1366,7 @@ export function InventoryView() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {isMainStorekeeper && (
                       <button
-                        onClick={() => setSendDirectModalOpen(true)}
+                        onClick={handleOpenBatchSendModal}
                         className="h-9 px-3 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
                         <Send className="w-3.5 h-3.5 text-emerald-700" />
@@ -1446,7 +1508,7 @@ export function InventoryView() {
               <div className="flex items-center gap-2">
                 {isMainStorekeeper && (
                   <button
-                    onClick={() => setSendDirectModalOpen(true)}
+                    onClick={handleOpenBatchSendModal}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5 text-white" />
@@ -1465,30 +1527,30 @@ export function InventoryView() {
                 transfers.map((tr) => (
                   <div
                     key={tr.id}
-                    className="p-4 sm:p-5 bg-stone-50 border border-stone-200 hover:border-amber-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
+                    className="p-4 sm:p-5 bg-white border border-stone-300 hover:border-emerald-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
-                        <span className="text-sm sm:text-base font-black text-stone-900">{tr.transferNumber}</span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="text-base sm:text-lg font-black text-stone-900">{tr.transferNumber}</span>
                         <span
-                          className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                          className={`text-xs font-extrabold px-3 py-1 rounded-full border ${
                             tr.status === 'RECEIVED'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
                               : tr.status === 'DISPATCHED'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
-                              : 'bg-blue-100 text-blue-800 border border-blue-300'
+                              ? 'bg-amber-100 text-amber-900 border-amber-300'
+                              : 'bg-blue-100 text-blue-900 border-blue-300'
                           }`}
                         >
                           {tr.status.replace('_', ' ')}
                         </span>
                       </div>
-                      <div className="text-sm text-stone-900 font-bold leading-snug">
+                      <div className="text-sm sm:text-base text-stone-900 font-black leading-snug bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
                         {tr.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
                       </div>
-                      <div className="text-xs sm:text-sm text-stone-700 font-medium mt-1.5 leading-relaxed">
-                        <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-900">{tr.approvedBy?.name || tr.requestedBy?.name}</strong></span>
-                        <span className="mx-1.5 text-stone-400">•</span>
-                        <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-800">{tr.notes || 'None'}</strong></span>
+                      <div className="text-xs sm:text-sm text-stone-800 font-medium leading-relaxed">
+                        <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-950 font-black">{tr.approvedBy?.name || tr.requestedBy?.name}</strong></span>
+                        <span className="mx-2 text-stone-400">•</span>
+                        <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-900">{tr.notes || 'None'}</strong></span>
                       </div>
                     </div>
 
@@ -1496,7 +1558,7 @@ export function InventoryView() {
                       {tr.status === 'REQUESTED' && isMainStorekeeper && (
                         <button
                           onClick={() => handleDispatch(tr.id)}
-                          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer"
+                          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs cursor-pointer"
                         >
                           Approve & Dispatch
                         </button>
@@ -1505,17 +1567,17 @@ export function InventoryView() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => handleConfirmKitchenReceipt(tr.id)}
-                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer"
+                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                           >
-                            <CheckCircle className="w-3.5 h-3.5" />
+                            <CheckCircle className="w-4 h-4" />
                             <span>Accept</span>
                           </button>
                           <button
                             onClick={() => handleRejectKitchenReceipt(tr.id)}
-                            className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1"
+                            className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-black rounded-xl text-xs sm:text-sm transition cursor-pointer flex items-center gap-1"
                             title="Reject delivery"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-4 h-4" />
                             <span>Reject</span>
                           </button>
                         </div>
@@ -2171,44 +2233,46 @@ export function InventoryView() {
                   list.map((row: any) => (
                     <div
                       key={row.id}
-                      className="p-3.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 hover:border-amber-500/30 rounded-2xl flex flex-col justify-between gap-2.5 transition shadow-xs"
+                      className="p-4 sm:p-5 bg-white border border-stone-300/90 hover:border-emerald-400 rounded-2xl flex flex-col justify-between gap-3 transition shadow-xs"
                     >
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full ${
+                            className={`text-xs font-extrabold px-2.5 py-1 rounded-full border ${
                               row.transactionType === 'PRODUCTION_CONSUMPTION'
-                                ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-300 dark:border-purple-500/30'
+                                ? 'bg-purple-100 text-purple-900 border-purple-300'
                                 : row.transactionType === 'WASTAGE'
-                                ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-400 border border-rose-300 dark:border-rose-500/30'
+                                ? 'bg-rose-100 text-rose-900 border-rose-300'
                                 : row.transactionType === 'TRANSFER_RECEIVE'
-                                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30'
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
                                 : row.transactionType === 'TRANSFER_DISPATCH'
-                                ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
                                 : row.transactionType === 'PURCHASE_RECEIPT'
-                                ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-300 dark:border-blue-500/30'
-                                : 'bg-stone-200 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-300 dark:border-white/10'
+                                ? 'bg-blue-100 text-blue-900 border-blue-300'
+                                : 'bg-stone-100 text-stone-800 border-stone-300'
                             }`}
                           >
                             {row.transactionType.replace(/_/g, ' ')}
                           </span>
-                          <span className="text-[10px] text-stone-500 dark:text-zinc-500">
+                          <span className="text-xs font-bold text-stone-600 whitespace-nowrap">
                             {new Date(row.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
 
-                        <div className="font-bold text-xs text-stone-900 dark:text-white truncate">{row.ingredient?.name}</div>
+                        <div className="font-black text-base text-stone-900 leading-snug">
+                          {row.ingredient?.name}
+                        </div>
 
-                        <div className="text-[11px] text-stone-600 dark:text-zinc-400 mt-1 flex items-center justify-between">
-                          <span>Quantity:</span>
-                          <span className="font-bold text-amber-800 dark:text-amber-400">
+                        <div className="bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="text-xs sm:text-sm font-bold text-stone-700">Quantity</span>
+                          <span className="text-sm font-black text-emerald-800">
                             {Number(row.quantity).toLocaleString()} {row.ingredient?.baseUnit?.symbol}
                           </span>
                         </div>
 
-                        <div className="text-[10px] text-stone-500 dark:text-zinc-500 truncate mt-1">
-                          Reason:{' '}
-                          <span className="font-medium text-stone-700 dark:text-zinc-300">
+                        <div className="text-xs sm:text-sm text-stone-700 leading-relaxed line-clamp-2">
+                          <span className="font-semibold text-stone-600">Reason: </span>
+                          <span className="font-bold text-stone-900">
                             {(() => {
                               let text = row.reason || row.referenceId || 'N/A';
                               if (text.includes('Goods receipt from supplier:')) {
@@ -2220,11 +2284,11 @@ export function InventoryView() {
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-stone-200 dark:border-white/5 flex items-center justify-between text-[11px]">
-                        <span className="text-stone-500 dark:text-zinc-400">
-                          By <strong className="font-bold text-stone-800 dark:text-zinc-200">{row.user?.name || 'Staff'}</strong>
+                      <div className="pt-3 border-t border-stone-200 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="text-stone-700 font-medium truncate">
+                          By <strong className="font-black text-stone-950">{row.user?.name || 'Staff'}</strong>
                         </span>
-                        <span className="font-black text-stone-900 dark:text-white">
+                        <span className="font-black text-sm text-stone-950 whitespace-nowrap">
                           {Number(row.totalCost).toFixed(2)} ETB
                         </span>
                       </div>
@@ -2443,9 +2507,136 @@ export function InventoryView() {
         );
       })()}
 
-      {/* DIRECT BATCH SEND TO KITCHEN MODAL (Main Storekeeper dispatches multiple items in 1 batch) */}
+      {/* DIRECT SEND TO KITCHEN MODAL (Single-Item mode from card button OR Global Batch mode) */}
       {sendDirectModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in">
+          {sendDirectTargetItem ? (() => {
+            const unitSymbol = sendDirectTargetItem.baseUnit?.symbol || 'units';
+            const mainAvail = getLocationCurrentQty(sendDirectTargetItem, 'MAIN_STORE');
+            const kitCurrent = getLocationCurrentQty(sendDirectTargetItem, 'KITCHEN_STORE');
+            const parsedQty = parseFloat(singleSendQty);
+            const hasQty = !isNaN(parsedQty) && parsedQty > 0;
+            const isExceeded = hasQty && parsedQty > mainAvail;
+
+            return (
+              <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-md shadow-2xl text-stone-900 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-stone-200">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200">
+                      <Send className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-stone-900 font-heading">Send to Kitchen</h3>
+                      <p className="text-xs text-stone-500 font-medium">Dispatch single item from Main Store</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSendDirectModalOpen(false);
+                      setSendDirectTargetItem(null);
+                    }}
+                    className="p-1.5 bg-stone-100 hover:bg-stone-200 rounded-xl text-stone-500 hover:text-stone-900 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSendBatchToKitchen} className="space-y-4">
+                  <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm sm:text-base font-black text-stone-900 truncate">
+                        {sendDirectTargetItem.name}
+                      </div>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                        {sendDirectTargetItem.category || 'General'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="bg-white border border-stone-200 rounded-xl p-2.5">
+                        <div className="text-stone-500 font-bold uppercase text-[10px]">Main Store Available</div>
+                        <div className="text-sm font-black text-stone-900 mt-0.5">
+                          {mainAvail.toLocaleString()} {unitSymbol}
+                        </div>
+                      </div>
+                      <div className="bg-white border border-stone-200 rounded-xl p-2.5">
+                        <div className="text-stone-500 font-bold uppercase text-[10px]">Kitchen Current</div>
+                        <div className="text-sm font-black text-emerald-800 mt-0.5">
+                          {kitCurrent.toLocaleString()} {unitSymbol}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                      Quantity to Send ({unitSymbol}) *
+                    </label>
+                    <div className="relative flex items-center">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.0001"
+                        max={mainAvail}
+                        required
+                        autoFocus
+                        placeholder={`Enter quantity (${unitSymbol})`}
+                        value={singleSendQty}
+                        onChange={(e) => setSingleSendQty(e.target.value)}
+                        className={`w-full bg-stone-50 border rounded-2xl pl-4 pr-14 py-2.5 text-sm font-bold text-stone-900 focus:outline-none transition ${
+                          isExceeded
+                            ? 'border-rose-500 text-rose-800 ring-1 ring-rose-500/30'
+                            : 'border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600'
+                        }`}
+                      />
+                      <span className="absolute right-4 text-xs font-bold text-stone-500 pointer-events-none select-none">
+                        {unitSymbol}
+                      </span>
+                    </div>
+                    {isExceeded && (
+                      <p className="text-xs font-bold text-rose-600 mt-1.5">
+                        Requested amount exceeds available Main Store balance ({mainAvail.toLocaleString()} {unitSymbol}).
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
+                      Delivery Notes (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={`Notes for ${sendDirectTargetItem.name}...`}
+                      value={sendNotes}
+                      onChange={(e) => setSendNotes(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-300 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSendDirectModalOpen(false);
+                        setSendDirectTargetItem(null);
+                      }}
+                      className="px-4 py-2 text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={sendSubmitting || !hasQty || isExceeded}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>{sendSubmitting ? 'Sending...' : 'Send to Kitchen'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            );
+          })() : (
           <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/15 rounded-3xl p-6 w-full max-w-2xl shadow-2xl text-stone-900 dark:text-white space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10 flex-shrink-0">
               <div className="flex items-center gap-2.5">
@@ -2642,6 +2833,7 @@ export function InventoryView() {
               </div>
             </form>
           </div>
+          )}
         </div>
       )}
 

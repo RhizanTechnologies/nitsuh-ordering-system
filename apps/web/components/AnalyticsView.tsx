@@ -146,51 +146,51 @@ export function AnalyticsView() {
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Top Header Filter Bar */}
         <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
                 <BarChart3 className="w-5 h-5" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-tight truncate">
                 {activeOwnerTab === 'analytics' ? t('profit_title') : t('profit_studio')}
               </h1>
             </div>
 
             {/* Tab Toggle: Analytics vs Products & Recipes & Filters */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-              <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto">
+            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 w-full xl:w-auto">
+              <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full md:w-auto">
                 <button
                   onClick={() => setActiveOwnerTab('analytics')}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     activeOwnerTab === 'analytics'
                       ? 'bg-emerald-600 text-white font-black shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <BarChart3 className="w-3.5 h-3.5" />
+                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('profit_analytics')}</span>
                 </button>
                 <button
                   onClick={() => setActiveOwnerTab('products')}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     activeOwnerTab === 'products'
                       ? 'bg-emerald-600 text-white font-black shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <Utensils className="w-3.5 h-3.5" />
+                  <Utensils className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('profit_studio')}</span>
                 </button>
               </div>
 
               {activeOwnerTab === 'analytics' && (
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
-                  <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl flex-1 sm:flex-initial justify-between sm:justify-start">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+                  <div className="grid grid-cols-4 md:flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:flex-1 md:w-auto">
                     {(['day', 'week', 'month', 'year'] as const).map((tKey) => (
                       <button
                         key={tKey}
                         onClick={() => setTimeframe(tKey)}
-                        className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-xl text-[11px] sm:text-xs font-bold transition uppercase cursor-pointer text-center ${
+                        className={`px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition uppercase cursor-pointer text-center whitespace-nowrap ${
                           timeframe === tKey
                             ? 'bg-emerald-600 text-white font-black shadow-xs'
                             : 'text-stone-600 hover:text-stone-900'
@@ -203,10 +203,10 @@ export function AnalyticsView() {
 
                   <button
                     onClick={handleExportCSV}
-                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-2xl text-[11px] sm:text-xs font-bold text-stone-700 shadow-xs transition cursor-pointer"
+                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-2xl text-xs font-bold text-stone-700 shadow-xs transition cursor-pointer shrink-0"
                     title="Export financial report to CSV"
                   >
-                    <Download className="w-3.5 h-3.5 text-stone-600" />
+                    <Download className="w-3.5 h-3.5 text-stone-600 shrink-0" />
                     <span className="whitespace-nowrap">{t('profit_export_csv')}</span>
                   </button>
                 </div>
@@ -221,8 +221,8 @@ export function AnalyticsView() {
         ) : (
           /* RENDER FINANCIAL ANALYTICS TAB */
           <>
-            {/* Top 5 KPI Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+            {/* Top 5 KPI Cards (balanced 1 -> 2+2+full -> 5 cols) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
               {/* Total Revenue */}
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-stone-600 font-bold mb-2">
@@ -273,7 +273,7 @@ export function AnalyticsView() {
               </div>
 
               {/* Table Occupancy */}
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+              <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-stone-600 font-bold mb-2">
                   <span>{t('profit_available_tables')}</span>
                   <Users className="w-4 h-4 text-stone-400" />
