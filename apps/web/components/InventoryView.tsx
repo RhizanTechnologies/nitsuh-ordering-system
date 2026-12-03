@@ -100,6 +100,8 @@ export function InventoryView() {
   const [units, setUnits] = useState<any[]>([]);
   const [stockItemModalOpen, setStockItemModalOpen] = useState(false);
   const [editingStockItem, setEditingStockItem] = useState<any | null>(null);
+  const [deleteStockTarget, setDeleteStockTarget] = useState<any | null>(null);
+  const [deletingStock, setDeletingStock] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState('ALL');
 
@@ -584,6 +586,23 @@ export function InventoryView() {
     setStockItemModalOpen(true);
   };
 
+  const executeDeleteStockItem = async () => {
+    if (!deleteStockTarget || deletingStock) return;
+    setDeletingStock(true);
+    try {
+      await fetchApi(`/inventory/ingredients/${deleteStockTarget.id}`, {
+        method: 'DELETE',
+      });
+      setDeleteStockTarget(null);
+      showToast(t('stock_deleted_toast', 'Stock item removed.'), 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err?.message || t('common_error', 'Failed to delete stock item'), 'error');
+    } finally {
+      setDeletingStock(false);
+    }
+  };
+
   const mainStoreLoc = locations.find((l) => l.type === 'MAIN_STORE');
   const kitchenStoreLoc = locations.find((l) => l.type === 'KITCHEN_STORE');
 
@@ -674,15 +693,22 @@ export function InventoryView() {
               </div>
             </div>
 
-            {/* Actions Menu (Edit Item Metadata Only — Hidden if unauthorized) */}
+            {/* Actions Menu (Edit & Delete Item — Hidden if unauthorized) */}
             {isOwnerOrManager && canAddStock && (
               <div className="flex items-center gap-1 flex-shrink-0">
                 <button
                   onClick={() => handleOpenEditStockItem(item)}
                   className="p-2 bg-stone-100 hover:bg-stone-200 text-stone-700 hover:text-stone-950 rounded-xl transition cursor-pointer"
-                  title="Edit stock item details"
+                  title={t('menu_edit', 'Edit')}
                 >
                   <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setDeleteStockTarget(item)}
+                  className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 rounded-xl transition cursor-pointer"
+                  title={t('common_delete', 'Delete')}
+                >
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             )}
@@ -3217,10 +3243,47 @@ export function InventoryView() {
                   disabled={supSubmitting}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
                 >
-                  {supSubmitting ? 'Saving...' : 'Register Supplier'}
+                  {supSubmitting ? t('common_loading', 'Saving...') : t('inv_register_supplier_title', 'Register Supplier')}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE STOCK ITEM CONFIRMATION MODAL */}
+      {deleteStockTarget && (
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-stone-900">{t('stock_delete_title', 'Delete Stock Item?')}</h3>
+              <p className="text-xs font-bold text-stone-800 mt-1">{deleteStockTarget.name}</p>
+              <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                {t('stock_delete_desc', 'This will remove the item from your active stock catalog while keeping past ledger history.')}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+              <button
+                type="button"
+                disabled={deletingStock}
+                onClick={() => setDeleteStockTarget(null)}
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {t('common_cancel', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={deletingStock}
+                onClick={executeDeleteStockItem}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {deletingStock && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{deletingStock ? t('common_loading', 'Deleting...') : t('stock_delete_btn', 'Delete Stock')}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

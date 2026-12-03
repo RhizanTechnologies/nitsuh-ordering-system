@@ -581,6 +581,10 @@ export const translations: Record<Language, Record<string, string>> = {
     prod_direct_retail: 'Direct Retail (Soda/Water)',
     prod_desc_label: 'Ingredients / Description',
     prod_photo_label: 'Product Photo',
+    stock_delete_title: 'Delete Stock Item?',
+    stock_delete_desc: 'This will remove the item from your active stock catalog while keeping past ledger history.',
+    stock_delete_btn: 'Delete Stock',
+    stock_deleted_toast: 'Stock item removed.',
   },
   am: {
     // Nav items
@@ -1158,6 +1162,10 @@ export const translations: Record<Language, Record<string, string>> = {
     prod_direct_retail: 'ቀጥታ የሚሸጥ (ለምሳሌ ውሃ/ለስላሳ)',
     prod_desc_label: 'ግብአቶች / መግለጫ',
     prod_photo_label: 'የምርቱ ፎቶ',
+    stock_delete_title: 'ይህን እቃ ማጥፋት ይፈልጋሉ?',
+    stock_delete_desc: 'እቃው ከንቁ የእቃ ዝርዝር ውስጥ ይጠፋል፣ የድሮ ሂሳብ መዝገብ ግን ይቀመጣል።',
+    stock_delete_btn: 'እቃ አጥፋ',
+    stock_deleted_toast: 'እቃው ተሰርዟል።',
   },
 };
 

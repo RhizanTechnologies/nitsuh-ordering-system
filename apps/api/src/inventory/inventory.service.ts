@@ -23,6 +23,7 @@ export class InventoryService {
       where: locationType ? { type: locationType } : {},
       include: {
         balances: {
+          where: { ingredient: { isActive: true } },
           include: {
             ingredient: {
               include: { baseUnit: true },
@@ -39,7 +40,10 @@ export class InventoryService {
   // 2. Get low-stock alerts
   async getLowStockAlerts(locationType?: LocationType) {
     const balances = await this.prisma.inventoryBalance.findMany({
-      where: locationType ? { location: { type: locationType } } : {},
+      where: {
+        ingredient: { isActive: true },
+        ...(locationType ? { location: { type: locationType } } : {}),
+      },
       include: {
         location: true,
         ingredient: { include: { baseUnit: true } },
@@ -1244,9 +1248,18 @@ export class InventoryService {
     return updated;
   }
 
-  async deleteIngredient(_id: string) {
-    throw new ForbiddenException(
-      'Deleting stock items is disabled to protect stock balances and audit history. Please edit the stock item instead.',
-    );
+  async deleteIngredient(id: string) {
+    const existing = await this.prisma.ingredient.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Stock item not found');
+    }
+
+    await this.prisma.ingredient.update({
+      where: { id },
+      data: { isActive: false },
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { success: true, id };
   }
 }
