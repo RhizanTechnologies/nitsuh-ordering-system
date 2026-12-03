@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Smartphone,
   ChefHat,
+  Coffee,
   MonitorCheck,
   Boxes,
   LayoutGrid,
@@ -97,6 +98,7 @@ const BUILTIN_ROLE_ICONS: Record<string, any> = {
   WAITER: Smartphone,
   HEAD_CHEF: ChefHat,
   KITCHEN_STAFF: ChefHat,
+  BARISTA: Coffee,
   MAIN_STOREKEEPER: Boxes,
   KITCHEN_STOREKEEPER: Boxes,
 };
@@ -109,6 +111,7 @@ const AVAILABLE_PAGES: Array<{ id: AppPage; label: string; icon: any }> = [
   { id: 'tables', label: 'Dining Tables', icon: LayoutGrid },
   { id: 'pos', label: 'POS Terminal', icon: MonitorCheck },
   { id: 'kds', label: 'Kitchen Display', icon: ChefHat },
+  { id: 'barista', label: 'Barista Display', icon: Coffee },
   { id: 'waiter', label: 'Waiter Order Pad', icon: Smartphone },
 ];
 
@@ -744,6 +747,8 @@ export function StaffManagementView() {
         return { label: 'Waiter', color: 'bg-blue-50 text-blue-800 border-blue-200', icon: Smartphone };
       case 'KITCHEN_STAFF':
         return { label: 'Head Chef / Cook', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
+      case 'BARISTA':
+        return { label: 'Barista', color: 'bg-amber-50 text-amber-800 border-amber-200', icon: Coffee };
       default:
         return { label: role, color: 'bg-stone-100 text-stone-800 border-stone-200', icon: Users };
     }

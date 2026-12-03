@@ -20,7 +20,7 @@ export interface StaffUser {
   name: string;
   employeeCode?: string;
   email: string;
-  role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAITER' | 'KITCHEN_STAFF' | 'MAIN_STOREKEEPER' | 'KITCHEN_STOREKEEPER' | 'HEAD_CHEF';
+  role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAITER' | 'KITCHEN_STAFF' | 'BARISTA' | 'MAIN_STOREKEEPER' | 'KITCHEN_STOREKEEPER' | 'HEAD_CHEF';
   avatarUrl?: string;
   pinCode?: string;
 }
@@ -41,7 +41,7 @@ export interface CartItem {
 interface AppState {
   currentUser: StaffUser | null;
   authToken: string | null;
-  activeView: 'pos' | 'waiter' | 'kds' | 'inventory' | 'analytics';
+  activeView: 'pos' | 'waiter' | 'kds' | 'barista' | 'inventory' | 'analytics';
   orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
   selectedTable: string;
   customerName: string;
@@ -147,8 +147,9 @@ export const useAppStore = create<AppState>((set) => ({
       localStorage.setItem('cafe_user', JSON.stringify(user));
     }
     // Set appropriate landing page per role
-    let defaultView: 'pos' | 'waiter' | 'kds' | 'inventory' | 'analytics' = 'pos';
+    let defaultView: 'pos' | 'waiter' | 'kds' | 'barista' | 'inventory' | 'analytics' = 'pos';
     if (user.role === 'WAITER') defaultView = 'waiter';
+    else if (user.role === 'BARISTA') defaultView = 'barista';
     else if (user.role === 'KITCHEN_STAFF') defaultView = 'kds';
     else if (user.role === 'HEAD_CHEF') defaultView = 'kds';
     else if (user.role === 'MAIN_STOREKEEPER' || user.role === 'KITCHEN_STOREKEEPER') defaultView = 'inventory';

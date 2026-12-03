@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
-import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw } from 'lucide-react';
+import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw, Calendar, History, Search, Coffee } from 'lucide-react';
 import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
@@ -40,10 +40,31 @@ const formatTableDisplay = (tableNum?: string | null) => {
   return `🍽️ Table ${cleaned || tableNum.trim()}`;
 };
 
+const isKitchenItem = (item: any) => item?.status !== 'CANCELLED' && item?.menuItem?.prepSection !== 'BAR_COFFEE';
+
+const getKitchenStage = (order: any): 'NEW' | 'PREPARING' | 'READY' => {
+  const kitchenItems = (order?.items || []).filter(isKitchenItem);
+  if (kitchenItems.length === 0) return 'READY';
+  const allReadyOrServed = kitchenItems.every((i: any) => i.status === 'READY' || i.status === 'SERVED');
+  if (allReadyOrServed) return 'READY';
+  const anyPreparing = kitchenItems.some((i: any) => i.status === 'PREPARING' || i.status === 'READY');
+  if (anyPreparing || order.status === 'IN_PREPARATION') return 'PREPARING';
+  return 'NEW';
+};
+
 export function KitchenDisplayView() {
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
+  const [viewMode, setViewMode] = useState<'LIVE' | 'HISTORY'>('LIVE');
   const [orders, setOrders] = useState<any[]>([]);
+  const [historyOrders, setHistoryOrders] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyDateFilter, setHistoryDateFilter] = useState<'today' | 'yesterday' | '3_days' | 'all' | 'specific' | 'range'>('today');
+  const [historySpecificDate, setHistorySpecificDate] = useState('');
+  const [historyStartDate, setHistoryStartDate] = useState('');
+  const [historyEndDate, setHistoryEndDate] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DONE' | 'CANCELLED'>('ALL');
   const [mobileTab, setMobileTab] = useState<'NEW' | 'PREPARING' | 'READY'>('NEW');
   const [toastError, setToastError] = useState<string | null>(null);
   const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
@@ -76,7 +97,8 @@ export function KitchenDisplayView() {
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY')
       .then((data) => {
         if (Array.isArray(data)) {
-          const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
+          const kitchenOnly = data.filter((o: any) => (o.items || []).some(isKitchenItem));
+          const unique = Array.from(new Map(kitchenOnly.map((o: any) => [o.id, o])).values());
           setOrders(unique);
         }
         setLastRefreshed(new Date());
@@ -86,6 +108,19 @@ export function KitchenDisplayView() {
         setIsRefreshing(false);
         setInitialLoading(false);
       });
+  };
+
+  const loadHistoryOrders = () => {
+    setHistoryLoading(true);
+    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED,CANCELLED&limit=250')
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
+          setHistoryOrders(unique);
+        }
+      })
+      .catch((err) => console.error('Failed to load kitchen history orders', err))
+      .finally(() => setHistoryLoading(false));
   };
 
   useEffect(() => {
@@ -104,20 +139,23 @@ export function KitchenDisplayView() {
     const socket = getSocket();
 
     const handleOrderConfirmed = (newOrder: any) => {
+      if (!(newOrder?.items || []).some(isKitchenItem)) return;
       playKitchenChime();
       setOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
     };
 
     const handleKitchenStatus = (updatedOrder: any) => {
       setOrders((prev) => {
-        if (['SERVED', 'COMPLETED', 'CANCELLED'].includes(updatedOrder.status)) {
+        if (['SERVED', 'COMPLETED', 'CANCELLED'].includes(updatedOrder.status) || !(updatedOrder?.items || []).some(isKitchenItem)) {
           return prev.filter((o) => o.id !== updatedOrder.id);
         }
-        return prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o));
+        const exists = prev.some((o) => o.id === updatedOrder.id);
+        return exists ? prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)) : [updatedOrder, ...prev];
       });
     };
 
     const handleKitchenReady = (readyOrder: any) => {
+      if (!(readyOrder?.items || []).some(isKitchenItem)) return;
       playReadyChime();
       setOrders((prev) =>
         prev.map((o) => (o.id === readyOrder.id ? readyOrder : o))
@@ -127,6 +165,9 @@ export function KitchenDisplayView() {
     socket.on('order:confirmed', handleOrderConfirmed);
     socket.on('kitchen:order_status', handleKitchenStatus);
     socket.on('kitchen:order_ready', handleKitchenReady);
+    socket.on('order.confirmed', handleOrderConfirmed);
+    socket.on('order.updated', handleKitchenStatus);
+    socket.on('order.status_changed', handleKitchenStatus);
 
     return () => {
       clearInterval(timerInterval);
@@ -134,8 +175,17 @@ export function KitchenDisplayView() {
       socket.off('order:confirmed', handleOrderConfirmed);
       socket.off('kitchen:order_status', handleKitchenStatus);
       socket.off('kitchen:order_ready', handleKitchenReady);
+      socket.off('order.confirmed', handleOrderConfirmed);
+      socket.off('order.updated', handleKitchenStatus);
+      socket.off('order.status_changed', handleKitchenStatus);
     };
   }, []);
+
+  useEffect(() => {
+    if (viewMode === 'HISTORY' && historyOrders.length === 0) {
+      loadHistoryOrders();
+    }
+  }, [viewMode]);
 
   const updateStatus = async (orderId: string, status: string) => {
     if (loadingOrderIds[orderId]) return;
@@ -143,13 +193,26 @@ export function KitchenDisplayView() {
 
     try {
       const current = orders.find((o) => o.id === orderId);
-      const updated = await fetchApi(`/orders/${orderId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status,
-          actorUserId: currentUser?.id,
-        }),
-      });
+      const stationItemStatus =
+        status === 'IN_PREPARATION' ? 'PREPARING' : status === 'READY' ? 'READY' : status === 'SERVED' ? 'SERVED' : null;
+
+      const updated =
+        stationItemStatus && status !== 'SERVED'
+          ? await fetchApi(`/orders/${orderId}/station-status`, {
+              method: 'PATCH',
+              body: JSON.stringify({
+                station: 'KITCHEN',
+                status: stationItemStatus,
+                actorUserId: currentUser?.id,
+              }),
+            })
+          : await fetchApi(`/orders/${orderId}/status`, {
+              method: 'PATCH',
+              body: JSON.stringify({
+                status,
+                actorUserId: currentUser?.id,
+              }),
+            });
 
       if (current && ['READY', 'SERVED'].includes(status)) {
         setUndoToast({
@@ -192,9 +255,46 @@ export function KitchenDisplayView() {
     }
   };
 
-  const newOrders = orders.filter((o) => o.status === 'CONFIRMED');
-  const preparingOrders = orders.filter((o) => o.status === 'IN_PREPARATION');
-  const readyOrders = orders.filter((o) => o.status === 'READY');
+  const newOrders = orders.filter((o) => getKitchenStage(o) === 'NEW');
+  const preparingOrders = orders.filter((o) => getKitchenStage(o) === 'PREPARING');
+  const readyOrders = orders.filter((o) => getKitchenStage(o) === 'READY');
+
+  const filteredHistoryOrders = useMemo(() => {
+    const toYMD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const now = new Date();
+    const todayStr = toYMD(now);
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const yesterdayStr = toYMD(yest);
+    const threeDaysAgo = new Date(now);
+    threeDaysAgo.setDate(now.getDate() - 2);
+    const threeDaysStr = toYMD(threeDaysAgo);
+
+    return historyOrders.filter((o) => {
+      const orderYmd = toYMD(new Date(o.createdAt));
+      if (historyDateFilter === 'today' && orderYmd !== todayStr) return false;
+      if (historyDateFilter === 'yesterday' && orderYmd !== yesterdayStr) return false;
+      if (historyDateFilter === '3_days' && orderYmd < threeDaysStr) return false;
+      if (historyDateFilter === 'specific' && historySpecificDate && orderYmd !== historySpecificDate) return false;
+      if (historyDateFilter === 'range') {
+        if (historyStartDate && orderYmd < historyStartDate) return false;
+        if (historyEndDate && orderYmd > historyEndDate) return false;
+      }
+
+      if (historyStatusFilter === 'ACTIVE' && !['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status)) return false;
+      if (historyStatusFilter === 'DONE' && !['SERVED', 'COMPLETED'].includes(o.status)) return false;
+      if (historyStatusFilter === 'CANCELLED' && o.status !== 'CANCELLED') return false;
+
+      if (historySearch.trim()) {
+        const q = historySearch.toLowerCase();
+        const num = String(o.orderNumber || '').toLowerCase();
+        const tbl = String(o.table?.tableNumber || '').toLowerCase();
+        const hasItem = (o.items || []).some((i: any) => String(i.menuItem?.name || '').toLowerCase().includes(q));
+        if (!num.includes(q) && !tbl.includes(q) && !hasItem) return false;
+      }
+      return true;
+    });
+  }, [historyOrders, historyDateFilter, historySpecificDate, historyStartDate, historyEndDate, historyStatusFilter, historySearch]);
 
   // Set initial mobile tab once on load - NEVER interrupt cooks while viewing tickets (BUG-029)
   const initialTabSetRef = useRef(false);
@@ -226,7 +326,32 @@ export function KitchenDisplayView() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          {/* Live vs Today & History Switcher */}
+          <div className="flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200">
+            <button
+              type="button"
+              onClick={() => setViewMode('LIVE')}
+              className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                viewMode === 'LIVE' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{t('kds_live_tab', 'Live')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('HISTORY')}
+              className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                viewMode === 'HISTORY' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <History className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{t('kds_history_tab', 'Today & History')}</span>
+            </button>
+          </div>
+
           {/* Live Counters (Desktop 3-column view; mobile & tablet use interactive stage bar below) */}
+          {viewMode === 'LIVE' && (
           <div className="hidden lg:flex items-center gap-2 lg:gap-3 text-xs font-bold flex-shrink-0">
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/90 shadow-2xs whitespace-nowrap">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
@@ -241,12 +366,13 @@ export function KitchenDisplayView() {
               <span>{readyOrders.length} {t('kds_ready_short', 'Ready')}</span>
             </div>
           </div>
+          )}
 
           {/* Manual Refresh + Auto 3m Indicator */}
           <button
             type="button"
-            onClick={() => loadActiveOrders()}
-            disabled={isRefreshing}
+            onClick={() => (viewMode === 'HISTORY' ? loadHistoryOrders() : loadActiveOrders())}
+            disabled={isRefreshing || historyLoading}
             title={
               lastRefreshed
                 ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_3m', 'Auto-refresh every 3m')} (${lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
@@ -254,7 +380,7 @@ export function KitchenDisplayView() {
             }
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 hover:text-stone-950 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-60 active:scale-95 whitespace-nowrap"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${(isRefreshing || historyLoading) ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{t('kds_refresh', 'Refresh')}</span>
             <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• 3m</span>
           </button>
@@ -279,7 +405,153 @@ export function KitchenDisplayView() {
         </div>
       )}
 
-      {initialLoading && orders.length === 0 ? (
+      {viewMode === 'HISTORY' ? (
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4">
+          {/* Date & Search Assessment Controls (Moved from Cashier) */}
+          <div className="bg-white border border-stone-200 rounded-3xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {([
+                  { id: 'today', label: t('pos_today', 'Today') },
+                  { id: 'yesterday', label: t('pos_yesterday', 'Yesterday') },
+                  { id: '3_days', label: t('pos_past_3_days', 'Past 3 Days') },
+                  { id: 'all', label: t('pos_all_days', 'All Days') },
+                  { id: 'specific', label: t('pos_specific_date', 'Specific Date') },
+                  { id: 'range', label: t('pos_date_range', 'Date Range') },
+                ] as const).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setHistoryDateFilter(preset.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                      historyDateFilter === preset.id
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder={t('kds_search_orders', 'Search order #, table, item...')}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            {historyDateFilter === 'specific' && (
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-emerald-600" />
+                <input
+                  type="date"
+                  value={historySpecificDate}
+                  onChange={(e) => setHistorySpecificDate(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-semibold bg-stone-50"
+                />
+              </div>
+            )}
+
+            {historyDateFilter === 'range' && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <Calendar className="w-4 h-4 text-emerald-600" />
+                <input
+                  type="date"
+                  value={historyStartDate}
+                  onChange={(e) => setHistoryStartDate(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-semibold bg-stone-50"
+                />
+                <span className="text-xs text-stone-400">→</span>
+                <input
+                  type="date"
+                  value={historyEndDate}
+                  onChange={(e) => setHistoryEndDate(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-semibold bg-stone-50"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-stone-100">
+              {([
+                { id: 'ALL', label: `${t('common_all', 'All')} (${filteredHistoryOrders.length})` },
+                { id: 'ACTIVE', label: t('kds_status_active', 'In Kitchen') },
+                { id: 'DONE', label: t('kds_status_done', 'Served / Completed') },
+                { id: 'CANCELLED', label: t('kds_status_cancelled', 'Cancelled') },
+              ] as const).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setHistoryStatusFilter(st.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    historyStatusFilter === st.id
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {historyLoading ? (
+            <KdsBoardSkeleton />
+          ) : filteredHistoryOrders.length === 0 ? (
+            <div className="bg-white border border-stone-200 rounded-3xl p-12 text-center text-xs text-stone-500">
+              {t('kds_no_history_orders', 'No orders found for the selected period.')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              {filteredHistoryOrders.map((order) => (
+                <div key={order.id} className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm font-black text-stone-900">{formatOrderNumber(order.orderNumber)}</span>
+                      <span className="text-xs font-bold text-stone-600 truncate">
+                        {order.orderType === 'TAKEAWAY' ? t('pos_takeaway', 'Takeaway') : formatTableDisplay(order.table?.tableNumber)}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                        order.status === 'COMPLETED' || order.status === 'SERVED'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : order.status === 'CANCELLED'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-stone-500 flex items-center justify-between">
+                    <span>{new Date(order.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                    {order.waiter?.name && <span>{order.waiter.name}</span>}
+                  </div>
+                  <div className="border-t border-stone-100 pt-2 space-y-1">
+                    {(order.items || []).map((itm: any) => (
+                      <div key={itm.id} className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-stone-800 truncate">
+                          <span className="font-black text-stone-900 mr-1">{itm.quantity}×</span>
+                          {itm.menuItem?.name || 'Item'}
+                        </span>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${itm.menuItem?.prepSection === 'BAR_COFFEE' ? 'bg-amber-50 text-amber-800' : 'bg-stone-100 text-stone-600'}`}>
+                          {itm.menuItem?.prepSection === 'BAR_COFFEE' ? '☕' : '🍳'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : initialLoading && orders.length === 0 ? (
         <KdsBoardSkeleton />
       ) : (
         <>
@@ -409,7 +681,7 @@ export function KitchenDisplayView() {
 
                     {/* Items list */}
                     <div className="space-y-1.5 mb-3 border-t border-b border-stone-100 py-2.5">
-                      {order.items.map((item: any) => (
+                      {order.items.filter(isKitchenItem).map((item: any) => (
                         <div
                           key={item.id}
                           onClick={() => toggleItemCompleted(item.id)}
@@ -527,7 +799,7 @@ export function KitchenDisplayView() {
 
                     {/* Items list */}
                     <div className="space-y-1.5 mb-3 border-t border-b border-stone-100 py-2.5">
-                      {order.items.map((item: any) => (
+                      {order.items.filter(isKitchenItem).map((item: any) => (
                         <div
                           key={item.id}
                           onClick={() => toggleItemCompleted(item.id)}
@@ -643,7 +915,7 @@ export function KitchenDisplayView() {
 
                     {/* Items list */}
                     <div className="space-y-1 mb-3 text-xs border-t border-b border-emerald-100/80 py-2.5">
-                      {order.items.map((item: any) => (
+                      {order.items.filter(isKitchenItem).map((item: any) => (
                         <div key={item.id} className="flex items-center gap-2">
                           <span className="font-bold text-emerald-700 bg-emerald-100/60 px-1.5 py-0.5 rounded-md">{item.quantity}x</span>
                           <span className="font-bold text-stone-800">{item.menuItem?.name || item.name || 'Dish'}</span>

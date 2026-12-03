@@ -1433,6 +1433,89 @@ export class OrdersService {
     return updated;
   }
 
+  // Station-scoped status update (KITCHEN vs BARISTA) so mixed food + coffee orders stay ONE order
+  async updateStationOrderStatus(
+    orderId: string,
+    station: 'KITCHEN' | 'BARISTA',
+    itemStatus: ItemPrepStatus | 'PENDING' | 'PREPARING' | 'READY' | 'SERVED',
+    actorUserId?: string,
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: {
+          include: {
+            menuItem: true,
+          },
+        },
+      },
+    });
+
+    if (!order) throw new NotFoundException('Order not found');
+
+    const isBaristaItem = (prepSection?: string | null) => prepSection === 'BAR_COFFEE';
+    const targetItemIds = order.items
+      .filter((itm) =>
+        itm.status !== ItemPrepStatus.CANCELLED &&
+        (station === 'BARISTA' ? isBaristaItem(itm.menuItem?.prepSection) : !isBaristaItem(itm.menuItem?.prepSection)),
+      )
+      .map((itm) => itm.id);
+
+    if (targetItemIds.length > 0) {
+      await this.prisma.orderItem.updateMany({
+        where: { id: { in: targetItemIds } },
+        data: { status: itemStatus as ItemPrepStatus },
+      });
+    }
+
+    const refreshedItems = await this.prisma.orderItem.findMany({
+      where: { orderId, status: { not: ItemPrepStatus.CANCELLED } },
+    });
+
+    let nextOrderStatus: OrderStatus = order.status;
+    if (refreshedItems.length > 0) {
+      const allServed = refreshedItems.every((i) => i.status === ItemPrepStatus.SERVED);
+      const allReadyOrServed = refreshedItems.every(
+        (i) => i.status === ItemPrepStatus.READY || i.status === ItemPrepStatus.SERVED,
+      );
+      const anyPreparingOrReady = refreshedItems.some(
+        (i) => i.status === ItemPrepStatus.PREPARING || i.status === ItemPrepStatus.READY,
+      );
+
+      if (allServed) {
+        nextOrderStatus = OrderStatus.SERVED;
+      } else if (allReadyOrServed) {
+        nextOrderStatus = OrderStatus.READY;
+      } else if (anyPreparingOrReady && order.status === OrderStatus.CONFIRMED) {
+        nextOrderStatus = OrderStatus.IN_PREPARATION;
+      } else if (
+        itemStatus === ItemPrepStatus.PENDING &&
+        !anyPreparingOrReady &&
+        order.status === OrderStatus.IN_PREPARATION
+      ) {
+        nextOrderStatus = OrderStatus.CONFIRMED;
+      }
+    }
+
+    if (nextOrderStatus !== order.status) {
+      return this.updateOrderStatus(orderId, nextOrderStatus, actorUserId);
+    }
+
+    const updated = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        table: true,
+        waiter: { select: { id: true, name: true } },
+        cashier: { select: { id: true, name: true } },
+        items: { include: { menuItem: true } },
+      },
+    });
+    if (updated) {
+      this.eventsGateway.broadcastOrderUpdated(updated);
+    }
+    return updated;
+  }
+
   // 5. Process Payment (Split payment, Cash, Card, Mobile Pay)
   async recordPayment(orderId: string, data: {
     amount: number;

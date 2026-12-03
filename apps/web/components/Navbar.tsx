@@ -9,6 +9,7 @@ import {
   LogOut,
   Smartphone,
   ChefHat,
+  Coffee,
   Boxes,
   BarChart3,
   MonitorCheck,
@@ -113,7 +114,7 @@ export function Navbar() {
     }
   `;
 
-  const allNavItems: Array<{ page: 'profit' | 'staff' | 'products' | 'inventory' | 'tables' | 'pos' | 'kds' | 'waiter'; path: string; label: string; icon: any }> = [
+  const allNavItems: Array<{ page: 'profit' | 'staff' | 'products' | 'inventory' | 'tables' | 'pos' | 'kds' | 'barista' | 'waiter'; path: string; label: string; icon: any }> = [
     { page: 'profit', path: '/dashboard', label: t('nav_profit'), icon: BarChart3 },
     { page: 'staff', path: '/staff', label: t('nav_staff'), icon: Users },
     { page: 'inventory', path: '/inventory', label: t('nav_stock'), icon: Boxes },
@@ -121,6 +122,7 @@ export function Navbar() {
     { page: 'tables', path: '/tables', label: t('nav_tables'), icon: LayoutGrid },
     { page: 'pos', path: '/pos', label: t('nav_pos'), icon: MonitorCheck },
     { page: 'kds', path: '/kds', label: t('nav_kds'), icon: ChefHat },
+    { page: 'barista', path: '/barista', label: t('nav_barista', 'Barista'), icon: Coffee },
     { page: 'waiter', path: '/waiter', label: t('nav_waiter'), icon: Smartphone },
   ];
 

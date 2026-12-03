@@ -5,6 +5,7 @@ export type AppRole =
   | 'WAITER'
   | 'HEAD_CHEF'
   | 'KITCHEN_STAFF'
+  | 'BARISTA'
   | 'MAIN_STOREKEEPER'
   | 'KITCHEN_STOREKEEPER'
   | string;
@@ -17,6 +18,7 @@ export type AppPage =
   | 'tables'
   | 'pos'
   | 'kds'
+  | 'barista'
   | 'waiter';
 
 export type AppCapability =
@@ -37,19 +39,19 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, RoleConfig> = {
   OWNER: {
     label: 'Owner',
     description: 'Universal administrative authority, financial profit analytics, and system settings',
-    pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'waiter'],
+    pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'barista', 'waiter'],
     capabilities: ['cancel_orders', 'apply_discounts', 'adjust_stock', 'reset_pins'],
   },
   MANAGER: {
     label: 'Manager (Main Storekeeper)',
     description: 'Operations manager & Main Storekeeper. Floor supervision, bulk warehouse stock, purchasing, and transfer dispatching',
-    pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'waiter'],
+    pages: ['profit', 'staff', 'products', 'inventory', 'tables', 'pos', 'kds', 'barista', 'waiter'],
     capabilities: ['cancel_orders', 'apply_discounts', 'adjust_stock', 'reset_pins'],
   },
   HEAD_CHEF: {
     label: 'Head Chef (Kitchen Storekeeper)',
     description: 'Head chef & Kitchen Storekeeper. Kitchen display oversight, recipe studio, kitchen store requisitions, and inventory',
-    pages: ['kds', 'products', 'inventory'],
+    pages: ['kds', 'barista', 'products', 'inventory'],
     capabilities: ['adjust_stock'],
   },
   CASHIER: {
@@ -80,6 +82,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, RoleConfig> = {
     label: 'Kitchen Line Cook',
     description: 'Kitchen preparation and live order status updates',
     pages: ['kds'],
+    capabilities: [],
+  },
+  BARISTA: {
+    label: 'Barista (Coffee & Drinks)',
+    description: 'Visual picture & number display for coffee, tea, juices, and drinks',
+    pages: ['barista'],
     capabilities: [],
   },
 };

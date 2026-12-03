@@ -1457,9 +1457,10 @@ export function ProductManagementView() {
                     onChange={(e) => setFormPrepSection(e.target.value)}
                     className="w-full bg-white border border-stone-300 focus:border-emerald-600 rounded-xl px-3 py-2.5 text-xs font-bold text-stone-900 focus:outline-none cursor-pointer"
                   >
-                    <option value="HOT_KITCHEN" className="bg-white text-stone-900">Hot Kitchen (Burgers, Pastas, Eggs)</option>
-                    <option value="COLD_KITCHEN" className="bg-white text-stone-900">Cold Kitchen (Salads, Wraps)</option>
-                    <option value="BAR_COFFEE" className="bg-white text-stone-900">Bar & Coffee (Juices, Hot/Cold Drinks)</option>
+                    <option value="HOT_KITCHEN" className="bg-white text-stone-900">Kitchen - Hot (Burgers, Pastas, Eggs)</option>
+                    <option value="COLD_KITCHEN" className="bg-white text-stone-900">Kitchen - Cold (Salads, Wraps)</option>
+                    <option value="BAKERY" className="bg-white text-stone-900">Kitchen - Bakery &amp; Desserts</option>
+                    <option value="BAR_COFFEE" className="bg-white text-stone-900">Barista / Coffee Bar (Coffee, Tea, Juices, Drinks)</option>
                     <option value="BAKERY" className="bg-white text-stone-900">Bakery (Desserts, Tortas per Kg)</option>
                   </select>
                 </div>

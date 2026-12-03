@@ -85,6 +85,9 @@ let OrdersController = class OrdersController {
     async updateStatus(id, body) {
         return this.ordersService.updateOrderStatus(id, body.status, body.actorUserId);
     }
+    async updateStationStatus(id, body) {
+        return this.ordersService.updateStationOrderStatus(id, body.station, body.status, body.actorUserId);
+    }
     async recordPayment(id, body) {
         return this.ordersService.recordPayment(id, body);
     }
@@ -176,6 +179,14 @@ __decorate([
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], OrdersController.prototype, "updateStatus", null);
+__decorate([
+    (0, common_1.Patch)(':id/station-status'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], OrdersController.prototype, "updateStationStatus", null);
 __decorate([
     (0, common_1.Post)(':id/payment'),
     __param(0, (0, common_1.Param)('id')),

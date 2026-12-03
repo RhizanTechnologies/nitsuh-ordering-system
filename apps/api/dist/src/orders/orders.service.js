@@ -1225,6 +1225,70 @@ let OrdersService = class OrdersService {
         this.eventsGateway.broadcastOrderStatus(updated);
         return updated;
     }
+    async updateStationOrderStatus(orderId, station, itemStatus, actorUserId) {
+        const order = await this.prisma.order.findUnique({
+            where: { id: orderId },
+            include: {
+                items: {
+                    include: {
+                        menuItem: true,
+                    },
+                },
+            },
+        });
+        if (!order)
+            throw new common_1.NotFoundException('Order not found');
+        const isBaristaItem = (prepSection) => prepSection === 'BAR_COFFEE';
+        const targetItemIds = order.items
+            .filter((itm) => itm.status !== shared_types_1.ItemPrepStatus.CANCELLED &&
+            (station === 'BARISTA' ? isBaristaItem(itm.menuItem?.prepSection) : !isBaristaItem(itm.menuItem?.prepSection)))
+            .map((itm) => itm.id);
+        if (targetItemIds.length > 0) {
+            await this.prisma.orderItem.updateMany({
+                where: { id: { in: targetItemIds } },
+                data: { status: itemStatus },
+            });
+        }
+        const refreshedItems = await this.prisma.orderItem.findMany({
+            where: { orderId, status: { not: shared_types_1.ItemPrepStatus.CANCELLED } },
+        });
+        let nextOrderStatus = order.status;
+        if (refreshedItems.length > 0) {
+            const allServed = refreshedItems.every((i) => i.status === shared_types_1.ItemPrepStatus.SERVED);
+            const allReadyOrServed = refreshedItems.every((i) => i.status === shared_types_1.ItemPrepStatus.READY || i.status === shared_types_1.ItemPrepStatus.SERVED);
+            const anyPreparingOrReady = refreshedItems.some((i) => i.status === shared_types_1.ItemPrepStatus.PREPARING || i.status === shared_types_1.ItemPrepStatus.READY);
+            if (allServed) {
+                nextOrderStatus = shared_types_1.OrderStatus.SERVED;
+            }
+            else if (allReadyOrServed) {
+                nextOrderStatus = shared_types_1.OrderStatus.READY;
+            }
+            else if (anyPreparingOrReady && order.status === shared_types_1.OrderStatus.CONFIRMED) {
+                nextOrderStatus = shared_types_1.OrderStatus.IN_PREPARATION;
+            }
+            else if (itemStatus === shared_types_1.ItemPrepStatus.PENDING &&
+                !anyPreparingOrReady &&
+                order.status === shared_types_1.OrderStatus.IN_PREPARATION) {
+                nextOrderStatus = shared_types_1.OrderStatus.CONFIRMED;
+            }
+        }
+        if (nextOrderStatus !== order.status) {
+            return this.updateOrderStatus(orderId, nextOrderStatus, actorUserId);
+        }
+        const updated = await this.prisma.order.findUnique({
+            where: { id: orderId },
+            include: {
+                table: true,
+                waiter: { select: { id: true, name: true } },
+                cashier: { select: { id: true, name: true } },
+                items: { include: { menuItem: true } },
+            },
+        });
+        if (updated) {
+            this.eventsGateway.broadcastOrderUpdated(updated);
+        }
+        return updated;
+    }
     async recordPayment(orderId, data) {
         const order = await this.prisma.order.findUnique({
             where: { id: orderId },

@@ -60,6 +60,7 @@ export function LoginScreen() {
     switch (role) {
       case 'WAITER': return t('role_waiter', 'Waiter');
       case 'CASHIER': return t('role_cashier', 'Cashier');
+      case 'BARISTA': return t('role_barista', 'Barista');
       case 'HEAD_CHEF':
       case 'KITCHEN_STOREKEEPER':
       case 'KITCHEN_STAFF':
@@ -168,6 +169,8 @@ export function LoginScreen() {
         return { label: 'Service Waiter', color: 'bg-blue-50 text-blue-700 border-blue-200' };
       case 'KITCHEN_STAFF':
         return { label: 'Kitchen Cook', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+      case 'BARISTA':
+        return { label: 'Barista', color: 'bg-amber-50 text-amber-800 border-amber-200' };
       case 'HEAD_CHEF':
         return { label: 'Head Chef', color: 'bg-orange-50 text-orange-800 border-orange-200' };
       case 'MAIN_STOREKEEPER':

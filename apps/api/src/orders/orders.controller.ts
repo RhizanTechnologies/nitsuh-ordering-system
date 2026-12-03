@@ -205,6 +205,14 @@ export class OrdersController {
     return this.ordersService.updateOrderStatus(id, body.status, body.actorUserId);
   }
 
+  @Patch(':id/station-status')
+  async updateStationStatus(
+    @Param('id') id: string,
+    @Body() body: { station: 'KITCHEN' | 'BARISTA'; status: 'PENDING' | 'PREPARING' | 'READY' | 'SERVED'; actorUserId?: string },
+  ) {
+    return this.ordersService.updateStationOrderStatus(id, body.station, body.status, body.actorUserId);
+  }
+
   @Post(':id/payment')
   async recordPayment(
     @Param('id') id: string,

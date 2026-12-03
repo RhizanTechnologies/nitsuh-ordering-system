@@ -40,6 +40,88 @@ export declare class UsersController {
         message: string;
         permissions: any;
     }>;
+    getResetRequests(req: any): Promise<{
+        id: string;
+        userId: string;
+        user: {
+            id: string;
+            name: string;
+            employeeCode: string;
+            pinCode: string;
+            role: import("@prisma/client").$Enums.UserRole;
+            isActive: boolean;
+            avatarUrl: string;
+        };
+        status: any;
+        requestedAt: any;
+        note: any;
+        role: any;
+        employeeCode: any;
+        employeeName: any;
+        resolvedAt: any;
+        resolvedBy: any;
+        generatedCredential: any;
+        credentialType: any;
+    }[]>;
+    terminalResetPin(body: {
+        managerCredential: string;
+        targetUserId: string;
+        newPin: string;
+    }): Promise<{
+        success: boolean;
+        message: string;
+        user: {
+            id: string;
+            name: string;
+            employeeCode: string;
+            pinCode: string;
+            role: import("@prisma/client").$Enums.UserRole;
+        };
+        authorizedBy: string;
+    }>;
+    createResetRequest(body: {
+        userId?: string;
+        identifier?: string;
+        note?: string;
+    }): Promise<{
+        success: boolean;
+        alreadyPending: boolean;
+        message: string;
+    } | {
+        success: boolean;
+        message: string;
+        alreadyPending?: undefined;
+    }>;
+    resolveResetRequest(req: any, id: string, body: {
+        action: 'GENERATE_PIN' | 'GENERATE_PASSWORD' | 'DISMISS';
+    }): Promise<{
+        success: boolean;
+        message: string;
+        type?: undefined;
+        credential?: undefined;
+    } | {
+        success: boolean;
+        type: string;
+        credential: string;
+        message: string;
+    }>;
+    selfChangeCredentials(req: any, body: {
+        currentPin?: string;
+        newPin?: string;
+        currentPassword?: string;
+        newPassword?: string;
+    }): Promise<{
+        success: boolean;
+        message: string;
+        user: {
+            id: string;
+            name: string;
+            employeeCode: string;
+            email: string;
+            role: import("@prisma/client").$Enums.UserRole;
+            avatarUrl: string;
+        };
+    }>;
     getUserById(req: any, id: string): Promise<{
         role: any;
         id: string;
@@ -90,91 +172,9 @@ export declare class UsersController {
     deleteUser(req: any, id: string): Promise<{
         message: string;
     }>;
-    terminalResetPin(body: {
-        managerCredential: string;
-        targetUserId: string;
-        newPin: string;
-    }): Promise<{
-        success: boolean;
-        message: string;
-        user: {
-            id: string;
-            name: string;
-            employeeCode: string;
-            pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
-        };
-        authorizedBy: string;
-    }>;
-    createResetRequest(body: {
-        userId?: string;
-        identifier?: string;
-        note?: string;
-    }): Promise<{
-        success: boolean;
-        alreadyPending: boolean;
-        message: string;
-    } | {
-        success: boolean;
-        message: string;
-        alreadyPending?: undefined;
-    }>;
-    getResetRequests(req: any): Promise<{
-        id: string;
-        userId: string;
-        user: {
-            id: string;
-            name: string;
-            employeeCode: string;
-            pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
-            isActive: boolean;
-            avatarUrl: string;
-        };
-        status: any;
-        requestedAt: any;
-        note: any;
-        role: any;
-        employeeCode: any;
-        employeeName: any;
-        resolvedAt: any;
-        resolvedBy: any;
-        generatedCredential: any;
-        credentialType: any;
-    }[]>;
-    resolveResetRequest(req: any, id: string, body: {
-        action: 'GENERATE_PIN' | 'GENERATE_PASSWORD' | 'DISMISS';
-    }): Promise<{
-        success: boolean;
-        message: string;
-        type?: undefined;
-        credential?: undefined;
-    } | {
-        success: boolean;
-        type: string;
-        credential: string;
-        message: string;
-    }>;
     generatePinForUser(req: any, id: string): Promise<{
         success: boolean;
         pinCode: string;
         message: string;
-    }>;
-    selfChangeCredentials(req: any, body: {
-        currentPin?: string;
-        newPin?: string;
-        currentPassword?: string;
-        newPassword?: string;
-    }): Promise<{
-        success: boolean;
-        message: string;
-        user: {
-            id: string;
-            name: string;
-            employeeCode: string;
-            email: string;
-            role: import("@prisma/client").$Enums.UserRole;
-            avatarUrl: string;
-        };
     }>;
 }

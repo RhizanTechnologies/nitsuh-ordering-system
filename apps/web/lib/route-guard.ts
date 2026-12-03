@@ -6,6 +6,7 @@ export type UserRole =
   | 'CASHIER'
   | 'WAITER'
   | 'KITCHEN_STAFF'
+  | 'BARISTA'
   | 'MAIN_STOREKEEPER'
   | 'KITCHEN_STOREKEEPER'
   | 'HEAD_CHEF';
@@ -50,6 +51,12 @@ export const STATION_ROUTES: RouteConfig[] = [
     icon: 'ChefHat',
   },
   {
+    path: '/barista',
+    label: 'Barista Display',
+    allowedRoles: ['BARISTA', 'HEAD_CHEF', 'OWNER', 'MANAGER'],
+    icon: 'Coffee',
+  },
+  {
     path: '/inventory',
     label: 'Dual Inventory & Recipes',
     allowedRoles: ['MAIN_STOREKEEPER', 'KITCHEN_STOREKEEPER', 'HEAD_CHEF', 'OWNER', 'MANAGER'],
@@ -85,6 +92,8 @@ export function getDefaultRouteForRole(role?: UserRole | null): string {
     case 'KITCHEN_STAFF':
     case 'HEAD_CHEF':
       return '/kds';
+    case 'BARISTA':
+      return '/barista';
     case 'MAIN_STOREKEEPER':
     case 'KITCHEN_STOREKEEPER':
       return '/inventory';
@@ -122,6 +131,9 @@ export function isRouteAllowed(path: string, role?: UserRole | null): boolean {
   }
   if (path === '/kds' || path.startsWith('/kds/')) {
     return canRoleAccessPage(role, 'kds');
+  }
+  if (path === '/barista' || path.startsWith('/barista/')) {
+    return canRoleAccessPage(role, 'barista');
   }
   if (path === '/waiter' || path.startsWith('/waiter/')) {
     return canRoleAccessPage(role, 'waiter');

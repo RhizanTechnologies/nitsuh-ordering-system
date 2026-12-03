@@ -18,6 +18,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const socket = getSocket();
     const role = currentUser.role;
     const isKitchen = role === 'KITCHEN_STAFF' || role === 'HEAD_CHEF';
+    const isBarista = role === 'BARISTA';
     const isStorekeeper = role === 'MAIN_STOREKEEPER' || role === 'KITCHEN_STOREKEEPER';
     const isWaiter = role === 'WAITER';
     const isCashier = role === 'CASHIER';
@@ -59,12 +60,12 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       const tbl = order?.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway';
 
       // Only notify kitchen if they are on duty, or notify waiter if relevant
-      if (isKitchen || isWaiter || isOwnerOrManager) {
+      if (isKitchen || isBarista || isWaiter || isOwnerOrManager) {
         dispatchNotification({
           type: 'ORDER_CREATED',
           title: `Order Confirmed & Sent to Kitchen`,
-          message: `${orderNum} (${tbl}) is now queued for culinary preparation.`,
-          url: isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
+          message: `${orderNum} (${tbl}) is now queued for preparation.`,
+          url: isBarista ? '/barista' : isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
           orderNumber: orderNum,
           tableNumber: tbl,
         });
