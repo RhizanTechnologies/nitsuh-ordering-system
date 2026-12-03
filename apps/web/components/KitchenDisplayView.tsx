@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
-import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw, Calendar, History, Search, Coffee } from 'lucide-react';
+import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw, Calendar, History, Search, Coffee, Play, ShoppingBag, Armchair } from 'lucide-react';
 import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
@@ -307,6 +307,168 @@ export function KitchenDisplayView() {
     }
   }, [orders.length, newOrders.length, preparingOrders.length, readyOrders.length]);
 
+  const renderKitchenOrderCard = (order: any, stage: 'NEW' | 'PREPARING' | 'READY') => {
+    const prep = calculatePrepTime(order.createdAt);
+    const isTakeaway = order.orderType === 'TAKEAWAY' || !order.table?.tableNumber;
+    const cleanedTable = order.table?.tableNumber
+      ? String(order.table.tableNumber).trim().replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim()
+      : 'T/A';
+    const kitchenItems = (order.items || []).filter(isKitchenItem);
+    const baristaCount = (order.items || []).filter(
+      (i: any) => i?.status !== 'CANCELLED' && i?.menuItem?.prepSection === 'BAR_COFFEE',
+    ).length;
+    const isBusy = !!loadingOrderIds[order.id];
+
+    const borderClass =
+      stage === 'NEW'
+        ? 'border-amber-300 bg-white'
+        : stage === 'PREPARING'
+          ? 'border-orange-300 bg-white'
+          : 'border-emerald-300 bg-emerald-50/40';
+
+    const timerBadgeClass =
+      prep.delayStatus === 'DELAYED'
+        ? 'bg-rose-100 text-rose-800 border-rose-300'
+        : prep.delayStatus === 'WARNING'
+          ? 'bg-amber-100 text-amber-800 border-amber-300'
+          : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+
+    return (
+      <div
+        key={order.id}
+        className={`rounded-3xl border-2 p-3.5 sm:p-4 shadow-sm flex flex-col gap-3 transition ${borderClass}`}
+      >
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-200">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`h-12 min-w-[3.25rem] px-3 rounded-2xl flex items-center justify-center gap-1.5 font-black text-xl shadow-xs flex-shrink-0 ${
+                isTakeaway ? 'bg-purple-600 text-white' : 'bg-stone-900 text-white'
+              }`}
+            >
+              {isTakeaway ? <ShoppingBag className="w-5 h-5" /> : <Armchair className="w-5 h-5" />}
+              <span>{isTakeaway ? 'T/A' : cleanedTable}</span>
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-base sm:text-lg font-black text-stone-900 tracking-tight truncate">
+                {formatOrderNumber(order.orderNumber)}
+              </div>
+              {baristaCount > 0 && (
+                <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md">
+                  <Coffee className="w-3 h-3" />
+                  <span>+{baristaCount}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className={`px-3 py-1.5 rounded-2xl border text-xs font-black flex items-center gap-1.5 flex-shrink-0 ${timerBadgeClass}`}>
+            <Clock className="w-4 h-4" />
+            <span>{prep.minutes}m</span>
+          </div>
+        </div>
+
+        {order.notes && (
+          <div className="px-3 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold flex items-start gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <span className="break-words">{order.notes}</span>
+          </div>
+        )}
+
+        <div className="space-y-2.5">
+          {kitchenItems.map((itm: any) => {
+            const done = !!completedItemIds[itm.id];
+            const imgUrl = itm.menuItem?.imageUrl;
+
+            return (
+              <button
+                key={itm.id}
+                type="button"
+                onClick={() => toggleItemCompleted(itm.id)}
+                className={`w-full text-left rounded-2xl border-2 p-2.5 flex items-center gap-3 transition cursor-pointer active:scale-[0.99] ${
+                  done
+                    ? 'bg-emerald-50 border-emerald-400 opacity-70'
+                    : 'bg-stone-50 border-stone-200 hover:border-emerald-400'
+                }`}
+              >
+                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-white border border-stone-200 flex-shrink-0 flex items-center justify-center">
+                  {imgUrl ? (
+                    <img
+                      src={imgUrl}
+                      alt={itm.menuItem?.name || itm.name || 'Dish'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Utensils className="w-10 h-10 text-emerald-700" />
+                  )}
+                  {done && (
+                    <div className="absolute inset-0 bg-emerald-600/80 flex items-center justify-center text-white">
+                      <Check className="w-10 h-10 stroke-[3]" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm sm:text-base font-extrabold text-stone-900 line-clamp-2">
+                      {itm.menuItem?.name || itm.name || 'Dish'}
+                    </div>
+                    {itm.specialInstructions && (
+                      <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span className="truncate">{itm.specialInstructions}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="h-14 min-w-[3.5rem] px-3 rounded-2xl bg-emerald-600 text-white font-black text-2xl sm:text-3xl flex items-center justify-center shadow-xs flex-shrink-0">
+                    ×{itm.quantity}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {stage === 'NEW' && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => updateStatus(order.id, 'IN_PREPARATION')}
+            className="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+          >
+            {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Play className="w-6 h-6 fill-current" />}
+            <span>{t('kds_start_cooking', 'Start')}</span>
+          </button>
+        )}
+
+        {stage === 'PREPARING' && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => updateStatus(order.id, 'READY')}
+            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+          >
+            {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <CheckCircle className="w-6 h-6 stroke-[2.5]" />}
+            <span>{t('kds_mark_ready', 'Ready')}</span>
+          </button>
+        )}
+
+        {stage === 'READY' && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => updateStatus(order.id, 'SERVED')}
+            className="w-full py-3.5 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+          >
+            {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Utensils className="w-5 h-5" />}
+            <span>{t('kds_bump', 'Delivered & Served')}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans relative transition-colors">
       {/* Clean Top KDS Bar - Matching Waiter and POS Style */}
@@ -555,399 +717,106 @@ export function KitchenDisplayView() {
         <KdsBoardSkeleton />
       ) : (
         <>
-          {/* Mobile & Tablet Stage Switcher (<lg): Clean Equal Grid Tabs */}
-      <div className="lg:hidden grid grid-cols-3 p-1 bg-white border border-stone-200/90 rounded-2xl mx-3 sm:mx-5 mt-2.5 mb-1 gap-1 sm:gap-1.5 flex-shrink-0 shadow-2xs">
-        <button
-          onClick={() => setMobileTab('NEW')}
-          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
-            mobileTab === 'NEW'
-              ? 'bg-amber-500 text-white shadow-xs font-black'
-              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
-          }`}
-        >
-          <span className="flex items-center gap-1 min-w-0 max-w-full">
-            <span className="flex-shrink-0">🟡</span>
-            <span className="truncate">{t('kds_new_orders', 'New')}</span>
-          </span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
-            mobileTab === 'NEW' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
-          }`}>
-            {newOrders.length}
-          </span>
-        </button>
+          {/* Mobile & Tablet Visual Stage Switcher (Matching Barista UI) */}
+          <div className="lg:hidden grid grid-cols-3 gap-2 p-2.5 bg-white border-b border-stone-200 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileTab('NEW')}
+              className={`py-2.5 rounded-2xl flex items-center justify-center gap-2 font-black text-base transition cursor-pointer ${
+                mobileTab === 'NEW'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-amber-50 text-amber-900 border border-amber-200'
+              }`}
+            >
+              <Play className="w-5 h-5 fill-current" />
+              <span>{newOrders.length}</span>
+            </button>
 
-        <button
-          onClick={() => setMobileTab('PREPARING')}
-          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
-            mobileTab === 'PREPARING'
-              ? 'bg-orange-500 text-white shadow-xs font-black'
-              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
-          }`}
-        >
-          <span className="flex items-center gap-1 min-w-0 max-w-full">
-            <span className="flex-shrink-0">🔥</span>
-            <span className="truncate">{t('kds_cooking', 'Cooking')}</span>
-          </span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
-            mobileTab === 'PREPARING' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
-          }`}>
-            {preparingOrders.length}
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('PREPARING')}
+              className={`py-2.5 rounded-2xl flex items-center justify-center gap-2 font-black text-base transition cursor-pointer ${
+                mobileTab === 'PREPARING'
+                  ? 'bg-orange-500 text-white shadow-xs'
+                  : 'bg-orange-50 text-orange-900 border border-orange-200'
+              }`}
+            >
+              <Flame className="w-5 h-5" />
+              <span>{preparingOrders.length}</span>
+            </button>
 
-        <button
-          onClick={() => setMobileTab('READY')}
-          className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 cursor-pointer min-w-0 ${
-            mobileTab === 'READY'
-              ? 'bg-emerald-600 text-white shadow-xs font-black'
-              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
-          }`}
-        >
-          <span className="flex items-center gap-1 min-w-0 max-w-full">
-            <span className="flex-shrink-0">✅</span>
-            <span className="truncate">{t('kds_ready', 'Ready')}</span>
-          </span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black flex-shrink-0 ${
-            mobileTab === 'READY' ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
-          }`}>
-            {readyOrders.length}
-          </span>
-        </button>
-      </div>
-
-      {/* Kanban Board: 3 Columns on Desktop (lg+), Active Stage Grid (1 col mobile, 2 cols tablet) on <lg */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 p-3 sm:p-5 overflow-y-auto relative no-scrollbar">
-        {/* Column 1: New Confirmed Orders */}
-        <div className={`${mobileTab === 'NEW' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
-            <span className="text-xs font-black uppercase tracking-wider text-amber-800 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              <span>1. {t('kds_new_orders', 'New Tickets')} ({newOrders.length})</span>
-            </span>
+            <button
+              type="button"
+              onClick={() => setMobileTab('READY')}
+              className={`py-2.5 rounded-2xl flex items-center justify-center gap-2 font-black text-base transition cursor-pointer ${
+                mobileTab === 'READY'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+              }`}
+            >
+              <CheckCircle className="w-5 h-5" />
+              <span>{readyOrders.length}</span>
+            </button>
           </div>
 
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
-            {newOrders.length === 0 ? (
-              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
-                <Clock className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
-                <span>{t('kds_awaiting_orders', 'No new tickets waiting')}</span>
-              </div>
-            ) : (
-              newOrders.map((order) => {
-                const prep = calculatePrepTime(order.createdAt);
-                const prepStyle = getPrepBadge(prep);
-                const isLoading = Boolean(loadingOrderIds[order.id]);
-                return (
-                  <div
-                    key={order.id}
-                    className="bg-white border border-stone-200/90 hover:border-amber-400 rounded-2xl p-4 shadow-xs transition flex flex-col justify-between"
-                  >
-                    <div>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                      <span className="text-base font-black text-stone-900 flex-shrink-0">
-                        {formatOrderNumber(order.orderNumber)}
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
-                          {prep.formattedTime}
-                        </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
-                          order.orderType === 'TAKEAWAY'
-                            ? 'bg-purple-50 text-purple-800 border-purple-200'
-                            : 'bg-stone-100 text-stone-800 border-stone-200'
-                        }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
-                      <div>
-                        {order.orderType === 'TAKEAWAY' && order.customerName && (
-                          <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
-                        )}
-                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
-                      </div>
-                    </div>
-
-                    {/* Order Note Callout if any */}
-                    {order.notes && (
-                      <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
-                        <span className="break-words">{order.notes}</span>
-                      </div>
-                    )}
-
-                    {/* Items list */}
-                    <div className="space-y-1.5 mb-3 border-t border-b border-stone-100 py-2.5">
-                      {order.items.filter(isKitchenItem).map((item: any) => (
-                        <div
-                          key={item.id}
-                          onClick={() => toggleItemCompleted(item.id)}
-                          className={`p-1.5 rounded-xl cursor-pointer transition select-none ${
-                            completedItemIds[item.id]
-                              ? 'opacity-40 line-through bg-stone-100'
-                              : 'hover:bg-stone-50'
-                          }`}
-                          title="Click to check off prepared item"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-stone-900 bg-stone-100 px-1.5 py-0.5 rounded-md">{item.quantity}x</span>
-                              <span className="text-stone-800 font-bold">{item.menuItem?.name || item.name || 'Dish'}</span>
-                            </div>
-                            {completedItemIds[item.id] && (
-                              <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
-                            )}
-                          </div>
-                          {item.specialInstructions && (
-                            <div className="text-[10px] text-amber-800 italic pl-7 mt-0.5">
-                              &ldquo;{item.specialInstructions}&rdquo;
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    </div>
-
-                    <button
-                      disabled={isLoading}
-                      onClick={() => updateStatus(order.id, 'IN_PREPARATION')}
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isLoading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin text-white" />
-                          <span>Starting Prep...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Flame className="w-4 h-4" />
-                          <span>{t('kds_start_cooking', 'Accept & Start Prep')}</span>
-                        </>
-                      )}
-                    </button>
+          {/* 3-Column Visual Kitchen Board (Matching Barista UI) */}
+          <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+              {/* Column 1: NEW */}
+              <div className={`${mobileTab === 'NEW' ? 'block' : 'hidden'} lg:block space-y-3`}>
+                <div className="hidden lg:flex items-center justify-between px-3 py-2 rounded-2xl bg-amber-100/80 border border-amber-200">
+                  <div className="flex items-center gap-2 font-black text-amber-900 text-sm">
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{t('kds_new_short', 'New')}</span>
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Column 2: In Preparation */}
-        <div className={`${mobileTab === 'PREPARING' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
-            <span className="text-xs font-black uppercase tracking-wider text-orange-800 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              <span>2. {t('kds_cooking', 'Cooking / Brewing')} ({preparingOrders.length})</span>
-            </span>
-          </div>
-
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
-            {preparingOrders.length === 0 ? (
-              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
-                <Flame className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
-                <span>{t('kds_all_clear', 'Kitchen is all clear')}</span>
-              </div>
-            ) : (
-              preparingOrders.map((order) => {
-                const prep = calculatePrepTime(order.createdAt);
-                const prepStyle = getPrepBadge(prep);
-                const isLoading = Boolean(loadingOrderIds[order.id]);
-                return (
-                  <div
-                    key={order.id}
-                    className="bg-white border border-stone-200/90 hover:border-orange-400 rounded-2xl p-4 shadow-xs transition flex flex-col justify-between"
-                  >
-                    <div>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                      <span className="text-base font-black text-stone-900 flex-shrink-0">
-                        {formatOrderNumber(order.orderNumber)}
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
-                          {prep.formattedTime}
-                        </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
-                          order.orderType === 'TAKEAWAY'
-                            ? 'bg-purple-50 text-purple-800 border-purple-200'
-                            : 'bg-stone-100 text-stone-800 border-stone-200'
-                        }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
-                      <div>
-                        {order.orderType === 'TAKEAWAY' && order.customerName && (
-                          <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>
-                        )}
-                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
-                      </div>
-                    </div>
-
-                    {/* Order Note Callout if any */}
-                    {order.notes && (
-                      <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
-                        <span className="break-words">{order.notes}</span>
-                      </div>
-                    )}
-
-                    {/* Items list */}
-                    <div className="space-y-1.5 mb-3 border-t border-b border-stone-100 py-2.5">
-                      {order.items.filter(isKitchenItem).map((item: any) => (
-                        <div
-                          key={item.id}
-                          onClick={() => toggleItemCompleted(item.id)}
-                          className={`p-1.5 rounded-xl cursor-pointer transition select-none ${
-                            completedItemIds[item.id]
-                              ? 'opacity-40 line-through bg-stone-100'
-                              : 'hover:bg-stone-50'
-                          }`}
-                          title="Click to check off prepared item"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded-md">{item.quantity}x</span>
-                              <span className="text-stone-800 font-bold">{item.menuItem?.name || item.name || 'Dish'}</span>
-                            </div>
-                            {completedItemIds[item.id] && (
-                              <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
-                            )}
-                          </div>
-                          {item.specialInstructions && (
-                            <div className="text-[10px] text-amber-800 italic pl-7 mt-0.5">
-                              &ldquo;{item.specialInstructions}&rdquo;
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    </div>
-
-                    <button
-                      disabled={isLoading}
-                      onClick={() => updateStatus(order.id, 'READY')}
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isLoading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin text-white" />
-                          <span>Marking Ready...</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle className="w-4 h-4" />
-                          <span>{t('kds_mark_ready', 'Mark Order Ready!')}</span>
-                        </>
-                      )}
-                    </button>
+                  <span className="text-base font-black text-amber-900">{newOrders.length}</span>
+                </div>
+                {newOrders.length === 0 ? (
+                  <div className="py-16 rounded-3xl border-2 border-dashed border-stone-200 bg-white flex flex-col items-center justify-center text-stone-300">
+                    <ChefHat className="w-12 h-12" />
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Column 3: Ready for Serving */}
-        <div className={`${mobileTab === 'READY' ? 'flex' : 'hidden lg:flex'} flex-col bg-stone-100/70 border border-stone-200/90 rounded-3xl p-3.5 sm:p-4 shadow-xs min-h-[300px]`}>
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-stone-200/80 flex-shrink-0">
-            <span className="text-xs font-black uppercase tracking-wider text-emerald-800 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>3. {t('kds_ready', 'Ready for Service')} ({readyOrders.length})</span>
-            </span>
-          </div>
-
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 content-start overflow-y-auto no-scrollbar">
-            {readyOrders.length === 0 ? (
-              <div className="col-span-full h-32 flex flex-col items-center justify-center text-xs text-stone-400">
-                <CheckCircle className="w-6 h-6 mb-1 text-stone-400 stroke-1" />
-                <span>{t('kds_awaiting_orders', 'No orders waiting for pickup')}</span>
+                ) : (
+                  newOrders.map((o) => renderKitchenOrderCard(o, 'NEW'))
+                )}
               </div>
-            ) : (
-              readyOrders.map((order) => {
-                const prep = calculatePrepTime(order.createdAt);
-                const prepStyle = getPrepBadge(prep);
-                const isLoading = Boolean(loadingOrderIds[order.id]);
-                return (
-                  <div
-                    key={order.id}
-                    className="bg-emerald-50/50 border border-emerald-200/90 hover:border-emerald-300 rounded-2xl p-4 shadow-xs transition animate-fade-in flex flex-col justify-between"
-                  >
-                    <div>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                      <span className="text-base font-black text-emerald-800 flex-shrink-0">
-                        {formatOrderNumber(order.orderNumber)}
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end min-w-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border whitespace-nowrap ${prepStyle.badge}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${prepStyle.dot}`} />
-                          {prep.formattedTime}
-                        </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap max-w-full truncate ${
-                          order.orderType === 'TAKEAWAY'
-                            ? 'bg-purple-50 text-purple-800 border-purple-200'
-                            : 'bg-emerald-100 text-emerald-900 border-emerald-200'
-                        }`}>
-                          {order.orderType === 'TAKEAWAY' ? '🛍️ TAKEAWAY' : formatTableDisplay(order.table?.tableNumber)}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="text-[11px] text-stone-500 mb-2 flex items-center justify-between">
-                      <div>
-                        {order.customerName && <span>{t('kds_guest', 'Guest:')} <strong className="text-stone-900 font-bold">{order.customerName}</strong> • </span>}
-                        <span>{t('kds_server', 'Server:')} <strong className="text-stone-800 font-bold">{order.waiter?.name || 'Counter'}</strong></span>
-                      </div>
-                    </div>
-
-                    {/* Order Note Callout if any */}
-                    {order.notes && (
-                      <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                        <span className="font-bold text-amber-800 flex-shrink-0">{t('kds_note', 'Note:')}</span>
-                        <span className="break-words">{order.notes}</span>
-                      </div>
-                    )}
-
-                    {/* Items list */}
-                    <div className="space-y-1 mb-3 text-xs border-t border-b border-emerald-100/80 py-2.5">
-                      {order.items.filter(isKitchenItem).map((item: any) => (
-                        <div key={item.id} className="flex items-center gap-2">
-                          <span className="font-bold text-emerald-700 bg-emerald-100/60 px-1.5 py-0.5 rounded-md">{item.quantity}x</span>
-                          <span className="font-bold text-stone-800">{item.menuItem?.name || item.name || 'Dish'}</span>
-                        </div>
-                      ))}
-                    </div>
-                    </div>
-
-                    <button
-                      disabled={isLoading}
-                      onClick={() => updateStatus(order.id, 'SERVED')}
-                      className="w-full py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isLoading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin text-white" />
-                          <span>Delivering...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Utensils className="w-4 h-4" />
-                          <span>{t('kds_bump', 'Delivered & Served')}</span>
-                        </>
-                      )}
-                    </button>
+              {/* Column 2: PREPARING */}
+              <div className={`${mobileTab === 'PREPARING' ? 'block' : 'hidden'} lg:block space-y-3`}>
+                <div className="hidden lg:flex items-center justify-between px-3 py-2 rounded-2xl bg-orange-100/80 border border-orange-200">
+                  <div className="flex items-center gap-2 font-black text-orange-900 text-sm">
+                    <Flame className="w-4 h-4" />
+                    <span>{t('kds_cooking_short', 'Cooking')}</span>
                   </div>
-                );
-              })
-            )}
+                  <span className="text-base font-black text-orange-900">{preparingOrders.length}</span>
+                </div>
+                {preparingOrders.length === 0 ? (
+                  <div className="py-16 rounded-3xl border-2 border-dashed border-stone-200 bg-white flex flex-col items-center justify-center text-stone-300">
+                    <Flame className="w-12 h-12" />
+                  </div>
+                ) : (
+                  preparingOrders.map((o) => renderKitchenOrderCard(o, 'PREPARING'))
+                )}
+              </div>
+
+              {/* Column 3: READY */}
+              <div className={`${mobileTab === 'READY' ? 'block' : 'hidden'} lg:block space-y-3`}>
+                <div className="hidden lg:flex items-center justify-between px-3 py-2 rounded-2xl bg-emerald-100/80 border border-emerald-200">
+                  <div className="flex items-center gap-2 font-black text-emerald-900 text-sm">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>{t('kds_ready_short', 'Ready')}</span>
+                  </div>
+                  <span className="text-base font-black text-emerald-900">{readyOrders.length}</span>
+                </div>
+                {readyOrders.length === 0 ? (
+                  <div className="py-16 rounded-3xl border-2 border-dashed border-stone-200 bg-white flex flex-col items-center justify-center text-stone-300">
+                    <CheckCircle className="w-12 h-12" />
+                  </div>
+                ) : (
+                  readyOrders.map((o) => renderKitchenOrderCard(o, 'READY'))
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
         </>
       )}
 
