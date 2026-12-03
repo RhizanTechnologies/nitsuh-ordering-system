@@ -707,6 +707,7 @@ export class InventoryService {
     invoiceNumber?: string;
     createdById: string;
     notes?: string;
+    destinationLocationType?: 'MAIN_STORE' | 'KITCHEN_STORE';
     items: {
       ingredientId: string;
       quantity: number; // in base units (grams/ml/pcs)
@@ -714,10 +715,16 @@ export class InventoryService {
       unitId: string;
     }[];
   }) {
-    const mainStore = await this.prisma.inventoryLocation.findUnique({
-      where: { type: LocationType.MAIN_STORE },
+    const locationType =
+      data.destinationLocationType === 'KITCHEN_STORE' ? LocationType.KITCHEN_STORE : LocationType.MAIN_STORE;
+    const targetStore = await this.prisma.inventoryLocation.findUnique({
+      where: { type: locationType },
     });
-    if (!mainStore) throw new BadRequestException('Main Store not found');
+    if (!targetStore) {
+      throw new BadRequestException(
+        locationType === LocationType.KITCHEN_STORE ? 'Kitchen Store not found' : 'Main Store not found',
+      );
+    }
 
     let buyer = await this.prisma.user.findUnique({ where: { id: data.createdById } });
     if (!buyer) {
@@ -735,7 +742,7 @@ export class InventoryService {
           poNumber,
           invoiceNumber: data.invoiceNumber,
           supplierId: data.supplierId,
-          locationId: mainStore.id,
+          locationId: targetStore.id,
           totalAmount: totalOrderCost,
           status: 'RECEIVED',
           notes: data.notes,
@@ -753,14 +760,14 @@ export class InventoryService {
         include: { items: { include: { ingredient: true } }, supplier: true },
       });
 
-      // Update Main Store stock balance and Weighted Average Cost for each ingredient
+      // Update destination store stock balance and Weighted Average Cost for each ingredient
       for (const item of data.items) {
         const unitCostPerGram = item.quantity > 0 ? item.totalCost / item.quantity : 0;
 
         const currentBalance = await tx.inventoryBalance.findUnique({
           where: {
             locationId_ingredientId: {
-              locationId: mainStore.id,
+              locationId: targetStore.id,
               ingredientId: item.ingredientId,
             },
           },
@@ -792,7 +799,7 @@ export class InventoryService {
 
           await tx.inventoryBalance.create({
             data: {
-              locationId: mainStore.id,
+              locationId: targetStore.id,
               ingredientId: item.ingredientId,
               quantity: item.quantity,
             },
@@ -800,17 +807,16 @@ export class InventoryService {
         }
 
         // Write immutable ledger entry
-        const supplierLabel = po.supplier?.name ? `Supplier: ${po.supplier.name}` : `PO ${po.poNumber}`;
         await tx.inventoryTransaction.create({
           data: {
             transactionType: InventoryTransactionType.PURCHASE_RECEIPT,
-            destLocationId: mainStore.id,
+            destLocationId: targetStore.id,
             ingredientId: item.ingredientId,
             quantity: item.quantity,
             unitCost: unitCostPerGram,
             totalCost: item.totalCost,
             referenceId: po.poNumber,
-            reason: `Goods receipt from ${po.supplier?.name || 'supplier'} (${po.poNumber})`,
+            reason: `Goods receipt (${locationType === LocationType.KITCHEN_STORE ? 'Kitchen Store' : 'Main Store'}) from ${po.supplier?.name || 'supplier'} (${po.poNumber})`,
             userId: buyerId,
           },
         });

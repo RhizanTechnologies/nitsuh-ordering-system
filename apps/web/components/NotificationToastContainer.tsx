@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslation } from '@/lib/i18n';
 import {
   NotificationItem,
   markNotificationRead,
@@ -19,6 +20,7 @@ import {
 
 export function NotificationToastContainer() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -156,7 +158,7 @@ export function NotificationToastContainer() {
                   onClick={() => handleAction(toast)}
                   className="px-3 py-1 bg-white/15 hover:bg-white/25 active:scale-95 text-white rounded-xl text-[11px] font-black transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
                 >
-                  <span>View Details</span>
+                  <span>{t('notif_view_details', 'View Details')}</span>
                   <ArrowRight className="w-3 h-3 text-white" />
                 </button>
               </div>

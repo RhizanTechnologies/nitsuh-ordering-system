@@ -152,6 +152,7 @@ export class InventoryController {
       invoiceNumber?: string;
       createdById: string;
       notes?: string;
+      destinationLocationType?: 'MAIN_STORE' | 'KITCHEN_STORE';
       items: { ingredientId: string; quantity: number; totalCost: number; unitId: string }[];
     },
   ) {

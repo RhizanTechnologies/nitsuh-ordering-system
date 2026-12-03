@@ -21,6 +21,7 @@ export function PurchaseOrderModal({
   const { t, lang } = useTranslation();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [destinationLocationType, setDestinationLocationType] = useState<'MAIN_STORE' | 'KITCHEN_STORE'>('MAIN_STORE');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [paymentTerms, setPaymentTerms] = useState<'PAID' | 'CREDIT' | 'PARTIAL'>('PAID');
   const [amountPaidNow, setAmountPaidNow] = useState('');
@@ -41,11 +42,17 @@ export function PurchaseOrderModal({
       if (data && data.length > 0) setSelectedSupplierId(data[0].id);
     });
 
-    fetchApi('/inventory/balances').then((locations) => {
-      const main = locations?.find?.((l: any) => l.type === 'MAIN_STORE');
-      if (main && Array.isArray(main.balances)) {
-        setIngredients(main.balances.map((b: any) => b.ingredient).filter(Boolean));
+    fetchApi('/inventory/ingredients').then((data) => {
+      if (Array.isArray(data)) {
+        setIngredients(data);
       }
+    }).catch(() => {
+      fetchApi('/inventory/balances').then((locations) => {
+        const main = locations?.find?.((l: any) => l.type === 'MAIN_STORE');
+        if (main && Array.isArray(main.balances)) {
+          setIngredients(main.balances.map((b: any) => b.ingredient).filter(Boolean));
+        }
+      });
     });
   }, [isOpen]);
 
@@ -101,6 +108,7 @@ export function PurchaseOrderModal({
         method: 'POST',
         body: JSON.stringify({
           supplierId: selectedSupplierId,
+          destinationLocationType,
           invoiceNumber,
           createdById: currentUserId || 'm01-storekeeper',
           notes: combinedNotes,
@@ -152,6 +160,37 @@ export function PurchaseOrderModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Delivery Destination Selector (Main Store vs Direct to Kitchen) */}
+          <div>
+            <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1.5">
+              {t('po_destination', 'Deliver To')}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDestinationLocationType('MAIN_STORE')}
+                className={`px-3 py-2.5 rounded-2xl text-xs font-bold border transition cursor-pointer text-left ${
+                  destinationLocationType === 'MAIN_STORE'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                }`}
+              >
+                {t('inv_main_store', 'Main Store')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDestinationLocationType('KITCHEN_STORE')}
+                className={`px-3 py-2.5 rounded-2xl text-xs font-bold border transition cursor-pointer text-left ${
+                  destinationLocationType === 'KITCHEN_STORE'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                }`}
+              >
+                {t('inv_kitchen_store', 'Kitchen Store (Direct)')}
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">

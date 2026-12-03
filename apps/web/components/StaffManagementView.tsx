@@ -1544,7 +1544,7 @@ export function StaffManagementView() {
                 <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <UserPlus className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-black text-stone-900">Register Staff Member</h3>
+                <h3 className="text-base font-black text-stone-900">{t('staff_register_title', 'Register Staff Member')}</h3>
               </div>
               <button
                 onClick={() => setIsRegisterOpen(false)}
@@ -1686,7 +1686,7 @@ export function StaffManagementView() {
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-stone-900">Reset Staff PIN</h3>
+                  <h3 className="text-sm font-black text-stone-900">{t('staff_reset_pin_title', 'Reset Staff PIN')}</h3>
                 </div>
               </div>
               <button
@@ -1754,7 +1754,7 @@ export function StaffManagementView() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white border border-stone-200/90 rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl relative my-8 text-stone-900">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-              <h3 className="text-sm font-black text-stone-900">Edit Staff Profile</h3>
+              <h3 className="text-sm font-black text-stone-900">{t('staff_edit_profile_title', 'Edit Staff Profile')}</h3>
               <button
                 onClick={() => setIsEditOpen(false)}
                 className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-500 hover:text-stone-900 transition cursor-pointer"
@@ -1849,7 +1849,7 @@ export function StaffManagementView() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white border border-stone-200/90 rounded-3xl max-w-sm w-full p-6 shadow-2xl relative text-stone-900">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-              <h3 className="text-sm font-black text-stone-900">Reset Manager Password</h3>
+              <h3 className="text-sm font-black text-stone-900">{t('staff_reset_pw_title', 'Reset Manager Password')}</h3>
               <button
                 onClick={() => setIsPasswordModalOpen(false)}
                 className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-500 hover:text-stone-900 transition cursor-pointer"
@@ -1908,7 +1908,7 @@ export function StaffManagementView() {
                 <span className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <SlidersHorizontal className="w-4 h-4" />
                 </span>
-                <h3 className="text-sm font-black text-stone-900">Add Custom Staff Role</h3>
+                <h3 className="text-sm font-black text-stone-900">{t('staff_add_role_title', 'Add Custom Staff Role')}</h3>
               </div>
               <button
                 type="button"

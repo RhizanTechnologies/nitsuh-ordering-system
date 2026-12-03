@@ -25,6 +25,20 @@ export class MenuController {
     return this.menuService.createCategory(body);
   }
 
+  @Patch('categories/:id')
+  async updateCategory(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      name: string;
+      displayOrder?: number;
+      iconName?: string;
+      badgeColor?: string;
+    },
+  ) {
+    return this.menuService.updateCategory(id, body);
+  }
+
   @Delete('categories/:id')
   async deleteCategory(@Param('id') id: string) {
     return this.menuService.deleteCategory(id);

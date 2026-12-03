@@ -2613,7 +2613,7 @@ export function PosView() {
               <X className="w-6 h-6 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="text-base font-black text-stone-900">Reject Waiter Note?</h3>
+              <h3 className="text-base font-black text-stone-900">{t('pos_reject_note_title', 'Reject Waiter Note?')}</h3>
               <p className="text-xs text-stone-500 mt-1">
                 This will cancel the incoming note slip and remove it from the firing queue.
               </p>
@@ -2643,7 +2643,7 @@ export function PosView() {
         <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-xs shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
             <div>
-              <h3 className="text-base font-black text-stone-900">Add Server Tip</h3>
+              <h3 className="text-base font-black text-stone-900">{t('pos_add_tip_title', 'Add Server Tip')}</h3>
               <p className="text-xs text-stone-500 mt-0.5 truncate">{tipModal.name}</p>
             </div>
             <div className="flex gap-1.5">

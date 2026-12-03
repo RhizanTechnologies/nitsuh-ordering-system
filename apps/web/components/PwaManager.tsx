@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, WifiOff, X } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -37,6 +38,7 @@ function isAtTopOfScroll(target: EventTarget | null): boolean {
 }
 
 export function PwaManager() {
+  const { t } = useTranslation();
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -230,10 +232,10 @@ export function PwaManager() {
             />
             <span>
               {isRefreshing
-                ? 'Refreshing...'
+                ? t('pwa_refreshing', 'Refreshing...')
                 : ptrReady
-                  ? 'Release to refresh'
-                  : 'Pull to refresh'}
+                  ? t('pwa_release_refresh', 'Release to refresh')
+                  : t('pwa_pull_refresh', 'Pull to refresh')}
             </span>
           </div>
         </div>
@@ -246,7 +248,7 @@ export function PwaManager() {
           className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-amber-950/95 px-3.5 py-2 text-xs font-bold text-amber-100 shadow-lg border border-amber-500/30 backdrop-blur-md"
         >
           <WifiOff className="h-3.5 w-3.5 text-amber-400" />
-          <span>Offline — waiting for connection</span>
+          <span>{t('pwa_offline', 'Offline — waiting for connection')}</span>
         </div>
       )}
 
@@ -258,8 +260,8 @@ export function PwaManager() {
             className="h-9 w-9 rounded-xl flex-shrink-0"
           />
           <div className="min-w-0">
-            <div className="text-xs font-extrabold text-stone-900 truncate">Install Nitsuh App</div>
-            <div className="text-[11px] text-stone-500 truncate">Fast full-screen terminal access</div>
+            <div className="text-xs font-extrabold text-stone-900 truncate">{t('pwa_install_title', 'Install Nitsuh App')}</div>
+            <div className="text-[11px] text-stone-500 truncate">{t('pwa_install_sub', 'Fast full-screen terminal access')}</div>
           </div>
           <button
             type="button"
@@ -267,7 +269,7 @@ export function PwaManager() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer flex-shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Install</span>
+            <span>{t('pwa_install_btn', 'Install')}</span>
           </button>
           <button
             type="button"

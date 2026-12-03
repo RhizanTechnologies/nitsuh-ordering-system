@@ -78,6 +78,9 @@ export function ProductManagementView() {
   const [showUrlFallback, setShowUrlFallback] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState('');
+  const [savingCatEdit, setSavingCatEdit] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   // Modern In-App Toast & Confirmation
@@ -300,6 +303,25 @@ export function ProductManagementView() {
       showToast(err.message || 'Failed to create category', 'error');
     } finally {
       setSavingCat(false);
+    }
+  };
+
+  const handleUpdateCategory = async (catId: string) => {
+    if (!editingCatName.trim() || savingCatEdit) return;
+    setSavingCatEdit(true);
+    try {
+      await fetchApi(`/menu/categories/${catId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: editingCatName.trim() }),
+      });
+      setEditingCatId(null);
+      setEditingCatName('');
+      showToast(t('cat_updated', 'Category updated!'), 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || t('common_error', 'Failed to update category'), 'error');
+    } finally {
+      setSavingCatEdit(false);
     }
   };
 
@@ -1625,12 +1647,15 @@ export function ProductManagementView() {
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-stone-900">Manage Categories</h3>
-                  <p className="text-[11px] text-stone-500 font-medium">Add, review, or organize menu categories</p>
+                  <h3 className="text-sm font-black text-stone-900">{t('cat_manage_title', 'Manage Categories')}</h3>
+                  <p className="text-[11px] text-stone-500 font-medium">{t('cat_manage_subtitle', 'Add, edit, or delete menu categories')}</p>
                 </div>
               </div>
               <button
-                onClick={() => setCategoryModalOpen(false)}
+                onClick={() => {
+                  setEditingCatId(null);
+                  setCategoryModalOpen(false);
+                }}
                 className="p-1.5 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1641,13 +1666,13 @@ export function ProductManagementView() {
             <form onSubmit={handleCreateCategory} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  New Category Name
+                  {t('cat_new_name', 'New Category Name')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Add-ons, Combo Meals, Desserts..."
+                    placeholder={t('cat_name_placeholder', 'e.g. Add-ons, Combo Meals, Desserts...')}
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
                     className="flex-1 bg-stone-50 border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none transition"
@@ -1657,7 +1682,7 @@ export function ProductManagementView() {
                     disabled={savingCat || !newCatName.trim()}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition disabled:opacity-50 cursor-pointer shrink-0"
                   >
-                    {savingCat ? 'Adding...' : '+ Add'}
+                    {savingCat ? t('common_loading', 'Adding...') : `+ ${t('common_add', 'Add')}`}
                   </button>
                 </div>
               </div>
@@ -1696,39 +1721,95 @@ export function ProductManagementView() {
             {/* Existing Categories List */}
             <div className="space-y-2 pt-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
-                Active Categories ({categories.length})
+                {t('cat_active_list', 'Active Categories')} ({categories.length})
               </span>
               <div className="max-h-56 overflow-y-auto divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-stone-50/50 p-1">
-                {categories.map((c) => (
-                  <div key={c.id} className="p-2.5 flex items-center justify-between text-xs hover:bg-white rounded-xl transition">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-stone-900">{c.name}</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-200/80 text-stone-700">
-                        {c._count?.menuItems || 0} products
-                      </span>
+                {categories.map((c) => {
+                  const isRowEditing = editingCatId === c.id;
+                  return (
+                    <div key={c.id} className="p-2.5 flex items-center justify-between gap-2 text-xs hover:bg-white rounded-xl transition">
+                      {isRowEditing ? (
+                        <div className="flex items-center gap-1.5 flex-1">
+                          <input
+                            type="text"
+                            value={editingCatName}
+                            onChange={(e) => setEditingCatName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleUpdateCategory(c.id);
+                              } else if (e.key === 'Escape') {
+                                setEditingCatId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="flex-1 bg-white border border-emerald-500 rounded-lg px-2.5 py-1 text-xs font-bold text-stone-900 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingCatEdit || !editingCatName.trim()}
+                            onClick={() => handleUpdateCategory(c.id)}
+                            className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer disabled:opacity-50"
+                            title={t('common_save', 'Save')}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingCatId(null)}
+                            className="p-1.5 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded-lg transition cursor-pointer"
+                            title={t('common_cancel', 'Cancel')}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-bold text-stone-900 truncate">{c.name}</span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-200/80 text-stone-700 shrink-0">
+                              {c._count?.menuItems || 0} {t('menu_products', 'products')}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCatId(c.id);
+                                setEditingCatName(c.name);
+                              }}
+                              className="p-1.5 text-stone-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
+                              title={t('menu_edit', 'Edit')}
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(c)}
+                              className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              title={t('menu_delete', 'Delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
-                    {(c._count?.menuItems || 0) === 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCategory(c)}
-                        className="p-1 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        title="Delete empty category"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
             <div className="pt-2 border-t border-stone-200 flex justify-end">
               <button
                 type="button"
-                onClick={() => setCategoryModalOpen(false)}
+                onClick={() => {
+                  setEditingCatId(null);
+                  setCategoryModalOpen(false);
+                }}
                 className="px-4 py-2 bg-stone-100 hover:bg-stone-200 rounded-xl text-xs font-bold text-stone-700 transition cursor-pointer"
               >
-                Close
+                {t('common_close', 'Close')}
               </button>
             </div>
           </div>

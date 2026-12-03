@@ -56,6 +56,33 @@ let MenuService = class MenuService {
             },
         });
     }
+    async updateCategory(id, data) {
+        const category = await this.prisma.category.findUnique({ where: { id } });
+        if (!category)
+            throw new common_1.NotFoundException('Category not found');
+        if (!data.name || !data.name.trim()) {
+            throw new common_1.BadRequestException('Category name is required');
+        }
+        const name = data.name.trim();
+        const conflict = await this.prisma.category.findFirst({
+            where: { name, id: { not: id } },
+        });
+        if (conflict) {
+            throw new common_1.BadRequestException(`Category "${name}" already exists`);
+        }
+        return this.prisma.category.update({
+            where: { id },
+            data: {
+                name,
+                ...(data.displayOrder !== undefined ? { displayOrder: data.displayOrder } : {}),
+                ...(data.iconName !== undefined ? { iconName: data.iconName } : {}),
+                ...(data.badgeColor !== undefined ? { badgeColor: data.badgeColor } : {}),
+            },
+            include: {
+                _count: { select: { menuItems: true, addons: true } },
+            },
+        });
+    }
     async deleteCategory(id) {
         const category = await this.prisma.category.findUnique({
             where: { id },

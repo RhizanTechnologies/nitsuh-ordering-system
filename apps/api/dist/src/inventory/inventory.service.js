@@ -576,11 +576,13 @@ let InventoryService = class InventoryService {
         return this.prisma.supplier.create({ data });
     }
     async recordPurchaseReceipt(data) {
-        const mainStore = await this.prisma.inventoryLocation.findUnique({
-            where: { type: shared_types_1.LocationType.MAIN_STORE },
+        const locationType = data.destinationLocationType === 'KITCHEN_STORE' ? shared_types_1.LocationType.KITCHEN_STORE : shared_types_1.LocationType.MAIN_STORE;
+        const targetStore = await this.prisma.inventoryLocation.findUnique({
+            where: { type: locationType },
         });
-        if (!mainStore)
-            throw new common_1.BadRequestException('Main Store not found');
+        if (!targetStore) {
+            throw new common_1.BadRequestException(locationType === shared_types_1.LocationType.KITCHEN_STORE ? 'Kitchen Store not found' : 'Main Store not found');
+        }
         let buyer = await this.prisma.user.findUnique({ where: { id: data.createdById } });
         if (!buyer) {
             buyer = await this.prisma.user.findFirst({ where: { role: 'MAIN_STOREKEEPER', isActive: true } });
@@ -595,7 +597,7 @@ let InventoryService = class InventoryService {
                     poNumber,
                     invoiceNumber: data.invoiceNumber,
                     supplierId: data.supplierId,
-                    locationId: mainStore.id,
+                    locationId: targetStore.id,
                     totalAmount: totalOrderCost,
                     status: 'RECEIVED',
                     notes: data.notes,
@@ -617,7 +619,7 @@ let InventoryService = class InventoryService {
                 const currentBalance = await tx.inventoryBalance.findUnique({
                     where: {
                         locationId_ingredientId: {
-                            locationId: mainStore.id,
+                            locationId: targetStore.id,
                             ingredientId: item.ingredientId,
                         },
                     },
@@ -645,23 +647,22 @@ let InventoryService = class InventoryService {
                     });
                     await tx.inventoryBalance.create({
                         data: {
-                            locationId: mainStore.id,
+                            locationId: targetStore.id,
                             ingredientId: item.ingredientId,
                             quantity: item.quantity,
                         },
                     });
                 }
-                const supplierLabel = po.supplier?.name ? `Supplier: ${po.supplier.name}` : `PO ${po.poNumber}`;
                 await tx.inventoryTransaction.create({
                     data: {
                         transactionType: shared_types_1.InventoryTransactionType.PURCHASE_RECEIPT,
-                        destLocationId: mainStore.id,
+                        destLocationId: targetStore.id,
                         ingredientId: item.ingredientId,
                         quantity: item.quantity,
                         unitCost: unitCostPerGram,
                         totalCost: item.totalCost,
                         referenceId: po.poNumber,
-                        reason: `Goods receipt from ${po.supplier?.name || 'supplier'} (${po.poNumber})`,
+                        reason: `Goods receipt (${locationType === shared_types_1.LocationType.KITCHEN_STORE ? 'Kitchen Store' : 'Main Store'}) from ${po.supplier?.name || 'supplier'} (${po.poNumber})`,
                         userId: buyerId,
                     },
                 });

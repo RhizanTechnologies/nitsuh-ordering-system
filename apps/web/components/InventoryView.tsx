@@ -2569,7 +2569,7 @@ export function InventoryView() {
                       <Send className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-base font-black text-stone-900 font-heading">Send to Kitchen</h3>
+                      <h3 className="text-base font-black text-stone-900 font-heading">{t('inv_send_kitchen_title', 'Send to Kitchen')}</h3>
                       <p className="text-xs text-stone-500 font-medium">Dispatch single item from Main Store</p>
                     </div>
                   </div>
@@ -2687,7 +2687,7 @@ export function InventoryView() {
                   <Send className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-stone-900 font-heading">Deliver Batch to Kitchen</h3>
+                  <h3 className="text-base font-bold text-stone-900 font-heading">{t('inv_deliver_batch_title', 'Deliver Batch to Kitchen')}</h3>
                 </div>
               </div>
               <button
@@ -2907,7 +2907,7 @@ export function InventoryView() {
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-stone-900 font-heading">Low-Stock Alert Cutoffs</h3>
+                  <h3 className="text-base font-bold text-stone-900 font-heading">{t('inv_cutoffs_title', 'Low-Stock Alert Cutoffs')}</h3>
                 </div>
               </div>
               <button
@@ -3062,7 +3062,7 @@ export function InventoryView() {
             </div>
 
             <div>
-              <h3 className="text-base font-black text-stone-900">Reject Delivery</h3>
+              <h3 className="text-base font-black text-stone-900">{t('inv_reject_delivery_title', 'Reject Delivery')}</h3>
               <p className="text-xs text-stone-500 mt-1">
                 Enter the reason for rejecting this delivery (damaged, quantity mismatch):
               </p>
@@ -3125,7 +3125,7 @@ export function InventoryView() {
                   <Truck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-stone-900">Register New Supplier</h3>
+                  <h3 className="text-base font-black text-stone-900">{t('inv_register_supplier_title', 'Register New Supplier')}</h3>
                 </div>
               </div>
               <button

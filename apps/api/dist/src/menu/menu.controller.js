@@ -26,6 +26,9 @@ let MenuController = class MenuController {
     async createCategory(body) {
         return this.menuService.createCategory(body);
     }
+    async updateCategory(id, body) {
+        return this.menuService.updateCategory(id, body);
+    }
     async deleteCategory(id) {
         return this.menuService.deleteCategory(id);
     }
@@ -84,6 +87,14 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "createCategory", null);
+__decorate([
+    (0, common_1.Patch)('categories/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], MenuController.prototype, "updateCategory", null);
 __decorate([
     (0, common_1.Delete)('categories/:id'),
     __param(0, (0, common_1.Param)('id')),
