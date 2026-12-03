@@ -593,7 +593,7 @@ export function ProductManagementView() {
                 onClick={() => setConfirmModal(null)}
                 className="px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -606,7 +606,7 @@ export function ProductManagementView() {
                 }`}
               >
                 {confirmLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{confirmLoading ? 'Deleting...' : confirmModal.confirmText}</span>
+                <span>{confirmLoading ? t('common_loading', 'Deleting...') : confirmModal.confirmText}</span>
               </button>
             </div>
           </div>
@@ -1417,7 +1417,7 @@ export function ProductManagementView() {
           <div className="bg-white text-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200/90 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <h3 className="text-base font-black text-stone-900">
-                {isEditing ? `Edit Product: ${formName}` : 'Add New Menu Product'}
+                {isEditing ? `${t('prod_edit_title', 'Edit Product')}: ${formName}` : t('prod_add_title', 'Add New Menu Product')}
               </h3>
               <button
                 onClick={() => setProductModalOpen(false)}
@@ -1429,7 +1429,7 @@ export function ProductManagementView() {
 
             <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">Product Name (English / Amharic)</label>
+                <label className="block font-bold text-stone-700 mb-1">{t('prod_name_label', 'Product Name (English / Amharic)')}</label>
                 <input
                   type="text"
                   required
@@ -1442,7 +1442,7 @@ export function ProductManagementView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-stone-700 mb-1">Category</label>
+                  <label className="block font-bold text-stone-700 mb-1">{t('menu_category', 'Category')}</label>
                   <select
                     value={formCatId}
                     onChange={(e) => setFormCatId(e.target.value)}
@@ -1457,7 +1457,7 @@ export function ProductManagementView() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-stone-700 mb-1">Selling Price (ETB)</label>
+                  <label className="block font-bold text-stone-700 mb-1">{t('menu_price', 'Selling Price (ETB)')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1473,7 +1473,7 @@ export function ProductManagementView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-stone-700 mb-1">Preparation Station</label>
+                  <label className="block font-bold text-stone-700 mb-1">{t('prod_prep_station', 'Preparation Station')}</label>
                   <select
                     value={formPrepSection}
                     onChange={(e) => setFormPrepSection(e.target.value)}
@@ -1483,7 +1483,6 @@ export function ProductManagementView() {
                     <option value="COLD_KITCHEN" className="bg-white text-stone-900">Kitchen - Cold (Salads, Wraps)</option>
                     <option value="BAKERY" className="bg-white text-stone-900">Kitchen - Bakery &amp; Desserts</option>
                     <option value="BAR_COFFEE" className="bg-white text-stone-900">Barista / Coffee Bar (Coffee, Tea, Juices, Drinks)</option>
-                    <option value="BAKERY" className="bg-white text-stone-900">Bakery (Desserts, Tortas per Kg)</option>
                   </select>
                 </div>
 
@@ -1495,13 +1494,13 @@ export function ProductManagementView() {
                       onChange={(e) => setFormIsDirect(e.target.checked)}
                       className="rounded text-emerald-600 focus:ring-emerald-500 accent-emerald-600 bg-white border-stone-300"
                     />
-                    <span className="font-bold text-stone-700 text-xs">Direct Retail (Soda/Water)</span>
+                    <span className="font-bold text-stone-700 text-xs">{t('prod_direct_retail', 'Direct Retail (Soda/Water)')}</span>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-stone-700 mb-1">Ingredients / Description</label>
+                <label className="block font-bold text-stone-700 mb-1">{t('prod_desc_label', 'Ingredients / Description')}</label>
                 <textarea
                   rows={2}
                   placeholder="e.g. Double Beef, Double Cheese, Egg, House Mayo, tomato, onion, lettuce & Fries"

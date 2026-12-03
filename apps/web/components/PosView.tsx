@@ -2615,7 +2615,7 @@ export function PosView() {
             <div>
               <h3 className="text-base font-black text-stone-900">{t('pos_reject_note_title', 'Reject Waiter Note?')}</h3>
               <p className="text-xs text-stone-500 mt-1">
-                This will cancel the incoming note slip and remove it from the firing queue.
+                {t('pos_reject_note_desc', 'This will cancel the incoming note slip and remove it from the firing queue.')}
               </p>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
@@ -2624,14 +2624,14 @@ export function PosView() {
                 onClick={() => setRejectSlipConfirm(null)}
                 className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
                 onClick={executeRejectWaiterSlip}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer"
               >
-                Reject Note
+                {t('pos_reject_note_btn', 'Reject Note')}
               </button>
             </div>
           </div>
@@ -2670,7 +2670,7 @@ export function PosView() {
                 value={customTipValue}
                 onChange={(e) => setCustomTipValue(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
-                placeholder="Custom tip amount (ETB)"
+                placeholder={t('pos_custom_tip_ph', 'Custom tip amount (ETB)')}
               />
               <span className="absolute right-3.5 top-2 text-xs font-bold text-stone-400">ETB</span>
             </div>
@@ -2680,7 +2680,7 @@ export function PosView() {
                 onClick={() => setTipModal(null)}
                 className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -2693,7 +2693,7 @@ export function PosView() {
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer"
               >
-                Apply Tip
+                {t('pos_save_tip', 'Apply Tip')}
               </button>
             </div>
           </div>

@@ -1563,7 +1563,7 @@ export function StaffManagementView() {
             <form onSubmit={handleRegisterSubmit} className="space-y-4 mt-4">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Employee Full Name <span className="text-rose-500">*</span>
+                  {t('staff_emp_full_name', 'Employee Full Name')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -1578,7 +1578,7 @@ export function StaffManagementView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="flex items-center min-h-[20px] text-xs font-bold text-stone-700 mb-1">
-                    Role & Station <span className="text-rose-500 ml-0.5">*</span>
+                    {t('staff_role_station', 'Role & Station')} <span className="text-rose-500 ml-0.5">*</span>
                   </label>
                   <select
                     value={formRole}
@@ -1595,7 +1595,7 @@ export function StaffManagementView() {
 
                 <div>
                   <label className="flex items-center min-h-[20px] text-xs font-bold text-stone-700 mb-1">
-                    Employee Code (Optional)
+                    {t('staff_emp_code_opt', 'Employee Code (Optional)')}
                   </label>
                   <input
                     type="text"
@@ -1610,7 +1610,7 @@ export function StaffManagementView() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-stone-700">
-                    4-Digit Quick Touch PIN <span className="text-rose-500">*</span>
+                    {t('staff_pin_4digit', '4-Digit Quick Touch PIN')} <span className="text-rose-500">*</span>
                   </label>
                   <button
                     type="button"
@@ -1618,7 +1618,7 @@ export function StaffManagementView() {
                     className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Generate Random PIN</span>
+                    <span>{t('staff_gen_pin', 'Generate Random PIN')}</span>
                   </button>
                 </div>
                 <input
@@ -1707,7 +1707,7 @@ export function StaffManagementView() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-stone-700">
-                    New 4-Digit PIN
+                    {t('staff_new_pin', 'New 4-Digit PIN')}
                   </label>
                   <button
                     type="button"
@@ -1715,7 +1715,7 @@ export function StaffManagementView() {
                     className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Random</span>
+                    <span>{t('staff_random', 'Random')}</span>
                   </button>
                 </div>
                 <input
@@ -1734,14 +1734,14 @@ export function StaffManagementView() {
                   onClick={() => setIsResetPinOpen(false)}
                   className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Cancel
+                  {t('common_cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {formSubmitting ? 'Saving...' : 'Update PIN'}
+                  {formSubmitting ? t('common_loading', 'Saving...') : t('staff_update_pin', 'Update PIN')}
                 </button>
               </div>
             </form>
@@ -1772,7 +1772,7 @@ export function StaffManagementView() {
             <form onSubmit={handleEditSubmit} className="space-y-3.5 mt-4">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Full Name
+                  {t('staff_full_name', 'Full Name')}
                 </label>
                 <input
                   type="text"
@@ -1786,7 +1786,7 @@ export function StaffManagementView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Employee Code
+                    {t('staff_employee_code', 'Employee Code')}
                   </label>
                   <input
                     type="text"
@@ -1799,7 +1799,7 @@ export function StaffManagementView() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Role
+                    {t('staff_role_label', 'Role')}
                   </label>
                   <select
                     value={editRole}
@@ -2084,7 +2084,7 @@ export function StaffManagementView() {
                 onClick={() => setConfirmModal(null)}
                 className="px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -2097,7 +2097,7 @@ export function StaffManagementView() {
                 }`}
               >
                 {confirmLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{confirmLoading ? 'Processing...' : confirmModal.confirmText}</span>
+                <span>{confirmLoading ? t('common_loading', 'Processing...') : confirmModal.confirmText}</span>
               </button>
             </div>
           </div>

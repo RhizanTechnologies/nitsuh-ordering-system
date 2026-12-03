@@ -2422,10 +2422,10 @@ export function InventoryView() {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">
-                      {adjustMode === 'ADD' ? 'Add Stock Amount' : 'Adjust Stock Balance'}
+                      {adjustMode === 'ADD' ? t('inv_add_stock_title', 'Add Stock Amount') : t('inv_adjust_balance_title', 'Adjust Stock Balance')}
                     </h3>
                     <div className="text-xs text-stone-500 dark:text-zinc-400">
-                      {adjustLocationType === 'MAIN_STORE' ? 'Main Store (Bulk)' : 'Kitchen Store (Production floor)'}
+                      {adjustLocationType === 'MAIN_STORE' ? t('inv_main_store_bulk', 'Main Store (Bulk)') : t('inv_kitchen_store_floor', 'Kitchen Store (Production floor)')}
                     </div>
                   </div>
                 </div>
@@ -2442,7 +2442,7 @@ export function InventoryView() {
                   <div>
                     <div className="font-bold text-stone-900 dark:text-white">{adjustIngredient.name}</div>
                     <div className="text-[10px] text-stone-500 dark:text-zinc-400">
-                      Current Balance: <strong className="text-stone-800 dark:text-white">{currentQty.toLocaleString()} {unitSym}</strong>
+                      {t('inv_current_balance', 'Current Balance')}: <strong className="text-stone-800 dark:text-white">{currentQty.toLocaleString()} {unitSym}</strong>
                     </div>
                   </div>
                   <div className="text-right">
@@ -2461,8 +2461,8 @@ export function InventoryView() {
                 <div>
                   <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
                     {adjustMode === 'ADD'
-                      ? `Quantity to Add (${unitSym})`
-                      : `New Counted Stock Balance (${unitSym})`}
+                      ? `${t('inv_qty_to_add', 'Quantity to Add')} (${unitSym})`
+                      : `${t('inv_new_counted_bal', 'New Counted Stock Balance')} (${unitSym})`}
                   </label>
                   <input
                     type="number"
@@ -2478,7 +2478,7 @@ export function InventoryView() {
                   {hasValidNumber && (
                     <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
                       <span className="text-stone-500 dark:text-zinc-400">
-                        New Balance: <strong className="text-stone-900 dark:text-white">{projectedQty.toLocaleString()} {unitSym}</strong>
+                        {t('inv_new_balance', 'New Balance')}: <strong className="text-stone-900 dark:text-white">{projectedQty.toLocaleString()} {unitSym}</strong>
                       </span>
                       <span
                         className={`font-black ${
@@ -2489,7 +2489,7 @@ export function InventoryView() {
                             : 'text-stone-400'
                         }`}
                       >
-                        Variance: {computedDelta > 0 ? `+${computedDelta.toLocaleString()}` : computedDelta.toLocaleString()} {unitSym}
+                        {t('inv_variance', 'Variance')}: {computedDelta > 0 ? `+${computedDelta.toLocaleString()}` : computedDelta.toLocaleString()} {unitSym}
                       </span>
                     </div>
                   )}
@@ -2570,7 +2570,7 @@ export function InventoryView() {
                     </div>
                     <div>
                       <h3 className="text-base font-black text-stone-900 font-heading">{t('inv_send_kitchen_title', 'Send to Kitchen')}</h3>
-                      <p className="text-xs text-stone-500 font-medium">Dispatch single item from Main Store</p>
+                      <p className="text-xs text-stone-500 font-medium">{t('inv_send_single_sub', 'Dispatch single item from Main Store')}</p>
                     </div>
                   </div>
                   <button
@@ -2597,13 +2597,13 @@ export function InventoryView() {
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="bg-white border border-stone-200 rounded-xl p-2.5">
-                        <div className="text-stone-500 font-bold uppercase text-[10px]">Main Store Available</div>
+                        <div className="text-stone-500 font-bold uppercase text-[10px]">{t('inv_main_avail', 'Main Store Available')}</div>
                         <div className="text-sm font-black text-stone-900 mt-0.5">
                           {mainAvail.toLocaleString()} {unitSymbol}
                         </div>
                       </div>
                       <div className="bg-white border border-stone-200 rounded-xl p-2.5">
-                        <div className="text-stone-500 font-bold uppercase text-[10px]">Kitchen Current</div>
+                        <div className="text-stone-500 font-bold uppercase text-[10px]">{t('inv_kit_current', 'Kitchen Current')}</div>
                         <div className="text-sm font-black text-emerald-800 mt-0.5">
                           {kitCurrent.toLocaleString()} {unitSymbol}
                         </div>
@@ -2613,7 +2613,7 @@ export function InventoryView() {
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                      Quantity to Send ({unitSymbol}) *
+                      {t('inv_qty_to_send', 'Quantity to Send')} ({unitSymbol}) *
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -2645,7 +2645,7 @@ export function InventoryView() {
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                      Delivery Notes (Optional)
+                      {t('inv_deliv_notes_opt', 'Delivery Notes (Optional)')}
                     </label>
                     <input
                       type="text"
@@ -2665,7 +2665,7 @@ export function InventoryView() {
                       }}
                       className="px-4 py-2 text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer"
                     >
-                      Cancel
+                      {t('common_cancel', 'Cancel')}
                     </button>
                     <button
                       type="submit"
@@ -2673,7 +2673,7 @@ export function InventoryView() {
                       className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                     >
                       <Send className="w-4 h-4" />
-                      <span>{sendSubmitting ? 'Sending...' : 'Send to Kitchen'}</span>
+                      <span>{sendSubmitting ? t('inv_sending', 'Sending...') : t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
                     </button>
                   </div>
                 </form>
@@ -3064,7 +3064,7 @@ export function InventoryView() {
             <div>
               <h3 className="text-base font-black text-stone-900">{t('inv_reject_delivery_title', 'Reject Delivery')}</h3>
               <p className="text-xs text-stone-500 mt-1">
-                Enter the reason for rejecting this delivery (damaged, quantity mismatch):
+                {t('inv_reject_reason_prompt', 'Enter the reason for rejecting this delivery (damaged, quantity mismatch):')}
               </p>
             </div>
 
@@ -3083,7 +3083,7 @@ export function InventoryView() {
                 disabled={rejecting}
                 className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -3091,7 +3091,7 @@ export function InventoryView() {
                 disabled={rejecting}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <span>{rejecting ? 'Rejecting...' : 'Confirm Rejection'}</span>
+                <span>{rejecting ? t('inv_rejecting', 'Rejecting...') : t('inv_reject_confirm_btn', 'Confirm Rejection')}</span>
               </button>
             </div>
           </div>
@@ -3139,7 +3139,7 @@ export function InventoryView() {
             <form onSubmit={handleCreateSupplier} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Supplier / Vendor Name *
+                  {t('inv_sup_name_req', 'Supplier / Vendor Name *')}
                 </label>
                 <input
                   type="text"
@@ -3154,7 +3154,7 @@ export function InventoryView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    Contact Person
+                    {t('inv_sup_contact', 'Contact Person')}
                   </label>
                   <input
                     type="text"
@@ -3166,7 +3166,7 @@ export function InventoryView() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    Phone Number
+                    {t('inv_sup_phone', 'Phone Number')}
                   </label>
                   <input
                     type="text"
@@ -3180,7 +3180,7 @@ export function InventoryView() {
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Email (Optional)
+                  {t('inv_sup_email_opt', 'Email (Optional)')}
                 </label>
                 <input
                   type="email"
