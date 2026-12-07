@@ -707,20 +707,20 @@ export function ProductManagementView() {
           </div>
         )}
 
-        {/* Tab 1: Products Filter & Search Row */}
+        {/* Tab 1: Products Filter & Search Row (Dropdown replacing horizontal category tabs for BUG-041) */}
         {activeTab === 'products' && (
-          <div className="flex flex-col gap-3">
-            <div className="w-full relative">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="flex-1 min-w-0 relative">
               <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search products..."
+                placeholder={t('menu_search_placeholder', 'Search products...')}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setSingleIndex(0);
                 }}
-                className="w-full bg-stone-50 border border-stone-200 focus:border-emerald-600 rounded-xl pl-10 pr-9 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none transition"
+                className="w-full bg-stone-50 border border-stone-200 focus:border-emerald-600 rounded-xl pl-10 pr-9 py-2.5 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none transition"
               />
               {search && (
                 <button
@@ -735,50 +735,34 @@ export function ProductManagementView() {
               )}
             </div>
 
-            <div ref={categoryTabsRef} className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-              <button
-                data-active={selectedCatId === '' ? 'true' : 'false'}
-                onClick={() => {
-                  setSelectedCatId('');
-                  setSingleIndex(0);
-                }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border cursor-pointer ${
-                  selectedCatId === ''
-                    ? 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs'
-                    : 'bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700 hover:text-stone-950'
-                }`}
-              >
-                All ({items.length})
-              </button>
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  data-active={selectedCatId === c.id ? 'true' : 'false'}
-                  onClick={() => {
-                    setSelectedCatId(c.id);
+            <div className="flex items-center gap-2 sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <Filter className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  value={selectedCatId}
+                  onChange={(e) => {
+                    setSelectedCatId(e.target.value);
                     setSingleIndex(0);
                   }}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer ${
-                    selectedCatId === c.id
-                      ? 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs'
-                      : 'bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700 hover:text-stone-950'
-                  }`}
+                  className="w-full bg-stone-50 border border-stone-200 focus:border-emerald-600 rounded-xl pl-8 pr-3 py-2.5 text-xs font-bold text-stone-900 focus:outline-none cursor-pointer truncate"
                 >
-                  <span>{c.name}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    selectedCatId === c.id ? 'bg-black/20 text-stone-950 font-bold' : 'bg-stone-200 text-stone-700'
-                  }`}>
-                    {c._count?.menuItems || 0}
-                  </span>
-                </button>
-              ))}
+                  <option value="">
+                    {t('inv_all_categories', 'All Categories')} ({items.length})
+                  </option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c._count?.menuItems || 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 onClick={() => setCategoryModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border border-dashed border-emerald-400 text-emerald-700 hover:bg-emerald-50 flex items-center gap-1 cursor-pointer shrink-0"
-                title="Add new category"
+                className="px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition border border-dashed border-emerald-400 text-emerald-700 hover:bg-emerald-50 flex items-center gap-1 cursor-pointer shrink-0"
+                title={t('cat_manage_title', 'Manage Categories')}
               >
-                <Plus className="w-3 h-3 stroke-[3]" />
-                <span>Category</span>
+                <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                <span>{t('menu_add_category', 'Category')}</span>
               </button>
             </div>
           </div>

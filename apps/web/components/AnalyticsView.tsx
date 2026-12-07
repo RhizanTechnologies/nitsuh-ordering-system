@@ -145,23 +145,23 @@ export function AnalyticsView() {
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 no-scrollbar">
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Top Header Filter Bar */}
-        <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs overflow-hidden">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
                 <BarChart3 className="w-5 h-5" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-tight truncate">
+              <h1 className="text-lg sm:text-2xl font-black text-stone-900 tracking-tight leading-tight truncate">
                 {activeOwnerTab === 'analytics' ? t('profit_title') : t('profit_studio')}
               </h1>
             </div>
 
             {/* Tab Toggle: Analytics vs Products & Recipes & Filters */}
-            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 w-full xl:w-auto">
-              <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto lg:justify-end min-w-0">
+              <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto min-w-0">
                 <button
                   onClick={() => setActiveOwnerTab('analytics')}
-                  className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     activeOwnerTab === 'analytics'
                       ? 'bg-emerald-600 text-white font-black shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
@@ -172,7 +172,7 @@ export function AnalyticsView() {
                 </button>
                 <button
                   onClick={() => setActiveOwnerTab('products')}
-                  className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     activeOwnerTab === 'products'
                       ? 'bg-emerald-600 text-white font-black shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
@@ -184,8 +184,8 @@ export function AnalyticsView() {
               </div>
 
               {activeOwnerTab === 'analytics' && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-                  <div className="grid grid-cols-4 md:flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:flex-1 md:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+                  <div className="grid grid-cols-4 sm:flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto min-w-0">
                     {(['day', 'week', 'month', 'year'] as const).map((tKey) => (
                       <button
                         key={tKey}
@@ -221,28 +221,28 @@ export function AnalyticsView() {
         ) : (
           /* RENDER FINANCIAL ANALYTICS TAB */
           <>
-            {/* Top 5 KPI Cards (balanced 1 -> 2+2+full -> 5 cols) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+            {/* Top 5 KPI Cards (responsive across mobile, tablet, laptop, desktop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
               {/* Total Revenue */}
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-stone-600 font-bold mb-2">
-                  <span>{t('profit_total_revenue')}</span>
-                  <span className="text-emerald-800 font-bold text-[10px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <div className="min-w-0 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 text-xs text-stone-600 font-bold mb-2">
+                  <span className="truncate">{t('profit_total_revenue')}</span>
+                  <span className="text-emerald-800 font-bold text-[10px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
                     Live
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-stone-900">
+                <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums break-words">
                   {(kpis.totalRevenue ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">ETB</span>
                 </div>
               </div>
 
               {/* Real-time Net Profit */}
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs font-bold mb-2 text-emerald-900">
-                  <span>{t('profit_net_profit')}</span>
-                  <Sparkles className="w-4 h-4 text-emerald-600" />
+              <div className="min-w-0 bg-emerald-50/70 border border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2 text-emerald-900">
+                  <span className="truncate">{t('profit_net_profit')}</span>
+                  <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-800">
+                <div className="text-xl sm:text-2xl font-black text-emerald-800 tabular-nums break-words">
                   {(kpis.netProfit ?? 0).toFixed(2)}{' '}
                   <span className="text-xs font-bold text-emerald-700">ETB</span>
                 </div>
@@ -252,33 +252,33 @@ export function AnalyticsView() {
               </div>
 
               {/* Production COGS */}
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-                <div className="text-xs text-stone-600 font-bold mb-2">
+              <div className="min-w-0 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+                <div className="text-xs text-stone-600 font-bold mb-2 truncate">
                   {t('profit_cogs')}
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-stone-900">
+                <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums break-words">
                   {(kpis.cogs ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">ETB</span>
                 </div>
               </div>
 
               {/* Total Orders */}
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-stone-600 font-bold mb-2">
-                  <span>{t('profit_total_orders')}</span>
-                  <ShoppingBag className="w-4 h-4 text-stone-400" />
+              <div className="min-w-0 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 text-xs text-stone-600 font-bold mb-2">
+                  <span className="truncate">{t('profit_total_orders')}</span>
+                  <ShoppingBag className="w-4 h-4 text-stone-400 shrink-0" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-stone-900">
+                <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums">
                   {kpis.totalOrdersToday ?? 0}
                 </div>
               </div>
 
               {/* Table Occupancy */}
-              <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-stone-600 font-bold mb-2">
-                  <span>{t('profit_available_tables')}</span>
-                  <Users className="w-4 h-4 text-stone-400" />
+              <div className="min-w-0 sm:col-span-2 md:col-span-2 xl:col-span-1 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 text-xs text-stone-600 font-bold mb-2">
+                  <span className="truncate">{t('profit_available_tables')}</span>
+                  <Users className="w-4 h-4 text-stone-400 shrink-0" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-stone-900">
+                <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums">
                   {kpis.availableTables || '0/0'}
                 </div>
               </div>
