@@ -505,7 +505,13 @@ export function StaffManagementView() {
       setModalError('Employee full name is required');
       return;
     }
-    if (!formPin.trim() || !/^\d{4,6}$/.test(formPin.trim())) {
+    const isPasswordRole = formRole === 'MANAGER' || formRole === 'OWNER';
+    if (isPasswordRole) {
+      if (!formPassword.trim() || formPassword.trim().length < 4) {
+        setModalError('Management password must be at least 4 characters');
+        return;
+      }
+    } else if (!formPin.trim() || !/^\d{4,6}$/.test(formPin.trim())) {
       setModalError('PIN must be 4 to 6 numeric digits');
       return;
     }
@@ -520,13 +526,17 @@ export function StaffManagementView() {
           name: formName.trim(),
           role: formRole,
           employeeCode: formEmployeeCode.trim() || undefined,
-          pinCode: formPin.trim(),
+          pinCode: isPasswordRole ? undefined : formPin.trim(),
           password: formPassword.trim() || undefined,
           avatarUrl: formAvatar || undefined,
         }),
       });
 
-      triggerToast(`Staff member "${res.name}" registered with Code ${res.employeeCode} and PIN ${res.pinCode}!`);
+      triggerToast(
+        isPasswordRole
+          ? `Manager "${res.name}" registered with Code ${res.employeeCode} (Password auth)!`
+          : `Staff member "${res.name}" registered with Code ${res.employeeCode} and PIN ${res.pinCode}!`,
+      );
       setIsRegisterOpen(false);
       loadStaff();
     } catch (err: any) {
@@ -1182,68 +1192,79 @@ export function StaffManagementView() {
                     )}
                   </div>
 
-                  {/* Terminal PIN Box */}
-                  <div className="mt-3.5 p-3 bg-stone-50 rounded-2xl border border-stone-200/80 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
-                        <KeyRound className="w-3 h-3 text-emerald-600" />
-                        <span>Terminal PIN</span>
+                  {/* Auth Credential Box (Password-only for Manager/Owner, PIN for terminal staff) */}
+                  {staff.role === 'OWNER' || staff.role === 'MANAGER' || staff.role === 'MAIN_STOREKEEPER' ? (
+                    <div className="mt-3.5 p-3 bg-stone-50 rounded-2xl border border-stone-200/80 flex items-center justify-between">
+                      <div>
+                        <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
+                          <Lock className="w-3 h-3 text-emerald-600" />
+                          <span>Password Auth</span>
+                        </div>
+                        <div className="text-xs font-bold text-stone-700 mt-1">
+                          Password login only
+                        </div>
                       </div>
-                      <div className="font-mono text-base font-black text-stone-900 mt-0.5 tracking-widest">
-                        {isPinRevealed ? staff.pinCode : '••••'}
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        Secure
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mt-3.5 p-3 bg-stone-50 rounded-2xl border border-stone-200/80 flex items-center justify-between">
+                      <div>
+                        <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
+                          <KeyRound className="w-3 h-3 text-emerald-600" />
+                          <span>Terminal PIN</span>
+                        </div>
+                        <div className="font-mono text-base font-black text-stone-900 mt-0.5 tracking-widest">
+                          {isPinRevealed ? staff.pinCode : '••••'}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => togglePinVisibility(staff.id)}
+                          className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
+                          title={isPinRevealed ? 'Hide PIN' : 'Reveal PIN'}
+                        >
+                          {isPinRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+
+                        <button
+                          onClick={() => copyToClipboard(staff.pinCode, staff.id)}
+                          className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
+                          title="Copy PIN Code"
+                        >
+                          {isCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => togglePinVisibility(staff.id)}
-                        className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
-                        title={isPinRevealed ? 'Hide PIN' : 'Reveal PIN'}
-                      >
-                        {isPinRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-
-                      <button
-                        onClick={() => copyToClipboard(staff.pinCode, staff.id)}
-                        className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
-                        title="Copy PIN Code"
-                      >
-                        {isCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Bottom Card Actions */}
                 <div className="mt-4 pt-3 border-t border-stone-200/80 flex items-center justify-between gap-1.5">
-                  <button
-                    onClick={() => handleInstantGeneratePin(staff)}
-                    className="py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className="w-3 h-3 text-emerald-600" />
-                    <span>Gen PIN</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleOpenResetPin(staff)}
-                    className="flex-1 py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <KeyRound className="w-3 h-3" />
-                    <span>Custom PIN</span>
-                  </button>
+                  {!(staff.role === 'OWNER' || staff.role === 'MANAGER' || staff.role === 'MAIN_STOREKEEPER') && (
+                    <button
+                      onClick={() => handleOpenResetPin(staff)}
+                      className="flex-1 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3 text-emerald-700" />
+                      <span>PIN</span>
+                    </button>
+                  )}
 
                   <button
                     onClick={() => handleOpenEdit(staff)}
-                    className="py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                    className="py-1.5 px-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Edit2 className="w-3 h-3" />
-                    <span>Edit</span>
+                    <span>{t('menu_edit', 'Edit')}</span>
                   </button>
 
                   {(staff.role === 'OWNER' || staff.role === 'MANAGER') && (
                     <button
                       onClick={() => handleOpenPasswordModal(staff)}
-                      className="py-1.5 px-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Lock className="w-3 h-3" />
                       <span>Password</span>
@@ -1607,42 +1628,44 @@ export function StaffManagementView() {
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-stone-700">
-                    {t('staff_pin_4digit', '4-Digit Quick Touch PIN')} <span className="text-rose-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setFormPin(generateRandomPin())}
-                    className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>{t('staff_gen_pin', 'Generate Random PIN')}</span>
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  placeholder="4 to 6 numeric digits"
-                  maxLength={6}
-                  value={formPin}
-                  onChange={(e) => setFormPin(e.target.value.replace(/\D/g, ''))}
-                  required
-                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-4 py-2.5 text-sm font-mono font-black text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 tracking-widest text-center"
-                />
-              </div>
-
-              {formRole === 'MANAGER' && (
+              {formRole === 'MANAGER' || formRole === 'OWNER' ? (
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Management Password (Optional)
+                    {t('login_password', 'Management Password')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="password"
-                    placeholder="Defaults to nitsuh123"
+                    placeholder="Enter password (min 4 characters)"
                     value={formPassword}
                     onChange={(e) => setFormPassword(e.target.value)}
+                    required
+                    minLength={4}
                     className="w-full bg-stone-50 border border-stone-300 rounded-xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-stone-700">
+                      {t('staff_pin_4digit', '4-Digit Quick Touch PIN')} <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setFormPin(generateRandomPin())}
+                      className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{t('staff_gen_pin', 'Generate Random PIN')}</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="4 to 6 numeric digits"
+                    maxLength={6}
+                    value={formPin}
+                    onChange={(e) => setFormPin(e.target.value.replace(/\D/g, ''))}
+                    required
+                    className="w-full bg-stone-50 border border-stone-300 rounded-xl px-4 py-2.5 text-sm font-mono font-black text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 tracking-widest text-center"
                   />
                 </div>
               )}

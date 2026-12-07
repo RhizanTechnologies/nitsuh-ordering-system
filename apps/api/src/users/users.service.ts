@@ -112,7 +112,11 @@ export class UsersService {
       throw new BadRequestException('Employee name is required');
     }
 
-    const trimmedPin = dto.pinCode?.trim();
+    let trimmedPin = dto.pinCode?.trim();
+    if (dto.role === UserRole.MANAGER && !trimmedPin) {
+      // Managers authenticate exclusively via password; assign a unique internal placeholder if DB requires pinCode
+      trimmedPin = String(Math.floor(100000 + Math.random() * 900000));
+    }
     if (!trimmedPin || !/^\d{4,6}$/.test(trimmedPin)) {
       throw new BadRequestException('PIN code must be 4 to 6 digits');
     }
