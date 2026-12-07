@@ -138,8 +138,11 @@ export function InventoryView() {
   // Catalog store filter switcher (ALL | MAIN | KITCHEN)
   const [catalogStoreFilter, setCatalogStoreFilter] = useState<'ALL' | 'MAIN' | 'KITCHEN'>('ALL');
 
-  // Supplier Registration Modal State (BUG-016)
+  // Supplier Registration / Edit / Delete Modal State (BUG-016)
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<any | null>(null);
+  const [deleteSupplierTarget, setDeleteSupplierTarget] = useState<any | null>(null);
+  const [deletingSupplier, setDeletingSupplier] = useState(false);
   const [supName, setSupName] = useState('');
   const [supContact, setSupContact] = useState('');
   const [supPhone, setSupPhone] = useState('');
@@ -502,23 +505,55 @@ export function InventoryView() {
     }
   };
 
+  const openCreateSupplierModal = () => {
+    setEditingSupplier(null);
+    setSupName('');
+    setSupContact('');
+    setSupPhone('');
+    setSupEmail('');
+    setSupAddress('');
+    setNewSupplierModalOpen(true);
+  };
+
+  const openEditSupplierModal = (sup: any) => {
+    setEditingSupplier(sup);
+    setSupName(sup.name || '');
+    setSupContact(sup.contactPerson || '');
+    setSupPhone(sup.phone || '');
+    setSupEmail(sup.email || '');
+    setSupAddress(sup.address || '');
+    setNewSupplierModalOpen(true);
+  };
+
   const handleCreateSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supName.trim()) return;
     setSupSubmitting(true);
     try {
-      await fetchApi('/inventory/suppliers', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: supName.trim(),
-          contactPerson: supContact.trim() || undefined,
-          phone: supPhone.trim() || undefined,
-          email: supEmail.trim() || undefined,
-          address: supAddress.trim() || undefined,
-        }),
-      });
+      const payload = {
+        name: supName.trim(),
+        contactPerson: supContact.trim() || undefined,
+        phone: supPhone.trim() || undefined,
+        email: supEmail.trim() || undefined,
+        address: supAddress.trim() || undefined,
+      };
+
+      if (editingSupplier) {
+        await fetchApi(`/inventory/suppliers/${editingSupplier.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        showToast(t('sup_updated_toast', 'Supplier updated.'), 'success');
+      } else {
+        await fetchApi('/inventory/suppliers', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast(`Supplier "${supName}" registered successfully!`, 'success');
+      }
+
       setNewSupplierModalOpen(false);
-      showToast(`Supplier "${supName}" registered successfully!`, 'success');
+      setEditingSupplier(null);
       setSupName('');
       setSupContact('');
       setSupPhone('');
@@ -526,9 +561,26 @@ export function InventoryView() {
       setSupAddress('');
       loadData();
     } catch (err: any) {
-      showToast(err.message || 'Failed to create supplier', 'error');
+      showToast(err.message || 'Failed to save supplier', 'error');
     } finally {
       setSupSubmitting(false);
+    }
+  };
+
+  const executeDeleteSupplier = async () => {
+    if (!deleteSupplierTarget || deletingSupplier) return;
+    setDeletingSupplier(true);
+    try {
+      await fetchApi(`/inventory/suppliers/${deleteSupplierTarget.id}`, {
+        method: 'DELETE',
+      });
+      setDeleteSupplierTarget(null);
+      showToast(t('sup_deleted_toast', 'Supplier deleted.'), 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err?.message || t('common_error', 'Failed to delete supplier'), 'error');
+    } finally {
+      setDeletingSupplier(false);
     }
   };
 
@@ -1988,7 +2040,7 @@ export function InventoryView() {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={() => setNewSupplierModalOpen(true)}
+                  onClick={openCreateSupplierModal}
                   className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-900 dark:text-white font-bold rounded-2xl text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
@@ -2010,11 +2062,29 @@ export function InventoryView() {
                   key={sup.id}
                   className="p-4 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 rounded-2xl space-y-2 hover:border-amber-500/40 transition"
                 >
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-stone-900 dark:text-white">{sup.name}</h4>
-                    <span className="text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                      Supplier
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-stone-900 dark:text-white truncate">{sup.name}</h4>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <span className="text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                        Supplier
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditSupplierModal(sup)}
+                        className="p-1.5 bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-stone-900 rounded-lg transition cursor-pointer"
+                        title={t('menu_edit', 'Edit')}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteSupplierTarget(sup)}
+                        className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 hover:text-rose-700 rounded-lg transition cursor-pointer"
+                        title={t('common_delete', 'Delete')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <div className="text-[11px] text-stone-600 dark:text-zinc-400">
                     Contact: {sup.contactPerson || 'N/A'} • {sup.phone || 'N/A'}
@@ -3151,7 +3221,9 @@ export function InventoryView() {
                   <Truck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-stone-900">{t('inv_register_supplier_title', 'Register New Supplier')}</h3>
+                  <h3 className="text-base font-black text-stone-900">
+                    {editingSupplier ? t('sup_edit_title', 'Edit Supplier') : t('inv_register_supplier_title', 'Register New Supplier')}
+                  </h3>
                 </div>
               </div>
               <button
@@ -3243,7 +3315,7 @@ export function InventoryView() {
                   disabled={supSubmitting}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
                 >
-                  {supSubmitting ? t('common_loading', 'Saving...') : t('inv_register_supplier_title', 'Register Supplier')}
+                  {supSubmitting ? t('common_loading', 'Saving...') : editingSupplier ? t('common_save', 'Save Changes') : t('inv_register_supplier_title', 'Register Supplier')}
                 </button>
               </div>
             </form>
@@ -3282,6 +3354,42 @@ export function InventoryView() {
               >
                 {deletingStock && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{deletingStock ? t('common_loading', 'Deleting...') : t('stock_delete_btn', 'Delete Stock')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* DELETE SUPPLIER CONFIRMATION MODAL */}
+      {deleteSupplierTarget && (
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-stone-900">{t('sup_delete_title', 'Delete Supplier?')}</h3>
+              <p className="text-xs font-bold text-stone-800 mt-1">{deleteSupplierTarget.name}</p>
+              <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                {t('sup_delete_desc', 'This will remove the supplier record if it has no recorded deliveries.')}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+              <button
+                type="button"
+                disabled={deletingSupplier}
+                onClick={() => setDeleteSupplierTarget(null)}
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {t('common_cancel', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={deletingSupplier}
+                onClick={executeDeleteSupplier}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {deletingSupplier && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{deletingSupplier ? t('common_loading', 'Deleting...') : t('sup_delete_btn', 'Delete Supplier')}</span>
               </button>
             </div>
           </div>

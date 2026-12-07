@@ -144,6 +144,19 @@ export class InventoryController {
     return this.inventoryService.createSupplier(body);
   }
 
+  @Patch('suppliers/:id')
+  async updateSupplier(
+    @Param('id') id: string,
+    @Body() body: { name?: string; contactPerson?: string; phone?: string; email?: string; address?: string },
+  ) {
+    return this.inventoryService.updateSupplier(id, body);
+  }
+
+  @Delete('suppliers/:id')
+  async deleteSupplier(@Param('id') id: string) {
+    return this.inventoryService.deleteSupplier(id);
+  }
+
   @Post('purchases')
   async recordPurchaseReceipt(
     @Body()

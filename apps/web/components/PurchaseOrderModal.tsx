@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Truck, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { X, Truck, Plus, Trash2, CheckCircle2, Lock } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
+import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
 
 interface PurchaseOrderModalProps {
@@ -19,6 +20,8 @@ export function PurchaseOrderModal({
   currentUserId,
 }: PurchaseOrderModalProps) {
   const { t, lang } = useTranslation();
+  const { currentUser } = useAppStore();
+  const canEditPurchasePrice = currentUser?.role === 'OWNER' || currentUser?.role === 'MANAGER';
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [destinationLocationType, setDestinationLocationType] = useState<'MAIN_STORE' | 'KITCHEN_STORE'>('MAIN_STORE');
@@ -63,13 +66,11 @@ export function PurchaseOrderModal({
     if (!ing) return;
     if (items.some((i) => i.ingredientId === ingredientId)) return;
 
-    const defaultQty = ing.baseUnit?.symbol === 'g' || ing.baseUnit?.symbol === 'ml' ? 1000 : 10;
-
     setItems((prev) => [
       ...prev,
       {
         ingredientId: ing.id,
-        quantity: defaultQty,
+        quantity: 0,
         unitCost: Number(ing.currentCostPerBaseUnit || 0),
         unitId: ing.baseUnitId,
         name: ing.name,
@@ -215,7 +216,7 @@ export function PurchaseOrderModal({
 
             <div>
               <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider mb-1">
-                {t('po_vendor_invoice', 'Vendor Invoice #')}
+                {t('po_vendor_invoice', 'Vendor Invoice # (Optional)')}
               </label>
               <input
                 type="text"
@@ -289,17 +290,23 @@ export function PurchaseOrderModal({
                         <span className="text-[10px] text-stone-500 font-semibold">{i.symbol}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-2 py-1">
-                        <span className="text-[10px] font-bold text-stone-500">{t('po_unit_price', 'Unit Price:')}</span>
+                      <div className={`flex items-center gap-1.5 border rounded-xl px-2 py-1 ${canEditPurchasePrice ? 'bg-white border-stone-200' : 'bg-stone-100 border-stone-200'}`}>
+                        <span className="text-[10px] font-bold text-stone-500 flex items-center gap-1">
+                          {!canEditPurchasePrice && <Lock className="w-3 h-3 text-stone-400" />}
+                          <span>{t('po_unit_price', 'Unit Price:')}</span>
+                        </span>
                         <input
                           type="number"
                           step="any"
                           min="0"
+                          readOnly={!canEditPurchasePrice}
                           value={i.unitCost}
-                          onChange={(e) =>
-                            handleUpdateItem(i.ingredientId, 'unitCost', parseFloat(e.target.value) || 0)
-                          }
-                          className="w-20 bg-transparent text-xs font-bold text-emerald-700 focus:outline-none text-right"
+                          onChange={(e) => {
+                            if (!canEditPurchasePrice) return;
+                            handleUpdateItem(i.ingredientId, 'unitCost', parseFloat(e.target.value) || 0);
+                          }}
+                          title={!canEditPurchasePrice ? t('po_price_locked_note', 'Unit price locked to catalog cost (Owner/Manager can change)') : undefined}
+                          className={`w-20 bg-transparent text-xs font-bold focus:outline-none text-right ${canEditPurchasePrice ? 'text-emerald-700' : 'text-stone-600 cursor-not-allowed'}`}
                         />
                         <span className="text-[10px] text-stone-500 font-semibold">{lang === 'am' ? 'ብር' : 'ETB'}/{i.symbol}</span>
                       </div>
@@ -413,7 +420,7 @@ export function PurchaseOrderModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || items.length === 0}
+              disabled={submitting || items.length === 0 || items.some((i) => i.quantity <= 0)}
               className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />

@@ -705,6 +705,41 @@ export class InventoryService {
     return this.prisma.supplier.create({ data });
   }
 
+  async updateSupplier(
+    id: string,
+    data: { name?: string; contactPerson?: string; phone?: string; email?: string; address?: string },
+  ) {
+    const existing = await this.prisma.supplier.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Supplier not found');
+
+    return this.prisma.supplier.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+        ...(data.contactPerson !== undefined ? { contactPerson: data.contactPerson.trim() || null } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone.trim() || null } : {}),
+        ...(data.email !== undefined ? { email: data.email.trim() || null } : {}),
+        ...(data.address !== undefined ? { address: data.address.trim() || null } : {}),
+      },
+    });
+  }
+
+  async deleteSupplier(id: string) {
+    const existing = await this.prisma.supplier.findUnique({
+      where: { id },
+      include: { _count: { select: { purchases: true } } },
+    });
+    if (!existing) throw new NotFoundException('Supplier not found');
+    if (existing._count.purchases > 0) {
+      throw new BadRequestException(
+        `Cannot delete "${existing.name}" because it has ${existing._count.purchases} recorded delivery(s). Please edit it instead.`,
+      );
+    }
+
+    await this.prisma.supplier.delete({ where: { id } });
+    return { success: true, id };
+  }
+
   // 10. Purchase Order / Goods Receipt (Supplier -> Main Store Bulk Restock)
   async recordPurchaseReceipt(data: {
     supplierId: string;
