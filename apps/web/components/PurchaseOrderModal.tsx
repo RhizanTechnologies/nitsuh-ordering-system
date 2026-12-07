@@ -29,7 +29,7 @@ export function PurchaseOrderModal({
   const [notes, setNotes] = useState('');
   const [ingredients, setIngredients] = useState<any[]>([]);
   const [items, setItems] = useState<
-    { ingredientId: string; quantity: number; totalCost: number; unitId: string; name: string; symbol: string }[]
+    { ingredientId: string; quantity: number; unitCost: number; unitId: string; name: string; symbol: string }[]
   >([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -63,12 +63,14 @@ export function PurchaseOrderModal({
     if (!ing) return;
     if (items.some((i) => i.ingredientId === ingredientId)) return;
 
+    const defaultQty = ing.baseUnit?.symbol === 'g' || ing.baseUnit?.symbol === 'ml' ? 1000 : 10;
+
     setItems((prev) => [
       ...prev,
       {
         ingredientId: ing.id,
-        quantity: 10000, // 10 kg default
-        totalCost: 200,
+        quantity: defaultQty,
+        unitCost: Number(ing.currentCostPerBaseUnit || 0),
         unitId: ing.baseUnitId,
         name: ing.name,
         symbol: ing.baseUnit?.symbol || 'g',
@@ -76,9 +78,10 @@ export function PurchaseOrderModal({
     ]);
   };
 
-  const handleUpdateItem = (ingredientId: string, field: 'quantity' | 'totalCost', val: number) => {
+  const handleUpdateItem = (ingredientId: string, field: 'quantity' | 'unitCost', val: number) => {
+    const safeVal = Math.max(0, Number.isFinite(val) ? val : 0);
     setItems((prev) =>
-      prev.map((i) => (i.ingredientId === ingredientId ? { ...i, [field]: val } : i)),
+      prev.map((i) => (i.ingredientId === ingredientId ? { ...i, [field]: safeVal } : i)),
     );
   };
 
@@ -86,7 +89,7 @@ export function PurchaseOrderModal({
     setItems((prev) => prev.filter((i) => i.ingredientId !== ingredientId));
   };
 
-  const grandTotal = items.reduce((sum, i) => sum + i.totalCost, 0);
+  const grandTotal = items.reduce((sum, i) => sum + i.quantity * i.unitCost, 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +118,7 @@ export function PurchaseOrderModal({
           items: items.map((i) => ({
             ingredientId: i.ingredientId,
             quantity: i.quantity,
-            totalCost: i.totalCost,
+            totalCost: Number((i.quantity * i.unitCost).toFixed(4)),
             unitId: i.unitId,
           })),
         }),
@@ -257,7 +260,7 @@ export function PurchaseOrderModal({
               </div>
             ) : (
               items.map((i) => {
-                const unitCost = i.quantity > 0 ? i.totalCost / i.quantity : 0;
+                const lineTotal = i.quantity * i.unitCost;
                 return (
                   <div
                     key={i.ingredientId}
@@ -266,7 +269,7 @@ export function PurchaseOrderModal({
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{i.name}</div>
                       <div className="text-[10px] text-stone-500 mt-0.5">
-                        {t('po_new_cost', 'New Cost:')} <span className="text-emerald-700 font-bold">{unitCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {i.symbol}</span>
+                        {t('po_total', 'Total:')} <span className="text-emerald-700 font-black">{lineTotal.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
                       </div>
                     </div>
 
@@ -276,6 +279,7 @@ export function PurchaseOrderModal({
                         <input
                           type="number"
                           step="any"
+                          min="0"
                           value={i.quantity}
                           onChange={(e) =>
                             handleUpdateItem(i.ingredientId, 'quantity', parseFloat(e.target.value) || 0)
@@ -286,17 +290,18 @@ export function PurchaseOrderModal({
                       </div>
 
                       <div className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-2 py-1">
-                        <span className="text-[10px] font-bold text-stone-500">{t('po_total', 'Total:')}</span>
+                        <span className="text-[10px] font-bold text-stone-500">{t('po_unit_price', 'Unit Price:')}</span>
                         <input
                           type="number"
                           step="any"
-                          value={i.totalCost}
+                          min="0"
+                          value={i.unitCost}
                           onChange={(e) =>
-                            handleUpdateItem(i.ingredientId, 'totalCost', parseFloat(e.target.value) || 0)
+                            handleUpdateItem(i.ingredientId, 'unitCost', parseFloat(e.target.value) || 0)
                           }
                           className="w-20 bg-transparent text-xs font-bold text-emerald-700 focus:outline-none text-right"
                         />
-                        <span className="text-[10px] text-stone-500 font-semibold">{lang === 'am' ? 'ብር' : 'ETB'}</span>
+                        <span className="text-[10px] text-stone-500 font-semibold">{lang === 'am' ? 'ብር' : 'ETB'}/{i.symbol}</span>
                       </div>
 
                       <button
