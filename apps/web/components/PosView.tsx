@@ -137,7 +137,7 @@ export function PosView() {
   const [rejectSlipConfirm, setRejectSlipConfirm] = useState<string | null>(null);
 
   const loadActiveOrders = () => {
-    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED&limit=250')
+    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED&limit=250', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
           const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
@@ -163,7 +163,7 @@ export function PosView() {
             }
           })
           .catch(() => {}),
-        fetchApi('/orders/waiter-slips')
+        fetchApi('/orders/waiter-slips', { cache: 'no-store' })
           .then((data) => {
             const uniqueSlips = Array.isArray(data)
               ? Array.from(new Map(data.map((s: any) => [s.id, s])).values())
@@ -182,6 +182,19 @@ export function PosView() {
 
   useEffect(() => {
     loadData();
+    const cashierRefreshInterval = setInterval(() => {
+      loadActiveOrders();
+      fetchApi('/orders/waiter-slips', { cache: 'no-store' })
+        .then((data) => {
+          const uniqueSlips = Array.isArray(data)
+            ? Array.from(new Map(data.map((s: any) => [s.id, s])).values())
+            : [];
+          setIncomingSlips(uniqueSlips);
+          setWaiterSlipsCount(uniqueSlips.length);
+        })
+        .catch(() => {});
+    }, 20000);
+    return () => clearInterval(cashierRefreshInterval);
 
     const socket = getSocket();
 

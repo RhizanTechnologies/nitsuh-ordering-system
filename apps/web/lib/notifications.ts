@@ -87,14 +87,21 @@ export function dispatchNotification(
   if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
     try {
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.ready.then((reg) => {
-          reg.showNotification(item.title, {
-            body: item.message,
-            icon: '/nitsuh-logo-circular.png',
-            badge: '/nitsuh-logo.png',
-            data: { url: item.url || '/' },
+        navigator.serviceWorker.ready
+          .then((reg) =>
+            reg.showNotification(item.title, {
+              body: item.message,
+              icon: '/nitsuh-logo-circular.png',
+              badge: '/nitsuh-logo.png',
+              data: { url: item.url || '/' },
+            }),
+          )
+          .catch(() => {
+            new Notification(item.title, {
+              body: item.message,
+              icon: '/nitsuh-logo-circular.png',
+            });
           });
-        });
       } else {
         new Notification(item.title, {
           body: item.message,

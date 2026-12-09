@@ -71,7 +71,10 @@ export function getSocket(): Socket {
   if (!socketInstance) {
     const base = getApiBase();
     socketInstance = io(base, {
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 2000,
     });
   }
   return socketInstance;
