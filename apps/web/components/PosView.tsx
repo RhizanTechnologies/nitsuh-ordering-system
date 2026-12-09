@@ -88,7 +88,7 @@ export function PosView() {
   const [posTab, setPosTab] = useState<'orders' | 'menu'>('orders');
 
   // Orders View Filters & Search
-  const [orderFilter, setOrderFilter] = useState<'ALL' | 'SLIPS' | 'PREPARING' | 'READY' | 'SERVED' | 'UNPAID' | 'PAID' | 'DINE_IN' | 'TAKEAWAY'>('ALL');
+  const [orderFilter, setOrderFilter] = useState<'ALL' | 'SLIPS' | 'PREPARING' | 'READY' | 'SERVED' | 'UNPAID' | 'PAID' | 'DINE_IN' | 'TAKEAWAY'>('UNPAID');
   const [orderSearch, setOrderSearch] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -1375,7 +1375,7 @@ export function PosView() {
           </div>
         ) : (
           <div className="flex flex-col gap-2 pt-1">
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="destructive"
                 size="lg"
@@ -1384,11 +1384,11 @@ export function PosView() {
                   handlePlaceOrder(true);
                   if (isMobile) setMobileCartOpen(false);
                 }}
-                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-black"
+                className="w-full min-w-0 px-2.5 text-xs sm:text-sm bg-amber-600 hover:bg-amber-700 text-white font-black"
                 title="Send ticket directly to kitchen display"
               >
-                <Flame className="w-4 h-4 text-white" />
-                <span>{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
+                <Flame className="w-4 h-4 text-white shrink-0" />
+                <span className="truncate">{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
               </Button>
 
               <Button
@@ -1399,10 +1399,11 @@ export function PosView() {
                   setPaymentModalOpen(true);
                   if (isMobile) setMobileCartOpen(false);
                 }}
+                className="w-full min-w-0 px-2.5 text-xs sm:text-sm"
                 title="Pay & Settle Tender"
               >
-                <CreditCard className="w-4 h-4" />
-                <span>{t('pos_tender', 'Settle Bill')}</span>
+                <CreditCard className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t('pos_tender', 'Settle Bill')}</span>
               </Button>
             </div>
 
@@ -1591,32 +1592,32 @@ export function PosView() {
           ) : (
             <>
           {/* Compact Clickable Stat Cards (Function as interactive filters) */}
-          {/* Sequential workflow order: All Orders -> Pending Firing -> In Kitchen -> Ready to Serve -> Served -> Unpaid Bills -> Paid */}
+          {/* Sequential workflow order: Unpaid Bills -> Pending Firing -> In Kitchen -> Ready to Serve -> Served -> Paid -> All Orders */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5 mb-3 flex-shrink-0">
-            {/* 1. All Orders */}
+            {/* 1. Unpaid Bills (Default) */}
             <div
-              onClick={() => setOrderFilter('ALL')}
+              onClick={() => setOrderFilter(orderFilter === 'UNPAID' ? 'ALL' : 'UNPAID')}
               className={`p-2 sm:p-2.5 rounded-xl border transition cursor-pointer shadow-2xs ${
-                orderFilter === 'ALL'
-                  ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
-                  : 'bg-white border-stone-200/90 hover:border-emerald-500/40'
+                orderFilter === 'UNPAID'
+                  ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20'
+                  : 'bg-white border-stone-200/90 hover:border-rose-500/40'
               }`}
             >
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  {t('pos_all_orders', 'All Orders')}
+                  {t('pos_unpaid_bills', 'Unpaid Bills')}
                 </span>
                 <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
-                  orderFilter === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-600'
+                  orderFilter === 'UNPAID' ? 'bg-rose-600 text-white' : 'bg-rose-500/15 text-rose-600'
                 }`}>
-                  <Receipt className="w-3 h-3" />
+                  <CreditCard className="w-3 h-3" />
                 </div>
               </div>
-              <div className="text-base sm:text-xl font-black text-stone-900">
-                {allOrdersCount}
+              <div className="text-base sm:text-xl font-black text-rose-600">
+                {unpaidOrders.length}
               </div>
               <div className="text-[10px] text-stone-500 font-bold truncate">
-                {servedCount} {t('pos_served', 'served').toLowerCase()} • {paidOrders.length} {t('pos_paid', 'paid').toLowerCase()}
+                {unpaidTotalAmount.toFixed(2)} ETB
               </div>
             </div>
 
@@ -1721,34 +1722,7 @@ export function PosView() {
               </div>
             </div>
 
-            {/* 6. Unpaid Bills */}
-            <div
-              onClick={() => setOrderFilter(orderFilter === 'UNPAID' ? 'ALL' : 'UNPAID')}
-              className={`p-2 sm:p-2.5 rounded-xl border transition cursor-pointer shadow-2xs ${
-                orderFilter === 'UNPAID'
-                  ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20'
-                  : 'bg-white border-stone-200/90 hover:border-rose-500/40'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
-                  {t('pos_unpaid_bills', 'Unpaid Bills')}
-                </span>
-                <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
-                  orderFilter === 'UNPAID' ? 'bg-rose-600 text-white' : 'bg-rose-500/15 text-rose-600'
-                }`}>
-                  <CreditCard className="w-3 h-3" />
-                </div>
-              </div>
-              <div className="text-base sm:text-xl font-black text-rose-600">
-                {unpaidOrders.length}
-              </div>
-              <div className="text-[10px] text-stone-500 font-bold truncate">
-                {unpaidTotalAmount.toFixed(2)} ETB
-              </div>
-            </div>
-
-            {/* 7. Paid Orders */}
+            {/* 6. Paid Orders */}
             <div
               onClick={() => setOrderFilter(orderFilter === 'PAID' ? 'ALL' : 'PAID')}
               className={`p-2 sm:p-2.5 rounded-xl border transition cursor-pointer shadow-2xs ${
@@ -1772,6 +1746,33 @@ export function PosView() {
               </div>
               <div className="text-[10px] text-stone-500 font-bold truncate">
                 {paidTotalAmount.toFixed(2)} ETB
+              </div>
+            </div>
+
+            {/* 7. All Orders */}
+            <div
+              onClick={() => setOrderFilter('ALL')}
+              className={`p-2 sm:p-2.5 rounded-xl border transition cursor-pointer shadow-2xs ${
+                orderFilter === 'ALL'
+                  ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
+                  : 'bg-white border-stone-200/90 hover:border-emerald-500/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-0.5">
+                <span className="text-[10px] font-bold text-stone-500 uppercase tracking-tight">
+                  {t('pos_all_orders', 'All Orders')}
+                </span>
+                <div className={`w-5 h-5 rounded-md flex items-center justify-center ${
+                  orderFilter === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-600'
+                }`}>
+                  <Receipt className="w-3 h-3" />
+                </div>
+              </div>
+              <div className="text-base sm:text-xl font-black text-stone-900">
+                {allOrdersCount}
+              </div>
+              <div className="text-[10px] text-stone-500 font-bold truncate">
+                {servedCount} {t('pos_served', 'served').toLowerCase()} • {paidOrders.length} {t('pos_paid', 'paid').toLowerCase()}
               </div>
             </div>
           </div>
