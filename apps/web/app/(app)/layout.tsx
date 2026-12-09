@@ -143,13 +143,24 @@ export default function ProtectedAppLayout({
   }
 
   // 4. Authorized View
+  // Only split-pane terminal stations lock to 100dvh; management/analytics pages use natural document scroll so mobile scrolling & pull-to-refresh work everywhere.
+  const isFixedTerminalRoute = ['/pos', '/kds', '/barista', '/waiter'].some((route) =>
+    pathname.startsWith(route)
+  );
+
   return (
     <NotificationProvider>
-      <main className="h-screen h-[100dvh] max-h-screen max-h-[100dvh] w-full flex flex-col bg-[#F8F9FA] text-stone-900 overflow-hidden overscroll-none transition-colors duration-200">
+      <main
+        className={
+          isFixedTerminalRoute
+            ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] w-full flex flex-col bg-[#F8F9FA] text-stone-900 overflow-hidden transition-colors duration-200'
+            : 'min-h-screen min-h-[100dvh] w-full flex flex-col bg-[#F8F9FA] text-stone-900 transition-colors duration-200'
+        }
+      >
         <div className="sticky top-0 z-40 w-full flex-shrink-0">
           <Navbar />
         </div>
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className={isFixedTerminalRoute ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1 flex flex-col'}>
           {children}
         </div>
       </main>

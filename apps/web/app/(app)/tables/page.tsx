@@ -250,7 +250,7 @@ export default function TablesPage() {
   });
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 no-scrollbar bg-[#F8F9FA] text-stone-900 font-sans">
+    <div className="flex-1 p-4 sm:p-6 lg:p-8 bg-[#F8F9FA] text-stone-900 font-sans">
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Header Card */}
         <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs">

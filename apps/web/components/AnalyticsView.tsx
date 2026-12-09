@@ -140,9 +140,9 @@ export function AnalyticsView() {
   } = data || {};
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans">
+    <div className="flex-1 flex flex-col bg-[#F8F9FA] text-stone-900 font-sans">
       <TopRefreshBar active={loading && Boolean(data)} />
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 no-scrollbar">
+      <div className="flex-1 p-4 sm:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Top Header Filter Bar */}
         <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs overflow-hidden">

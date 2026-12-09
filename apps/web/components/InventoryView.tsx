@@ -916,7 +916,7 @@ export function InventoryView() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100vh-65px)] overflow-hidden bg-[#F8F9FA] text-stone-900 font-sans transition-colors">
+    <div className="flex-1 flex flex-col bg-[#F8F9FA] text-stone-900 font-sans transition-colors">
       {/* Top Inventory Header */}
       <div className="bg-white border-b border-stone-200/90 px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 flex-shrink-0 shadow-2xs">
         <div className="flex items-center gap-3">
@@ -1061,7 +1061,7 @@ export function InventoryView() {
       {loadingInitial && rawIngredients.length === 0 && locations.length === 0 && activeTab !== 'ledger' ? (
         <InventoryWorkspaceSkeleton />
       ) : (
-      <div className="flex-1 p-4 sm:p-6 overflow-y-auto no-scrollbar">
+      <div className="flex-1 p-4 sm:p-6">
         {/* TAB 1: STOCK ITEMS CATALOG (UNIFIED BALANCES & CRUD) */}
         {activeTab === 'catalog' && (() => {
           const effectiveStoreFilter = isHeadChefOnly ? 'KITCHEN' : catalogStoreFilter;

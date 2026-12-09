@@ -5,9 +5,8 @@
 @tailwind utilities;
 
 html, body {
-  height: 100%;
+  min-height: 100%;
   width: 100%;
-  overscroll-behavior-y: contain;
 }
 
 /* Amharic (Ethiopic) Crisp Readability without zooming layout or thickening glyphs */
