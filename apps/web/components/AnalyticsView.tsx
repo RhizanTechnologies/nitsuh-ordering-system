@@ -362,62 +362,44 @@ export function AnalyticsView() {
               </div>
             </div>
 
-            {/* Recent Transactions Table */}
-            <div className="bg-white border border-stone-200/90 rounded-3xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-stone-900">{t('pos_active_orders', 'Recent Transactions')}</h3>
-                <span className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">
-                  {recentTransactions?.length || 0} {t('common_all', 'recent')}
+            {/* Insightful Profit & Cost Breakdown */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Gross Profit</div>
+                  <div className="text-lg font-black text-stone-900 mt-0.5 tabular-nums">
+                    {((kpis.totalRevenue ?? 0) - (kpis.cogs ?? 0)).toFixed(2)} <span className="text-xs font-bold text-stone-500">ETB</span>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Rev - COGS
                 </span>
               </div>
 
-              {/* Recent Transactions (Card Format) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {recentTransactions && recentTransactions.length > 0 ? (
-                  recentTransactions.map((tx: any) => (
-                    <div
-                      key={tx.id}
-                      className="p-3.5 bg-stone-50 border border-stone-200/80 hover:border-emerald-500/30 rounded-2xl flex flex-col justify-between gap-2.5 transition"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-black text-xs text-stone-900">{formatOrderNumber(tx.orderNumber)}</span>
-                          <span className="text-[10px] font-bold bg-white text-stone-700 px-2 py-0.5 rounded-md uppercase border border-stone-200">
-                            {tx.paymentMethod}
-                          </span>
-                        </div>
-
-                        <div className="text-[11px] font-bold text-stone-800 truncate">
-                          {tx.customerName} • <span className="text-stone-500 font-semibold">{tx.tableNumber}</span>
-                        </div>
-
-                        <div className="text-[10px] text-stone-500 truncate mt-1">
-                          Server: <span className="text-emerald-700 font-bold">{tx.waiterName}</span>
-                        </div>
-
-                        <div className="text-[10px] text-stone-500 truncate mt-0.5" title={tx.itemsSummary}>
-                          {tx.itemsSummary}
-                        </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-stone-200 flex items-center justify-between">
-                        <span className="text-[10px] text-stone-500 uppercase font-bold">Settled</span>
-                        <span className="text-xs font-black text-stone-900 font-mono">
-                          {tx.totalAmount.toFixed(2)} ETB
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="col-span-full py-8 px-6 text-center bg-stone-50 border border-stone-200 rounded-2xl">
-                    <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center mb-2">
-                      <ShoppingBag className="w-5 h-5" />
-                    </div>
-                    <h4 className="text-xs font-bold text-stone-700">
-                      No transactions recorded yet
-                    </h4>
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Wastage &amp; Expenses</div>
+                  <div className="text-lg font-black text-rose-600 mt-0.5 tabular-nums">
+                    {Math.max(0, ((kpis.totalRevenue ?? 0) - (kpis.cogs ?? 0)) - (kpis.netProfit ?? 0)).toFixed(2)}{' '}
+                    <span className="text-xs font-bold text-stone-500">ETB</span>
                   </div>
-                )}
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  Deductions
+                </span>
+              </div>
+
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Avg. Order Value</div>
+                  <div className="text-lg font-black text-stone-900 mt-0.5 tabular-nums">
+                    {(kpis.totalOrdersToday > 0 ? (kpis.totalRevenue ?? 0) / kpis.totalOrdersToday : 0).toFixed(2)}{' '}
+                    <span className="text-xs font-bold text-stone-500">ETB</span>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
+                  Per Ticket
+                </span>
               </div>
             </div>
 
