@@ -1345,7 +1345,7 @@ export function PosView() {
             </button>
           </div>
         ) : appendOrderTarget ? (
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-col gap-2 pt-1">
             <Button
               variant="destructive"
               size="lg"
@@ -1354,7 +1354,7 @@ export function PosView() {
                 handlePlaceOrder(true);
                 if (isMobile) setMobileCartOpen(false);
               }}
-              className="flex-1"
+              className="w-full"
             >
               <span>{loading ? t('waiter_sending', "Firing...") : t('waiter_adding_items', "Append to Bill")}</span>
               <ArrowRight className="w-4 h-4 text-white" />
@@ -1367,6 +1367,7 @@ export function PosView() {
                 setPaymentModalOpen(true);
                 if (isMobile) setMobileCartOpen(false);
               }}
+              className="w-full"
               title="Pay & Settle Tender"
             >
               <CreditCard className="w-4 h-4" />
@@ -1375,7 +1376,7 @@ export function PosView() {
           </div>
         ) : (
           <div className="flex flex-col gap-2 pt-1">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-2">
               <Button
                 variant="destructive"
                 size="lg"
@@ -1384,11 +1385,11 @@ export function PosView() {
                   handlePlaceOrder(true);
                   if (isMobile) setMobileCartOpen(false);
                 }}
-                className="w-full min-w-0 px-2.5 text-xs sm:text-sm bg-amber-600 hover:bg-amber-700 text-white font-black"
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-black"
                 title="Send ticket directly to kitchen display"
               >
                 <Flame className="w-4 h-4 text-white shrink-0" />
-                <span className="truncate">{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
+                <span>{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
               </Button>
 
               <Button
@@ -1399,11 +1400,11 @@ export function PosView() {
                   setPaymentModalOpen(true);
                   if (isMobile) setMobileCartOpen(false);
                 }}
-                className="w-full min-w-0 px-2.5 text-xs sm:text-sm"
+                className="w-full"
                 title="Pay & Settle Tender"
               >
                 <CreditCard className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t('pos_tender', 'Settle Bill')}</span>
+                <span>{t('pos_tender', 'Settle Bill')}</span>
               </Button>
             </div>
 
