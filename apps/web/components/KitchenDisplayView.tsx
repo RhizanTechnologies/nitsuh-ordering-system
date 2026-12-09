@@ -56,6 +56,10 @@ export function KitchenDisplayView() {
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<'LIVE' | 'HISTORY'>('LIVE');
+  const viewModeRef = React.useRef<'LIVE' | 'HISTORY'>('LIVE');
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
   const [orders, setOrders] = useState<any[]>([]);
   const [historyOrders, setHistoryOrders] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -94,7 +98,7 @@ export function KitchenDisplayView() {
 
   const loadActiveOrders = () => {
     setIsRefreshing(true);
-    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY')
+    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
           const kitchenOnly = data.filter((o: any) => (o.items || []).some(isKitchenItem));
@@ -112,7 +116,7 @@ export function KitchenDisplayView() {
 
   const loadHistoryOrders = () => {
     setHistoryLoading(true);
-    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED,CANCELLED&limit=250')
+    return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED,CANCELLED&limit=250', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
           const unique = Array.from(new Map(data.map((o: any) => [o.id, o])).values());
@@ -131,10 +135,14 @@ export function KitchenDisplayView() {
       setTick((t) => t + 1);
     }, 1000);
 
-    // 3-minute automatic fallback refresh to support continuous kitchen operations
+    // 20-second automatic refresh to support continuous kitchen operations
     const autoRefreshInterval = setInterval(() => {
-      loadActiveOrders();
-    }, 3 * 60 * 1000);
+      if (viewModeRef.current === 'HISTORY') {
+        loadHistoryOrders();
+      } else {
+        loadActiveOrders();
+      }
+    }, 20 * 1000);
 
     const socket = getSocket();
 
@@ -479,7 +487,7 @@ export function KitchenDisplayView() {
           </div>
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-black tracking-tight text-stone-900 flex items-center gap-2 truncate">
-              <span className="truncate">{t('kds_title', 'Kitchen Display (KDS)')}</span>
+              <span className="hidden sm:inline truncate">{t('kds_title', 'Kitchen Display (KDS)')}</span>
               <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
                 LIVE
               </span>
@@ -530,21 +538,21 @@ export function KitchenDisplayView() {
           </div>
           )}
 
-          {/* Manual Refresh + Auto 3m Indicator */}
+          {/* Manual Refresh + Auto 20s Indicator */}
           <button
             type="button"
             onClick={() => (viewMode === 'HISTORY' ? loadHistoryOrders() : loadActiveOrders())}
             disabled={isRefreshing || historyLoading}
             title={
               lastRefreshed
-                ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_3m', 'Auto-refresh every 3m')} (${lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
-                : `${t('kds_refresh', 'Refresh Orders')} (${t('kds_auto_3m', 'Auto-refresh 3m')})`
+                ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_20s', 'Auto-refresh every 20s')} (${lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`
+                : `${t('kds_refresh', 'Refresh Orders')} (${t('kds_auto_20s', 'Auto-refresh 20s')})`
             }
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 hover:text-stone-950 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-60 active:scale-95 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${(isRefreshing || historyLoading) ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{t('kds_refresh', 'Refresh')}</span>
-            <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• 3m</span>
+            <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• 20s</span>
           </button>
         </div>
       </div>
