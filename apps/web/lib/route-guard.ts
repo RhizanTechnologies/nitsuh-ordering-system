@@ -98,7 +98,7 @@ export function getDefaultRouteForRole(role?: UserRole | null): string {
     case 'KITCHEN_STOREKEEPER':
       return '/inventory';
     case 'MANAGER':
-      return '/tables';
+      return '/waiter';
     case 'OWNER':
     default:
       return '/dashboard';
