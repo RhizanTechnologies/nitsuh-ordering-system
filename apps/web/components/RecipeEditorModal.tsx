@@ -314,13 +314,13 @@ export function RecipeEditorWorkspace({
               </div>
             </div>
             <div className={`col-span-2 sm:col-span-1 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 border shadow-xs ${
-              marginPercent >= 60 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/70 border-amber-200'
+              marginPercent >= 60 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-stone-50 border-stone-200/90'
             }`}>
               <div className={`text-[11px] font-bold uppercase tracking-wider ${
-                marginPercent >= 60 ? 'text-emerald-800' : 'text-amber-800'
+                marginPercent >= 60 ? 'text-emerald-800' : 'text-stone-500'
               }`}>{t('recipe_gross_margin', 'Gross Margin')}</div>
               <div className={`text-base sm:text-xl font-black mt-1 tabular-nums ${
-                marginPercent >= 60 ? 'text-emerald-800' : 'text-amber-800'
+                marginPercent >= 60 ? 'text-emerald-800' : 'text-stone-900'
               }`}>
                 {marginPercent.toFixed(1)}%{' '}
                 <span className="text-xs font-semibold opacity-80">

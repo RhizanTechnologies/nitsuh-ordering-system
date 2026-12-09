@@ -1703,23 +1703,30 @@ export function InventoryView() {
           });
 
           return (
-            <div className="space-y-4">
-              {/* Recipe Studio Top Banner with Quick Actions */}
-              <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-stone-900 dark:text-white flex items-center gap-2 font-heading">
-                    <ChefHat className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Culinary Recipe Studio & Costing Engine</span>
-                  </h3>
+            <div className="space-y-5 font-sans">
+              {/* Recipe Studio Top Header Card */}
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                    <ChefHat className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-heading font-extrabold text-stone-900 tracking-tight truncate">
+                      Recipe Studio &amp; Portion Costing
+                    </h3>
+                    <p className="text-xs text-stone-500 mt-0.5 truncate">
+                      Manage dish ingredients, batch yields, and real-time margin targets
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-                  <div className="flex items-center gap-2 bg-stone-100 dark:bg-white/[0.04] border border-stone-200 dark:border-white/10 px-2.5 sm:px-3 py-1.5 rounded-2xl text-[11px] sm:text-xs">
-                    <span className="text-stone-600 dark:text-zinc-400">Configured:</span>
-                    <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{itemsWithRecipe.length}</strong>
-                    <span className="text-stone-300 dark:text-zinc-600">|</span>
-                    <span className="text-stone-600 dark:text-zinc-400">Needs Recipe:</span>
-                    <strong className="text-amber-800 dark:text-amber-400 font-bold">{itemsWithoutRecipe.length}</strong>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="flex items-center gap-2.5 bg-stone-50 border border-stone-200 px-3.5 py-2 rounded-2xl text-xs tabular-nums">
+                    <span className="text-stone-500 font-medium">Configured:</span>
+                    <strong className="text-emerald-700 font-black">{itemsWithRecipe.length}</strong>
+                    <span className="text-stone-300">|</span>
+                    <span className="text-stone-500 font-medium">Needs Recipe:</span>
+                    <strong className="text-stone-900 font-black">{itemsWithoutRecipe.length}</strong>
                   </div>
 
                   {isOwnerOrManager && (
@@ -1731,34 +1738,34 @@ export function InventoryView() {
                           openRecipeEditorPage(target.id);
                         }
                       }}
-                      className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
                     >
-                      <Plus className="w-4 h-4 stroke-[3]" />
-                      <span>+ Add / Build Recipe</span>
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      <span>Build Recipe</span>
                     </button>
                   )}
                 </div>
               </div>
 
               {/* Main Grid: Left Dish Picker & Right Recipe Canvas */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
                 {/* Left: Dish Selector with Search & Filter Tabs */}
-                <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider font-heading">
-                      Select Dish ({filteredDishes.length})
+                    <h3 className="text-xs font-bold text-stone-500 uppercase tracking-wider font-heading">
+                      Menu Dishes ({filteredDishes.length})
                     </h3>
                   </div>
 
                   {/* Search Input */}
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-400" />
+                    <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
                     <input
                       type="text"
                       placeholder="Search dishes to configure..."
                       value={recipeDishSearch}
                       onChange={(e) => setRecipeDishSearch(e.target.value)}
-                      className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-xl pl-9 pr-3 py-1.5 text-xs text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                      className="w-full bg-stone-50 focus:bg-white border border-stone-200 rounded-2xl pl-9 pr-3.5 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
                     />
                   </div>
 
@@ -1767,10 +1774,10 @@ export function InventoryView() {
                     <button
                       data-active={recipeDishFilter === 'ALL'}
                       onClick={() => setRecipeDishFilter('ALL')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'ALL'
-                          ? 'bg-emerald-600 text-white font-black'
-                          : 'bg-stone-100 text-stone-600 hover:text-stone-950'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
                       All ({menuItems.length})
@@ -1778,10 +1785,10 @@ export function InventoryView() {
                     <button
                       data-active={recipeDishFilter === 'MISSING'}
                       onClick={() => setRecipeDishFilter('MISSING')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'MISSING'
-                          ? 'bg-emerald-600 text-white font-black'
-                          : 'bg-stone-100 text-stone-600 hover:text-stone-950'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
                       Needs Recipe ({itemsWithoutRecipe.length})
@@ -1789,10 +1796,10 @@ export function InventoryView() {
                     <button
                       data-active={recipeDishFilter === 'CONFIGURED'}
                       onClick={() => setRecipeDishFilter('CONFIGURED')}
-                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition whitespace-nowrap cursor-pointer flex-shrink-0 ${
                         recipeDishFilter === 'CONFIGURED'
-                          ? 'bg-emerald-600 text-white font-black'
-                          : 'bg-stone-100 text-stone-600 hover:text-stone-950'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
                       Configured ({itemsWithRecipe.length})
@@ -1800,9 +1807,9 @@ export function InventoryView() {
                   </div>
 
                   {/* Dish Buttons List */}
-                  <div className="space-y-1.5 max-h-[480px] overflow-y-auto pr-1 no-scrollbar">
+                  <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5 no-scrollbar">
                     {filteredDishes.length === 0 ? (
-                      <div className="text-center py-8 text-xs text-stone-500 dark:text-zinc-500">
+                      <div className="text-center py-10 text-xs text-stone-500">
                         No dishes match your filter
                       </div>
                     ) : (
@@ -1822,20 +1829,24 @@ export function InventoryView() {
                                 setSelectedRecipeItem(item);
                               }
                             }}
-                            className={`w-full p-2.5 sm:p-3 rounded-2xl text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                            className={`w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer border ${
                               isSelected
-                                ? 'bg-emerald-600 text-white font-black shadow-xs'
-                                : 'bg-stone-50 dark:bg-white/[0.02] hover:bg-stone-100 dark:hover:bg-white/[0.05] text-stone-900 dark:text-white border border-stone-200 dark:border-white/5'
+                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                                : 'bg-stone-50/80 hover:bg-stone-100 text-stone-900 border-stone-200/80'
                             }`}
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-bold truncate">{item.name}</div>
-                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                <span className={`text-[10px] font-semibold ${isSelected ? 'text-white/80' : 'text-stone-500 dark:text-zinc-400'}`}>
+                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span className={`text-[11px] font-medium ${isSelected ? 'text-emerald-100' : 'text-stone-500'}`}>
                                   {item.category?.name || 'Dish'}
                                 </span>
                                 {hasRecipe && (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${isSelected ? 'bg-white/20 text-white border border-white/30' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30'}`}>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    isSelected
+                                      ? 'bg-white/20 text-white'
+                                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  }`}>
                                     ✓ {item.recipe.ingredients.length} items
                                   </span>
                                 )}
@@ -1843,7 +1854,7 @@ export function InventoryView() {
                             </div>
 
                             <div className="flex items-center gap-2 flex-shrink-0">
-                              <span className="text-xs font-extrabold">{Number(item.price).toFixed(2)} ETB</span>
+                              <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} ETB</span>
                               {isOwnerOrManager && (
                                 <button
                                   type="button"
@@ -1856,10 +1867,10 @@ export function InventoryView() {
                                       ? 'bg-white text-emerald-700 hover:bg-emerald-50'
                                       : hasRecipe
                                         ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                        : 'bg-amber-500 hover:bg-amber-600 text-white'
+                                        : 'bg-stone-900 hover:bg-stone-800 text-white'
                                   }`}
                                 >
-                                  {hasRecipe ? 'Edit Recipe' : '+ Add Recipe'}
+                                  {hasRecipe ? 'Edit' : '+ Add'}
                                 </button>
                               )}
                             </div>
@@ -1870,21 +1881,21 @@ export function InventoryView() {
                   </div>
                 </div>
 
-                {/* Right 2 cols: Exact Recipe Gram Breakdown (Card Format) */}
-                <div className="lg:col-span-2 bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between">
+                {/* Right 2 cols: Exact Recipe Breakdown */}
+                <div className="lg:col-span-2 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between">
                   {selectedRecipeItem ? (
                     <div>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-4 border-b border-stone-200 dark:border-white/10 gap-3">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-white font-heading break-words">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-5 border-b border-stone-200 gap-3">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <h3 className="text-base sm:text-xl font-heading font-extrabold text-stone-900 tracking-tight break-words">
                             {selectedRecipeItem.name}
                           </h3>
                           {selectedRecipeItem.recipe?.ingredients?.length > 0 ? (
-                            <span className="text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 rounded-full whitespace-nowrap">
+                            <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                               Recipe Configured
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 px-2 py-0.5 rounded-full whitespace-nowrap">
+                            <span className="text-[11px] font-bold bg-stone-100 text-stone-600 border border-stone-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                               No Recipe Set
                             </span>
                           )}
@@ -1892,19 +1903,19 @@ export function InventoryView() {
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap">
                           <div className="text-left sm:text-right">
-                            <div className="text-[10px] sm:text-xs text-stone-500 dark:text-zinc-400 uppercase font-semibold">Selling Price</div>
-                            <div className="text-lg sm:text-xl font-extrabold text-amber-800 dark:text-amber-400">
-                              {Number(selectedRecipeItem.price).toFixed(2)} ETB
+                            <div className="text-[11px] text-stone-500 uppercase tracking-wider font-bold">Selling Price</div>
+                            <div className="text-lg sm:text-xl font-black text-stone-900 tabular-nums">
+                              {Number(selectedRecipeItem.price).toFixed(2)} <span className="text-xs font-bold text-stone-500">ETB</span>
                             </div>
                           </div>
 
                           {isOwnerOrManager && (
                             <button
                               onClick={() => openRecipeEditorPage(selectedRecipeItem.id)}
-                              className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
                             >
                               <Edit3 className="w-3.5 h-3.5 stroke-[2.5]" />
-                              <span>{selectedRecipeItem.recipe?.ingredients?.length > 0 ? 'Edit Recipe Grams' : '+ Add Recipe Now'}</span>
+                              <span>{selectedRecipeItem.recipe?.ingredients?.length > 0 ? 'Edit Recipe' : '+ Add Recipe'}</span>
                             </button>
                           )}
                         </div>
@@ -1912,37 +1923,37 @@ export function InventoryView() {
 
                       {/* Margin Banner - Only Owner sees Gross Profit and Margin % Analysis */}
                       {isOwner ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-6 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 p-3 sm:p-4 rounded-2xl">
-                          <div>
-                            <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-bold uppercase tracking-wider">Portion Food Cost</div>
-                            <div className="text-sm sm:text-base font-extrabold text-[#C11221] break-words">
-                              {selectedRecipeItem.costPerPortion?.toFixed(4) || '0.00'} ETB
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                          <div className="bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl">
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Portion Food Cost</div>
+                            <div className="text-sm sm:text-base font-black text-rose-600 mt-1 tabular-nums break-words">
+                              {selectedRecipeItem.costPerPortion?.toFixed(4) || '0.0000'} <span className="text-xs font-bold text-stone-500">ETB</span>
                             </div>
                           </div>
-                          <div>
-                            <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-bold uppercase tracking-wider">Gross Margin</div>
-                            <div className="text-sm sm:text-base font-extrabold text-amber-800 dark:text-amber-400 break-words">
-                              {selectedRecipeItem.grossProfitEstimate?.toFixed(2) || '0.00'} ETB
+                          <div className="bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl">
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Gross Margin</div>
+                            <div className="text-sm sm:text-base font-black text-stone-900 mt-1 tabular-nums break-words">
+                              {selectedRecipeItem.grossProfitEstimate?.toFixed(2) || '0.00'} <span className="text-xs font-bold text-stone-500">ETB</span>
                             </div>
                           </div>
-                          <div className="col-span-2 sm:col-span-1">
-                            <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-bold uppercase tracking-wider">Target Margin %</div>
-                            <div className="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                          <div className="col-span-2 sm:col-span-1 bg-emerald-50/70 border border-emerald-200 p-3.5 sm:p-4 rounded-2xl">
+                            <div className="text-[11px] text-emerald-800 font-bold uppercase tracking-wider">Target Margin %</div>
+                            <div className="text-sm sm:text-base font-black text-emerald-800 mt-1 tabular-nums">
                               {selectedRecipeItem.marginPercent?.toFixed(1) || 0}%
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <div className="mb-6 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="mb-6 bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-bold uppercase tracking-wider">Standard Production Yield</div>
-                            <div className="text-xs sm:text-sm font-extrabold text-stone-900 dark:text-white mt-0.5">
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Standard Production Yield</div>
+                            <div className="text-xs sm:text-sm font-black text-stone-900 mt-0.5 tabular-nums">
                               {selectedRecipeItem.recipe?.yieldPortions || 1} Portion(s) per recipe batch
                             </div>
                           </div>
                           <div className="text-left sm:text-right">
-                            <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-bold uppercase tracking-wider">Kitchen Section</div>
-                            <div className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase mt-0.5">
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Kitchen Section</div>
+                            <div className="text-xs font-bold text-emerald-700 uppercase mt-0.5">
                               {selectedRecipeItem.prepSection?.replace('_', ' ') || 'HOT KITCHEN'}
                             </div>
                           </div>
@@ -1952,46 +1963,46 @@ export function InventoryView() {
                       {/* Ingredients Requirements (Card Format) */}
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                          <h4 className="text-xs font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider font-heading">
-                            Production Ingredient Requirements ({selectedRecipeItem.recipe?.ingredients?.length || 0} items)
+                          <h4 className="text-xs font-bold text-stone-500 uppercase tracking-wider font-heading">
+                            Ingredient Requirements ({selectedRecipeItem.recipe?.ingredients?.length || 0} items)
                           </h4>
                           {isOwnerOrManager && selectedRecipeItem.recipe?.ingredients?.length > 0 && (
                             <button
                               onClick={() => openRecipeEditorPage(selectedRecipeItem.id)}
-                              className="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                              className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
                               <span>Add More Ingredients</span>
                             </button>
                           )}
                         </div>
 
                         {selectedRecipeItem.isDirectSale ? (
-                          <div className="p-4 sm:p-5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl text-xs text-amber-900 dark:text-amber-300">
+                          <div className="p-4 sm:p-5 bg-emerald-50/60 border border-emerald-200 rounded-2xl text-xs text-emerald-900">
                             This item is a <strong>direct retail sale</strong> (bottled drink). Deducts directly from stock upon sale.
                           </div>
                         ) : selectedRecipeItem.recipe?.ingredients?.length > 0 ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[350px] overflow-y-auto pr-1 no-scrollbar">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-0.5 no-scrollbar">
                             {selectedRecipeItem.recipe.ingredients.map((ri: any) => {
                               const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
                               const lineCost = unitCost * Number(ri.quantity || 0);
                               return (
                                 <div
                                   key={ri.id}
-                                  className="p-3 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/5 hover:border-amber-500/30 rounded-2xl flex items-center justify-between gap-3 shadow-xs"
+                                  className="p-3.5 bg-stone-50/80 border border-stone-200/90 hover:border-emerald-300 rounded-2xl flex items-center justify-between gap-3 transition"
                                 >
                                   <div className="min-w-0 flex-1">
-                                    <div className="font-bold text-xs text-stone-900 dark:text-white truncate">{ri.ingredient?.name}</div>
-                                    <div className="text-[10px] text-stone-500 dark:text-zinc-400 mt-0.5">
+                                    <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{ri.ingredient?.name}</div>
+                                    <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
                                       {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
                                     </div>
                                   </div>
 
-                                  <div className="text-right">
-                                    <div className="text-xs font-black text-amber-800 dark:text-amber-400">
+                                  <div className="text-right tabular-nums shrink-0">
+                                    <div className="text-xs font-black text-emerald-700">
                                       {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
                                     </div>
-                                    <div className="text-[10px] font-bold text-stone-700 dark:text-zinc-300">
+                                    <div className="text-[11px] font-semibold text-stone-600 mt-0.5">
                                       {lineCost.toFixed(4)} ETB
                                     </div>
                                   </div>
@@ -2000,20 +2011,21 @@ export function InventoryView() {
                             })}
                           </div>
                         ) : (
-                          <div className="p-8 bg-stone-50 dark:bg-white/[0.02] rounded-3xl text-center space-y-3 border border-dashed border-stone-300 dark:border-white/10">
-                            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                          <div className="p-8 bg-stone-50/80 rounded-3xl text-center space-y-3 border border-dashed border-stone-200">
+                            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
                               <ChefHat className="w-6 h-6" />
                             </div>
                             <div>
-                              <h4 className="text-sm font-bold text-stone-900 dark:text-white">No recipe configured yet for {selectedRecipeItem.name}</h4>
+                              <h4 className="text-sm font-bold text-stone-900">No recipe configured yet for {selectedRecipeItem.name}</h4>
+                              <p className="text-xs text-stone-500 mt-1">Add ingredients to automatically calculate portion cost and deduct stock.</p>
                             </div>
                             {isOwnerOrManager && (
                               <button
                                 onClick={() => openRecipeEditorPage(selectedRecipeItem.id)}
-                                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5 active:scale-95"
                               >
-                                <Plus className="w-4 h-4 stroke-[3]" />
-                                <span>+ Add Recipe for {selectedRecipeItem.name}</span>
+                                <Plus className="w-4 h-4 stroke-[2.5]" />
+                                <span>Add Recipe for {selectedRecipeItem.name}</span>
                               </button>
                             )}
                           </div>
@@ -2021,7 +2033,7 @@ export function InventoryView() {
                       </div>
                     </div>
                   ) : (
-                    <div className="py-20 text-center text-xs text-stone-500 dark:text-zinc-500">
+                    <div className="py-20 text-center text-xs text-stone-500">
                       Select a dish from the left list to view or add its recipe.
                     </div>
                   )}
