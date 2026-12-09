@@ -48,9 +48,14 @@ export default function RecipeEditorPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-stone-50 dark:bg-[#0D0B0A] p-4 sm:p-6">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div className="h-12 w-56 rounded-2xl bg-stone-200 dark:bg-white/10 animate-pulse" />
+      <div className="flex-1 bg-[#F8F9FA] text-stone-900 font-sans p-4 sm:p-6 lg:p-8">
+        <div className="max-w-5xl mx-auto space-y-5">
+          <div className="h-16 w-full rounded-3xl bg-white border border-stone-200/90 animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="h-24 rounded-3xl bg-white border border-stone-200/90 animate-pulse" />
+            <div className="h-24 rounded-3xl bg-white border border-stone-200/90 animate-pulse" />
+            <div className="h-24 rounded-3xl bg-white border border-stone-200/90 animate-pulse" />
+          </div>
           <CardGridSkeleton variant="list" count={4} gridClassName="grid-cols-1 gap-3" />
         </div>
       </div>
@@ -59,23 +64,23 @@ export default function RecipeEditorPage() {
 
   if (error || !activeItem) {
     return (
-      <div className="min-h-screen bg-stone-50 dark:bg-[#0D0B0A] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-6 text-center space-y-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+      <div className="flex-1 bg-[#F8F9FA] text-stone-900 font-sans flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-md w-full bg-white border border-stone-200/90 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
             <ChefHat className="w-6 h-6" />
           </div>
-          <div className="space-y-1">
-            <h1 className="text-base font-black text-stone-900 dark:text-white">
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-heading font-extrabold text-stone-900">
               {error ? 'Could not load recipe' : 'Dish not found'}
             </h1>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-stone-500 leading-relaxed">
               {error || 'The selected menu item could not be found.'}
             </p>
           </div>
           <button
             type="button"
             onClick={goBackToRecipes}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Recipes</span>
