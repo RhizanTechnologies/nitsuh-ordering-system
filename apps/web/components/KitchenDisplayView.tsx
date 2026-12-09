@@ -8,6 +8,7 @@ import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { compareByOrderNumber } from '@/lib/utils';
 
 // Clean helpers for formatting and high-contrast badges across themes
 const formatOrderNumber = (num: any) => {
@@ -263,9 +264,9 @@ export function KitchenDisplayView() {
     }
   };
 
-  const newOrders = orders.filter((o) => getKitchenStage(o) === 'NEW');
-  const preparingOrders = orders.filter((o) => getKitchenStage(o) === 'PREPARING');
-  const readyOrders = orders.filter((o) => getKitchenStage(o) === 'READY');
+  const newOrders = orders.filter((o) => getKitchenStage(o) === 'NEW').sort(compareByOrderNumber);
+  const preparingOrders = orders.filter((o) => getKitchenStage(o) === 'PREPARING').sort(compareByOrderNumber);
+  const readyOrders = orders.filter((o) => getKitchenStage(o) === 'READY').sort(compareByOrderNumber);
 
   const filteredHistoryOrders = useMemo(() => {
     const toYMD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

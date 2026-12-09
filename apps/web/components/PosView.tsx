@@ -7,6 +7,7 @@ import { playSlipChime } from '@/lib/audio';
 import { TablePlanModal } from '@/components/TablePlanModal';
 import { PaymentModal } from '@/components/PaymentModal';
 import { ReceiptModal } from '@/components/ReceiptModal';
+import { compareByOrderNumber } from '@/lib/utils';
 import { MenuImage } from '@/components/MenuImage';
 import { MenuItemCard } from '@/components/MenuItemCard';
 import { Button, Badge, Card, Input, CardGridSkeleton, StatCardsSkeleton, TopRefreshBar } from '@/components/ui';
@@ -579,28 +580,7 @@ export function PosView() {
     // 4. Other UNPAID
     // 5. PAID & active
     // 6. PAID & COMPLETED
-    return matches.sort((a, b) => {
-      const getPriority = (o: any) => {
-        const isUnpaid = o.paymentStatus !== 'PAID' && o.status !== 'COMPLETED';
-        const isServed = o.status === 'SERVED';
-        const isReady = o.status === 'READY';
-        const isInPrep = ['CONFIRMED', 'IN_PREPARATION'].includes(o.status);
-
-        if (isUnpaid && isServed) return 1;
-        if (isUnpaid && isReady) return 2;
-        if (isUnpaid && isInPrep) return 3;
-        if (isUnpaid) return 4;
-        if (o.status !== 'COMPLETED') return 5;
-        return 6;
-      };
-
-      const pA = getPriority(a);
-      const pB = getPriority(b);
-      if (pA !== pB) return pA - pB;
-
-      // Same priority: newest first
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
+    return matches.sort(compareByOrderNumber);
   }, [dayFilteredOrders, orderFilter, orderSearch]);
 
   // Filtered Incoming Slips (filtered by day & search)

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
+import { compareByOrderNumber } from '@/lib/utils';
 import {
   Coffee,
   Flame,
@@ -231,9 +232,9 @@ export function BaristaDisplayView() {
     }
   };
 
-  const newOrders = orders.filter((o) => getBaristaStage(o) === 'NEW');
-  const preparingOrders = orders.filter((o) => getBaristaStage(o) === 'PREPARING');
-  const readyOrders = orders.filter((o) => getBaristaStage(o) === 'READY');
+  const newOrders = orders.filter((o) => getBaristaStage(o) === 'NEW').sort(compareByOrderNumber);
+  const preparingOrders = orders.filter((o) => getBaristaStage(o) === 'PREPARING').sort(compareByOrderNumber);
+  const readyOrders = orders.filter((o) => getBaristaStage(o) === 'READY').sort(compareByOrderNumber);
 
   const initialTabSetRef = useRef(false);
   useEffect(() => {
