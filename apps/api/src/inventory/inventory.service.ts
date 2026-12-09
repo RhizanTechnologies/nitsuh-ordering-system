@@ -563,33 +563,234 @@ export class InventoryService {
     return updated;
   }
 
-  // 6. Record Kitchen Wastage / Spoilage
+  // 6. Record Wastage / Spoilage (Main Store or Kitchen Store, with Higher-Party Confirmation)
   async recordWastage(
     userId: string,
     ingredientId: string,
     quantity: number,
     reason: string,
+    requestedLocationType?: LocationType,
   ) {
     const qty = Number(quantity);
     if (!Number.isFinite(qty) || qty <= 0) {
       throw new BadRequestException('Wastage quantity must be greater than zero');
     }
 
-    const trimmedReason = (reason || 'Kitchen wastage').trim();
+    const trimmedReason = (reason || 'Wastage').trim();
     const now = Date.now();
     for (const [k, v] of this.recentWastageSubmissions.entries()) {
       if (now - v.timestamp > 5000) this.recentWastageSubmissions.delete(k);
     }
 
-    const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}`;
+    const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}:${requestedLocationType || 'AUTO'}`;
     const existingSubmission = this.recentWastageSubmissions.get(dedupKey);
     if (existingSubmission && now - existingSubmission.timestamp < 5000) {
       return existingSubmission.promise;
     }
 
-    const task = this.executeRecordWastage(userId, ingredientId, qty, trimmedReason);
+    const task = this.submitOrExecuteWastage(userId, ingredientId, qty, trimmedReason, requestedLocationType);
     this.recentWastageSubmissions.set(dedupKey, { timestamp: now, promise: task });
     return task;
+  }
+
+  private resolveWastageLocationForRole(role: string, requested?: LocationType): LocationType {
+    if (role === 'MAIN_STOREKEEPER') return LocationType.MAIN_STORE;
+    if (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF') {
+      return LocationType.KITCHEN_STORE;
+    }
+    return requested === LocationType.MAIN_STORE ? LocationType.MAIN_STORE : LocationType.KITCHEN_STORE;
+  }
+
+  private async submitOrExecuteWastage(
+    userId: string,
+    ingredientId: string,
+    quantity: number,
+    reason: string,
+    requestedLocationType?: LocationType,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Submitting user not found');
+
+    const locationType = this.resolveWastageLocationForRole(user.role, requestedLocationType);
+    const store = await this.prisma.inventoryLocation.findUnique({
+      where: { type: locationType },
+    });
+    if (!store) throw new BadRequestException(`${locationType} store not found`);
+
+    const ingredient = await this.prisma.ingredient.findUnique({
+      where: { id: ingredientId },
+      include: { baseUnit: true },
+    });
+    if (!ingredient) throw new NotFoundException('Ingredient not found');
+
+    const balance = await this.prisma.inventoryBalance.findUnique({
+      where: {
+        locationId_ingredientId: {
+          locationId: store.id,
+          ingredientId,
+        },
+      },
+    });
+    if (!balance || Number(balance.quantity) < quantity) {
+      throw new BadRequestException(
+        `Cannot waste more than current ${locationType === LocationType.MAIN_STORE ? 'main' : 'kitchen'} stock (${balance?.quantity || 0})`,
+      );
+    }
+
+    // Owner submissions are auto-confirmed immediately; Manager requires Owner; Head Chef / Storekeepers require Manager (or Owner)
+    if (user.role === 'OWNER') {
+      const txn = await this.executeRecordWastage(user.id, ingredientId, quantity, reason, locationType);
+      return { status: 'APPROVED', transaction: txn };
+    }
+
+    const requiredApproverRole = user.role === 'MANAGER' ? 'OWNER' : 'MANAGER';
+    const requestLog = await this.prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: 'WASTAGE_PENDING',
+        entityName: 'WASTAGE_REQUEST',
+        entityId: ingredientId,
+        reason,
+        newValue: {
+          status: 'PENDING',
+          ingredientId,
+          ingredientName: ingredient.name,
+          unitSymbol: ingredient.baseUnit?.symbol || '',
+          quantity,
+          locationType,
+          reason,
+          requestedById: user.id,
+          requestedByName: user.name,
+          requestedByRole: user.role,
+          requiredApproverRole,
+        },
+      },
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return {
+      status: 'PENDING',
+      requiredApproverRole,
+      requestId: requestLog.id,
+      locationType,
+    };
+  }
+
+  async getWastageRequests() {
+    const logs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'WASTAGE_REQUEST' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return logs.map((log) => {
+      const val = (log.newValue as Record<string, any>) || {};
+      return {
+        id: log.id,
+        status: val.status || 'PENDING',
+        ingredientId: val.ingredientId || log.entityId,
+        ingredientName: val.ingredientName || 'Unknown',
+        unitSymbol: val.unitSymbol || '',
+        quantity: Number(val.quantity || 0),
+        locationType: val.locationType || LocationType.KITCHEN_STORE,
+        reason: val.reason || log.reason || '',
+        requestedById: val.requestedById || log.userId,
+        requestedByName: val.requestedByName || 'Staff',
+        requestedByRole: val.requestedByRole || '',
+        requiredApproverRole: val.requiredApproverRole || 'MANAGER',
+        reviewedByName: val.reviewedByName || null,
+        reviewedAt: val.reviewedAt || null,
+        createdAt: log.createdAt,
+      };
+    });
+  }
+
+  async confirmWastageRequest(requestId: string, approverUserId: string) {
+    const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+    if (!log || log.entityName !== 'WASTAGE_REQUEST') {
+      throw new NotFoundException('Wastage request not found');
+    }
+    const val = (log.newValue as Record<string, any>) || {};
+    if (val.status !== 'PENDING') {
+      throw new BadRequestException(`Wastage request is already ${val.status}`);
+    }
+
+    const approver = await this.prisma.user.findUnique({ where: { id: approverUserId } });
+    if (!approver || !approver.isActive) {
+      throw new NotFoundException('Approver not found or inactive');
+    }
+    if (approver.id === val.requestedById) {
+      throw new BadRequestException('You cannot confirm your own wastage request');
+    }
+    if (val.requiredApproverRole === 'OWNER' && approver.role !== 'OWNER') {
+      throw new BadRequestException('Only the Owner can confirm Manager wastage requests');
+    }
+    if (val.requiredApproverRole === 'MANAGER' && approver.role !== 'MANAGER' && approver.role !== 'OWNER') {
+      throw new BadRequestException('Only a Manager or Owner can confirm this wastage request');
+    }
+
+    const txn = await this.executeRecordWastage(
+      val.requestedById,
+      val.ingredientId,
+      Number(val.quantity),
+      val.reason || 'Confirmed wastage',
+      (val.locationType as LocationType) || LocationType.KITCHEN_STORE,
+    );
+
+    await this.prisma.auditLog.update({
+      where: { id: requestId },
+      data: {
+        action: 'WASTAGE_APPROVED',
+        newValue: {
+          ...val,
+          status: 'APPROVED',
+          reviewedById: approver.id,
+          reviewedByName: approver.name,
+          reviewedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { status: 'APPROVED', transaction: txn };
+  }
+
+  async rejectWastageRequest(requestId: string, approverUserId: string) {
+    const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+    if (!log || log.entityName !== 'WASTAGE_REQUEST') {
+      throw new NotFoundException('Wastage request not found');
+    }
+    const val = (log.newValue as Record<string, any>) || {};
+    if (val.status !== 'PENDING') {
+      throw new BadRequestException(`Wastage request is already ${val.status}`);
+    }
+
+    const approver = await this.prisma.user.findUnique({ where: { id: approverUserId } });
+    if (!approver || !approver.isActive) {
+      throw new NotFoundException('Approver not found or inactive');
+    }
+    if (val.requiredApproverRole === 'OWNER' && approver.role !== 'OWNER') {
+      throw new BadRequestException('Only the Owner can reject Manager wastage requests');
+    }
+    if (val.requiredApproverRole === 'MANAGER' && approver.role !== 'MANAGER' && approver.role !== 'OWNER') {
+      throw new BadRequestException('Only a Manager or Owner can reject this wastage request');
+    }
+
+    await this.prisma.auditLog.update({
+      where: { id: requestId },
+      data: {
+        action: 'WASTAGE_REJECTED',
+        newValue: {
+          ...val,
+          status: 'REJECTED',
+          reviewedById: approver.id,
+          reviewedByName: approver.name,
+          reviewedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { status: 'REJECTED' };
   }
 
   private async executeRecordWastage(
@@ -597,11 +798,12 @@ export class InventoryService {
     ingredientId: string,
     quantity: number,
     reason: string,
+    locationType: LocationType = LocationType.KITCHEN_STORE,
   ) {
-    const kitchenStore = await this.prisma.inventoryLocation.findUnique({
-      where: { type: LocationType.KITCHEN_STORE },
+    const store = await this.prisma.inventoryLocation.findUnique({
+      where: { type: locationType },
     });
-    if (!kitchenStore) throw new BadRequestException('Kitchen store not found');
+    if (!store) throw new BadRequestException(`${locationType} store not found`);
 
     const ingredient = await this.prisma.ingredient.findUnique({
       where: { id: ingredientId },
@@ -619,14 +821,16 @@ export class InventoryService {
       const balance = await tx.inventoryBalance.findUnique({
         where: {
           locationId_ingredientId: {
-            locationId: kitchenStore.id,
+            locationId: store.id,
             ingredientId,
           },
         },
       });
 
       if (!balance || Number(balance.quantity) < quantity) {
-        throw new BadRequestException(`Cannot waste more than current kitchen stock (${balance?.quantity || 0})`);
+        throw new BadRequestException(
+          `Cannot waste more than current ${locationType === LocationType.MAIN_STORE ? 'main' : 'kitchen'} stock (${balance?.quantity || 0})`,
+        );
       }
 
       await tx.inventoryBalance.update({
@@ -640,7 +844,7 @@ export class InventoryService {
       return tx.inventoryTransaction.create({
         data: {
           transactionType: InventoryTransactionType.WASTAGE,
-          sourceLocationId: kitchenStore.id,
+          sourceLocationId: store.id,
           ingredientId,
           quantity,
           unitCost,
@@ -652,7 +856,7 @@ export class InventoryService {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
-    await this.checkAndEmitLowStockAlert(ingredientId, LocationType.KITCHEN_STORE);
+    await this.checkAndEmitLowStockAlert(ingredientId, locationType);
     return txn;
   }
 

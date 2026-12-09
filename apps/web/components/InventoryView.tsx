@@ -35,7 +35,8 @@ import {
   Search,
   Filter,
   Layers,
-  Scale
+  Scale,
+  ChevronDown
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
@@ -170,6 +171,9 @@ export function InventoryView() {
 
   // Wastage form state (Supports multi-item batch selection with synchronous double-submit lock)
   const [wasteQuantities, setWasteQuantities] = useState<Record<string, string>>({});
+  const [wasteLocation, setWasteLocation] = useState<'MAIN_STORE' | 'KITCHEN_STORE'>('KITCHEN_STORE');
+  const [wastageRequests, setWastageRequests] = useState<any[]>([]);
+  const [reviewingWastageId, setReviewingWastageId] = useState<string | null>(null);
   const [wasteSearch, setWasteSearch] = useState('');
   const [wasteReason, setWasteReason] = useState('Spoilage / Expired');
   const [customWasteReason, setCustomWasteReason] = useState('');
@@ -223,6 +227,7 @@ export function InventoryView() {
       fetchApi('/inventory/suppliers').then(setSuppliers).catch(() => {}),
       fetchApi('/inventory/ingredients').then((ings) => setRawIngredients(ings || [])).catch(() => {}),
       fetchApi('/inventory/units').then((u) => setUnits(u || [])).catch(() => {}),
+      fetchApi('/inventory/wastage/requests').then((reqs) => setWastageRequests(Array.isArray(reqs) ? reqs : [])).catch(() => {}),
       fetchApi('/menu/items')
         .then((items) => {
           setMenuItems(items || []);
@@ -602,20 +607,34 @@ export function InventoryView() {
           ? customWasteReason.trim() || 'Other wastage'
           : wasteReason;
 
+      const targetLocation =
+        currentUser?.role === 'MAIN_STOREKEEPER'
+          ? 'MAIN_STORE'
+          : isHeadChefOnly || currentUser?.role === 'KITCHEN_STOREKEEPER'
+            ? 'KITCHEN_STORE'
+            : wasteLocation;
+
+      let lastRes: any = null;
       for (const [ingredientId, quantityStr] of activeEntries) {
-        await fetchApi('/inventory/wastage', {
+        lastRes = await fetchApi('/inventory/wastage', {
           method: 'POST',
           body: JSON.stringify({
             userId: currentUser.id || 'k01-storekeeper',
             ingredientId,
             quantity: parseFloat(quantityStr),
             reason: finalReason,
+            locationType: targetLocation,
           }),
         });
       }
 
       setWasteQuantities({});
-      showToast(`Successfully recorded wastage for ${activeEntries.length} item(s)!`, 'success');
+      if (lastRes?.status === 'PENDING') {
+        const approverLabel = lastRes.requiredApproverRole === 'OWNER' ? 'Owner' : 'Manager';
+        showToast(`Wastage submitted (${activeEntries.length} item(s)) — awaiting ${approverLabel} confirmation.`, 'success');
+      } else {
+        showToast(`Successfully recorded wastage for ${activeEntries.length} item(s)!`, 'success');
+      }
       setWasteSuccess(true);
       setTimeout(() => setWasteSuccess(false), 3000);
       loadData();
@@ -1728,22 +1747,6 @@ export function InventoryView() {
                     <span className="text-stone-500 font-medium">Needs Recipe:</span>
                     <strong className="text-stone-900 font-black">{itemsWithoutRecipe.length}</strong>
                   </div>
-
-                  {isOwnerOrManager && (
-                    <button
-                      onClick={() => {
-                        const target = selectedRecipeItem || itemsWithoutRecipe[0] || menuItems[0];
-                        if (target) {
-                          setSelectedRecipeItem(target);
-                          openRecipeEditorPage(target.id);
-                        }
-                      }}
-                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
-                    >
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                      <span>Build Recipe</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -1807,7 +1810,7 @@ export function InventoryView() {
                   </div>
 
                   {/* Dish Buttons List */}
-                  <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5 no-scrollbar">
+                  <div className="space-y-2 lg:max-h-[540px] lg:overflow-y-auto pr-0.5 no-scrollbar">
                     {filteredDishes.length === 0 ? (
                       <div className="text-center py-10 text-xs text-stone-500">
                         No dishes match your filter
@@ -1816,64 +1819,170 @@ export function InventoryView() {
                       filteredDishes.map((item) => {
                         const hasRecipe = (item.recipe?.ingredients?.length || 0) > 0;
                         const isSelected = selectedRecipeItem?.id === item.id;
+                        const toggleSelect = () =>
+                          setSelectedRecipeItem((prev: any) => (prev?.id === item.id ? null : item));
 
                         return (
-                          <div
-                            key={item.id}
-                            onClick={() => setSelectedRecipeItem(item)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                setSelectedRecipeItem(item);
-                              }
-                            }}
-                            className={`w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer border ${
-                              isSelected
-                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
-                                : 'bg-stone-50/80 hover:bg-stone-100 text-stone-900 border-stone-200/80'
-                            }`}
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold truncate">{item.name}</div>
-                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                <span className={`text-[11px] font-medium ${isSelected ? 'text-emerald-100' : 'text-stone-500'}`}>
-                                  {item.category?.name || 'Dish'}
-                                </span>
-                                {hasRecipe && (
-                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                    isSelected
-                                      ? 'bg-white/20 text-white'
-                                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  }`}>
-                                    ✓ {item.recipe.ingredients.length} items
+                          <div key={item.id} className="space-y-1.5">
+                            <div
+                              onClick={toggleSelect}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  toggleSelect();
+                                }
+                              }}
+                              className={`w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer border ${
+                                isSelected
+                                  ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                                  : 'bg-stone-50/80 hover:bg-stone-100 text-stone-900 border-stone-200/80'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold truncate">{item.name}</div>
+                                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                  <span className={`text-[11px] font-medium ${isSelected ? 'text-emerald-100' : 'text-stone-500'}`}>
+                                    {item.category?.name || 'Dish'}
                                   </span>
+                                  {hasRecipe && (
+                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      isSelected
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    }`}>
+                                      ✓ {item.recipe.ingredients.length} items
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 flex-shrink-0">
+                                <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} ETB</span>
+                                {isOwnerOrManager && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRecipeEditorPage(item.id);
+                                    }}
+                                    className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer active:scale-95 whitespace-nowrap ${
+                                      isSelected
+                                        ? 'bg-white text-emerald-700 hover:bg-emerald-50'
+                                        : hasRecipe
+                                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                          : 'bg-stone-900 hover:bg-stone-800 text-white'
+                                    }`}
+                                  >
+                                    {hasRecipe ? 'Edit' : '+ Add'}
+                                  </button>
                                 )}
+                                <ChevronDown
+                                  className={`lg:hidden w-4 h-4 transition-transform duration-200 ${
+                                    isSelected ? 'rotate-180 text-white' : 'text-stone-400'
+                                  }`}
+                                />
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 flex-shrink-0">
-                              <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} ETB</span>
-                              {isOwnerOrManager && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openRecipeEditorPage(item.id);
-                                  }}
-                                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer active:scale-95 whitespace-nowrap ${
-                                    isSelected
-                                      ? 'bg-white text-emerald-700 hover:bg-emerald-50'
-                                      : hasRecipe
-                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                        : 'bg-stone-900 hover:bg-stone-800 text-white'
-                                  }`}
-                                >
-                                  {hasRecipe ? 'Edit' : '+ Add'}
-                                </button>
-                              )}
-                            </div>
+                            {/* Mobile Inline Accordion Dropdown (One Active At A Time) */}
+                            {isSelected && (
+                              <div className="lg:hidden bg-stone-50 border border-stone-200 rounded-2xl p-3.5 space-y-3.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-200">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    {hasRecipe ? (
+                                      <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                                        Recipe Configured
+                                      </span>
+                                    ) : (
+                                      <span className="text-[11px] font-bold bg-white text-stone-600 border border-stone-200 px-2.5 py-0.5 rounded-full">
+                                        No Recipe Set
+                                      </span>
+                                    )}
+                                  </div>
+                                  {isOwnerOrManager && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openRecipeEditorPage(item.id)}
+                                      className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                      <span>{hasRecipe ? 'Edit Recipe' : '+ Add Recipe'}</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                {isOwner ? (
+                                  <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                                    <div className="bg-white border border-stone-200 p-2.5 rounded-xl">
+                                      <div className="text-[10px] text-stone-500 font-bold uppercase">Cost</div>
+                                      <div className="text-xs font-black text-rose-600 mt-0.5">
+                                        {item.costPerPortion?.toFixed(2) || '0.00'} ETB
+                                      </div>
+                                    </div>
+                                    <div className="bg-white border border-stone-200 p-2.5 rounded-xl">
+                                      <div className="text-[10px] text-stone-500 font-bold uppercase">Profit</div>
+                                      <div className="text-xs font-black text-stone-900 mt-0.5">
+                                        {item.grossProfitEstimate?.toFixed(2) || '0.00'} ETB
+                                      </div>
+                                    </div>
+                                    <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+                                      <div className="text-[10px] text-emerald-800 font-bold uppercase">Margin</div>
+                                      <div className="text-xs font-black text-emerald-800 mt-0.5">
+                                        {item.marginPercent?.toFixed(1) || 0}%
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="bg-white border border-stone-200 p-2.5 rounded-xl flex items-center justify-between text-xs">
+                                    <span className="text-stone-500 font-semibold">Yield: <strong className="text-stone-900">{item.recipe?.yieldPortions || 1} portion(s)</strong></span>
+                                    <span className="font-bold text-emerald-700 uppercase">{item.prepSection?.replace('_', ' ') || 'HOT KITCHEN'}</span>
+                                  </div>
+                                )}
+
+                                {item.isDirectSale ? (
+                                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-emerald-900">
+                                    Direct retail sale item — deducts directly from stock upon sale.
+                                  </div>
+                                ) : hasRecipe ? (
+                                  <div className="space-y-2">
+                                    <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
+                                      Ingredients ({item.recipe.ingredients.length})
+                                    </div>
+                                    {item.recipe.ingredients.map((ri: any) => {
+                                      const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
+                                      const lineCost = unitCost * Number(ri.quantity || 0);
+                                      return (
+                                        <div
+                                          key={ri.id}
+                                          className="p-2.5 bg-white border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs"
+                                        >
+                                          <div className="min-w-0 flex-1">
+                                            <div className="font-bold text-stone-900 truncate">{ri.ingredient?.name}</div>
+                                            <div className="text-[10px] text-stone-500 tabular-nums">
+                                              {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                            </div>
+                                          </div>
+                                          <div className="text-right tabular-nums shrink-0">
+                                            <div className="font-black text-emerald-700">
+                                              {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                            </div>
+                                            <div className="text-[10px] font-semibold text-stone-600">
+                                              {lineCost.toFixed(2)} ETB
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="p-4 bg-white border border-dashed border-stone-200 rounded-xl text-center text-xs text-stone-500">
+                                    No ingredients configured yet for {item.name}.
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })
@@ -1881,8 +1990,8 @@ export function InventoryView() {
                   </div>
                 </div>
 
-                {/* Right 2 cols: Exact Recipe Breakdown */}
-                <div className="lg:col-span-2 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between">
+                {/* Right 2 cols: Exact Recipe Breakdown (Desktop) */}
+                <div className="hidden lg:flex lg:col-span-2 bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs flex-col justify-between">
                   {selectedRecipeItem ? (
                     <div>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-5 border-b border-stone-200 gap-3">
@@ -2108,17 +2217,165 @@ export function InventoryView() {
           </div>
         )}
 
-        {/* TAB 5: KITCHEN WASTAGE LOGGER (MULTI-ITEM BATCH SELECTION) */}
-        {activeTab === 'wastage' && (
-          <div className="max-w-3xl mx-auto bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-4 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10 gap-2">
-              <div>
-                <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">
-                  Record Kitchen Wastage & Spoilage
-                </h3>
+        {/* TAB 5: WASTAGE LOGGER (MAIN & KITCHEN, ROLE-BASED + HIGHER-PARTY CONFIRMATION) */}
+        {activeTab === 'wastage' && (() => {
+          const isMainOnlyRole = currentUser?.role === 'MAIN_STOREKEEPER';
+          const isKitchenOnlyRole =
+            isHeadChefOnly ||
+            currentUser?.role === 'KITCHEN_STOREKEEPER' ||
+            currentUser?.role === 'KITCHEN_STAFF';
+          const effectiveWasteLocation: 'MAIN_STORE' | 'KITCHEN_STORE' = isMainOnlyRole
+            ? 'MAIN_STORE'
+            : isKitchenOnlyRole
+              ? 'KITCHEN_STORE'
+              : wasteLocation;
+
+          const activeLocationObj = locations.find((l) => l.type === effectiveWasteLocation);
+          const activeBalances = activeLocationObj?.balances || [];
+          const pendingRequests = wastageRequests.filter((r) => r.status === 'PENDING');
+
+          const handleReviewWastage = async (requestId: string, action: 'confirm' | 'reject') => {
+            setReviewingWastageId(requestId);
+            try {
+              await fetchApi(`/inventory/wastage/${requestId}/${action}`, {
+                method: 'POST',
+                body: JSON.stringify({ userId: currentUser?.id }),
+              });
+              showToast(
+                action === 'confirm' ? 'Wastage confirmed and stock updated.' : 'Wastage request rejected.',
+                'success',
+              );
+              loadData();
+            } catch (err: any) {
+              showToast(err?.message || `Failed to ${action} wastage`, 'error');
+            } finally {
+              setReviewingWastageId(null);
+            }
+          };
+
+          return (
+          <div className="max-w-3xl mx-auto space-y-5">
+            {pendingRequests.length > 0 && (
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black text-stone-900 font-heading flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <span>Pending Wastage Confirmations ({pendingRequests.length})</span>
+                  </h3>
+                </div>
+                <div className="space-y-2.5">
+                  {pendingRequests.map((req) => {
+                    const canApprove =
+                      req.requestedById !== currentUser?.id &&
+                      ((req.requiredApproverRole === 'OWNER' && currentUser?.role === 'OWNER') ||
+                        (req.requiredApproverRole === 'MANAGER' &&
+                          (currentUser?.role === 'MANAGER' || currentUser?.role === 'OWNER')));
+                    const isReviewing = reviewingWastageId === req.id;
+
+                    return (
+                      <div
+                        key={req.id}
+                        className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-xs sm:text-sm text-stone-900">{req.ingredientName}</span>
+                            <span className="text-xs font-black text-rose-600 tabular-nums">
+                              -{req.quantity} {req.unitSymbol}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-700">
+                              {req.locationType === 'MAIN_STORE' ? 'Main Store' : 'Kitchen Store'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-stone-500">
+                            By <strong className="text-stone-700">{req.requestedByName}</strong> ({req.requestedByRole?.replace(/_/g, ' ')}) • Reason: {req.reason}
+                          </div>
+                          <div className="text-[10px] font-bold text-emerald-700">
+                            Requires {req.requiredApproverRole === 'OWNER' ? 'Owner' : 'Manager'} confirmation
+                          </div>
+                        </div>
+
+                        {canApprove && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isReviewing}
+                              onClick={() => handleReviewWastage(req.id, 'reject')}
+                              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 hover:border-rose-200 text-rose-600 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isReviewing}
+                              onClick={() => handleReviewWastage(req.id, 'confirm')}
+                              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                            >
+                              {isReviewing ? 'Processing...' : 'Confirm'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="text-xs text-stone-500 dark:text-zinc-400">
-                {Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0).length} ingredient(s) selected
+            )}
+
+          <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-3">
+              <div>
+                <h3 className="text-base font-bold text-stone-900 font-heading">
+                  Record Wastage &amp; Spoilage
+                </h3>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  {currentUser?.role === 'OWNER'
+                    ? 'Owner submissions update stock immediately.'
+                    : currentUser?.role === 'MANAGER'
+                      ? 'Manager submissions require Owner confirmation.'
+                      : 'Submissions require Manager confirmation before stock is deducted.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {!isMainOnlyRole && !isKitchenOnlyRole ? (
+                  <div className="flex items-center bg-stone-100 border border-stone-200 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWasteLocation('KITCHEN_STORE');
+                        setWasteQuantities({});
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        effectiveWasteLocation === 'KITCHEN_STORE'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Kitchen Store
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWasteLocation('MAIN_STORE');
+                        setWasteQuantities({});
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        effectiveWasteLocation === 'MAIN_STORE'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Main Store
+                    </button>
+                  </div>
+                ) : (
+                  <span className="px-3 py-1 rounded-xl bg-stone-100 border border-stone-200 text-xs font-bold text-stone-700">
+                    {effectiveWasteLocation === 'MAIN_STORE' ? 'Main Store' : 'Kitchen Store'}
+                  </span>
+                )}
+                <div className="text-xs text-stone-500">
+                  {Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0).length} selected
+                </div>
               </div>
             </div>
 
@@ -2143,7 +2400,7 @@ export function InventoryView() {
 
               {/* Ingredients List with Number Inputs */}
               <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1 no-scrollbar border border-stone-200 dark:border-white/10 rounded-2xl p-2 bg-stone-50/50 dark:bg-black/20">
-                {kitchenStoreLoc?.balances?.filter((b: any) =>
+                {activeBalances.filter((b: any) =>
                   !wasteSearch ||
                   b.ingredient.name.toLowerCase().includes(wasteSearch.toLowerCase()) ||
                   (b.ingredient.category && b.ingredient.category.toLowerCase().includes(wasteSearch.toLowerCase()))
@@ -2297,7 +2554,9 @@ export function InventoryView() {
               </div>
             </form>
           </div>
-        )}
+          </div>
+          );
+        })()}
 
         {/* TAB 6: IMMUTABLE AUDIT LEDGER (CARD FORMAT) */}
         {activeTab === 'ledger' && (() => {

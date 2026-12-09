@@ -117,9 +117,31 @@ export class InventoryController {
       ingredientId: string;
       quantity: number;
       reason: string;
+      locationType?: LocationType;
     },
   ) {
-    return this.inventoryService.recordWastage(body.userId, body.ingredientId, body.quantity, body.reason);
+    return this.inventoryService.recordWastage(
+      body.userId,
+      body.ingredientId,
+      body.quantity,
+      body.reason,
+      body.locationType,
+    );
+  }
+
+  @Get('wastage/requests')
+  async getWastageRequests() {
+    return this.inventoryService.getWastageRequests();
+  }
+
+  @Post('wastage/:id/confirm')
+  async confirmWastageRequest(@Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.confirmWastageRequest(id, body.userId);
+  }
+
+  @Post('wastage/:id/reject')
+  async rejectWastageRequest(@Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.rejectWastageRequest(id, body.userId);
   }
 
   @Get('ledger')
