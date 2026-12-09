@@ -1079,6 +1079,7 @@ export class OrdersService {
       );
 
     let deductedAny = false;
+    const touchedIngredientIds = new Set<string>();
 
     await this.prisma.$transaction(async (tx) => {
       for (const itm of order.items) {
@@ -1211,6 +1212,7 @@ export class OrdersService {
         }
 
         const decrementKitchenBalance = async (ingredientId: string, qty: number) => {
+          touchedIngredientIds.add(ingredientId);
           const existingBal = await tx.inventoryBalance.findUnique({
             where: {
               locationId_ingredientId: {
@@ -1292,6 +1294,33 @@ export class OrdersService {
 
     if (deductedAny) {
       this.eventsGateway.broadcastInventoryUpdated();
+
+      if (touchedIngredientIds.size > 0) {
+        const updatedBalances = await this.prisma.inventoryBalance.findMany({
+          where: {
+            locationId: kitchenStore.id,
+            ingredientId: { in: Array.from(touchedIngredientIds) },
+          },
+          include: {
+            ingredient: { include: { baseUnit: true } },
+            location: true,
+          },
+        });
+        for (const bal of updatedBalances) {
+          const threshold = Number(bal.ingredient.reorderThresholdKitchen);
+          const currentQty = Number(bal.quantity);
+          if (threshold > 0 && currentQty <= threshold) {
+            this.eventsGateway.broadcastStockAlert({
+              ingredientId: bal.ingredientId,
+              itemName: bal.ingredient.name,
+              currentStock: currentQty,
+              minThreshold: threshold,
+              unit: bal.ingredient.baseUnit?.symbol || '',
+              locationName: bal.location.name,
+            });
+          }
+        }
+      }
     }
   }
 

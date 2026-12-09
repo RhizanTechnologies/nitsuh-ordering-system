@@ -126,7 +126,7 @@ export function BaristaDisplayView() {
         (itm: any) => itm.status !== 'CANCELLED' && itm.menuItem?.prepSection === 'BAR_COFFEE',
       );
 
-    socket.on('order.confirmed', (newOrder: any) => {
+    const handleOrderConfirmed = (newOrder: any) => {
       if (!hasBaristaItems(newOrder)) return;
       setOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
       try {
@@ -134,9 +134,9 @@ export function BaristaDisplayView() {
       } catch {
         setAudioPrompt(true);
       }
-    });
+    };
 
-    socket.on('order.updated', (updatedOrder: any) => {
+    const handleOrderUpdated = (updatedOrder: any) => {
       if (!hasBaristaItems(updatedOrder) || ['SERVED', 'COMPLETED', 'CANCELLED'].includes(updatedOrder.status)) {
         setOrders((prev) => prev.filter((o) => o.id !== updatedOrder.id));
         return;
@@ -147,22 +147,26 @@ export function BaristaDisplayView() {
           ? prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
           : [updatedOrder, ...prev];
       });
-    });
+    };
 
-    socket.on('order.status_changed', (updatedOrder: any) => {
+    const handleOrderStatusChanged = (updatedOrder: any) => {
       if (['SERVED', 'COMPLETED', 'CANCELLED'].includes(updatedOrder.status)) {
         setOrders((prev) => prev.filter((o) => o.id !== updatedOrder.id));
       } else if (hasBaristaItems(updatedOrder)) {
         setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
       }
-    });
+    };
+
+    socket.on('order:confirmed', handleOrderConfirmed);
+    socket.on('order:updated', handleOrderUpdated);
+    socket.on('order:status_changed', handleOrderStatusChanged);
 
     return () => {
       clearInterval(timerInterval);
       clearInterval(autoRefreshInterval);
-      socket.off('order.confirmed');
-      socket.off('order.updated');
-      socket.off('order.status_changed');
+      socket.off('order:confirmed', handleOrderConfirmed);
+      socket.off('order:updated', handleOrderUpdated);
+      socket.off('order:status_changed', handleOrderStatusChanged);
     };
   }, []);
 

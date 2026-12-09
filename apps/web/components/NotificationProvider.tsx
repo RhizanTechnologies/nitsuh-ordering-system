@@ -24,23 +24,36 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const isCashier = role === 'CASHIER';
     const isOwnerOrManager = role === 'OWNER' || role === 'MANAGER';
 
-    // A. KITCHEN ORDER READY (Alert Waiter & Cashier & Manager/Owner)
+    // Helper: inspect order item prep sections (fallback true if items not populated)
+    const hasBaristaItems = (order: any) =>
+      !Array.isArray(order?.items) ||
+      order.items.length === 0 ||
+      order.items.some((itm: any) => itm.status !== 'CANCELLED' && itm.menuItem?.prepSection === 'BAR_COFFEE');
+
+    const hasKitchenItems = (order: any) =>
+      !Array.isArray(order?.items) ||
+      order.items.length === 0 ||
+      order.items.some((itm: any) => itm.status !== 'CANCELLED' && itm.menuItem?.prepSection !== 'BAR_COFFEE');
+
+    // A. KITCHEN / BARISTA ORDER READY (Alert Waiter, Cashier, Manager & Owner)
     const handleOrderReady = (order: any) => {
+      if (!(isWaiter || isCashier || isOwnerOrManager)) return;
       const orderNum = order?.orderNumber ? `#${String(order.orderNumber).replace(/^#+/, '')}` : 'Order';
       const tbl = order?.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway';
 
       dispatchNotification({
         type: 'ORDER_READY',
         title: `Order Ready for Pickup!`,
-        message: `${orderNum} for ${tbl} is marked READY in the kitchen.`,
-        url: isWaiter ? '/waiter' : isKitchen ? '/kds' : '/pos',
+        message: `${orderNum} for ${tbl} is marked READY.`,
+        url: isWaiter ? '/waiter' : '/pos',
         orderNumber: orderNum,
         tableNumber: tbl,
       });
     };
 
-    // B. NEW WAITER ORDER NOTE (Alert Cashier & Kitchen & Manager/Owner)
+    // B. NEW WAITER ORDER NOTE (Alert Cashier, Manager & Owner)
     const handleNewOrderNote = (orderNote: any) => {
+      if (!(isCashier || isOwnerOrManager)) return;
       const orderNum = orderNote?.orderNumber ? `#${String(orderNote.orderNumber).replace(/^#+/, '')}` : 'Draft Note';
       const tbl = orderNote?.tableNumber ? `Table ${orderNote.tableNumber}` : 'Dining';
 
@@ -48,89 +61,114 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         type: 'WAITER_NOTE',
         title: `New Waiter Slip Submitted`,
         message: `${orderNum} (${tbl}) received from Waiter. Ready for cashier review.`,
-        url: isCashier ? '/pos' : isWaiter ? '/waiter' : '/pos',
+        url: '/pos',
         orderNumber: orderNum,
         tableNumber: tbl,
       });
     };
 
-    // C. ORDER CONFIRMED (Alert Kitchen & Waiter)
+    // C. ORDER CONFIRMED (Alert matching Kitchen/Barista station, Waiter, Manager & Owner)
     const handleOrderConfirmed = (order: any) => {
+      const shouldNotifyKitchen = isKitchen && hasKitchenItems(order);
+      const shouldNotifyBarista = isBarista && hasBaristaItems(order);
+      if (!(shouldNotifyKitchen || shouldNotifyBarista || isWaiter || isOwnerOrManager)) return;
+
       const orderNum = order?.orderNumber ? `#${String(order.orderNumber).replace(/^#+/, '')}` : 'Order';
       const tbl = order?.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway';
 
-      // Only notify kitchen if they are on duty, or notify waiter if relevant
-      if (isKitchen || isBarista || isWaiter || isOwnerOrManager) {
-        dispatchNotification({
-          type: 'ORDER_CREATED',
-          title: `Order Confirmed & Sent to Kitchen`,
-          message: `${orderNum} (${tbl}) is now queued for preparation.`,
-          url: isBarista ? '/barista' : isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
-          orderNumber: orderNum,
-          tableNumber: tbl,
-        });
-      }
+      dispatchNotification({
+        type: 'ORDER_CREATED',
+        title: `Order Confirmed & Sent to Kitchen`,
+        message: `${orderNum} (${tbl}) is now queued for preparation.`,
+        url: isBarista ? '/barista' : isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
+        orderNumber: orderNum,
+        tableNumber: tbl,
+      });
     };
 
-    // D. ORDER STATUS CHANGED (Preparing, Cancelled, Completed)
+    // D. ORDER STATUS CHANGED (In Preparation, Served, Cancelled)
     const handleStatusChanged = (order: any) => {
       if (!order?.status) return;
       const orderNum = order?.orderNumber ? `#${String(order.orderNumber).replace(/^#+/, '')}` : 'Order';
+      const tbl = order?.tableNumber ? `Table ${order.tableNumber}` : 'Takeaway';
 
-      if (order.status === 'PREPARING') {
+      if (order.status === 'IN_PREPARATION') {
         if (isWaiter) {
           dispatchNotification({
             type: 'STATUS_UPDATE',
-            title: `Order Now Cooking`,
-            message: `${orderNum} is now being actively prepared by the kitchen team.`,
+            title: `Order Now Preparing`,
+            message: `${orderNum} (${tbl}) is now being prepared.`,
             url: '/waiter',
             orderNumber: orderNum,
+            tableNumber: tbl,
+          });
+        }
+      } else if (order.status === 'SERVED') {
+        if (isCashier || isOwnerOrManager) {
+          dispatchNotification({
+            type: 'STATUS_UPDATE',
+            title: `Order Served`,
+            message: `${orderNum} (${tbl}) has been served to the customer.`,
+            url: '/pos',
+            orderNumber: orderNum,
+            tableNumber: tbl,
           });
         }
       } else if (order.status === 'CANCELLED') {
-        dispatchNotification({
-          type: 'STATUS_UPDATE',
-          title: `Order Cancelled`,
-          message: `${orderNum} was cancelled.`,
-          url: isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
-          orderNumber: orderNum,
-        });
+        const shouldNotifyKitchen = isKitchen && hasKitchenItems(order);
+        const shouldNotifyBarista = isBarista && hasBaristaItems(order);
+        if (shouldNotifyKitchen || shouldNotifyBarista || isWaiter || isCashier || isOwnerOrManager) {
+          dispatchNotification({
+            type: 'STATUS_UPDATE',
+            title: `Order Cancelled`,
+            message: `${orderNum} (${tbl}) was cancelled.`,
+            url: isBarista ? '/barista' : isKitchen ? '/kds' : isWaiter ? '/waiter' : '/pos',
+            orderNumber: orderNum,
+            tableNumber: tbl,
+          });
+        }
       }
     };
 
-    // E. STOCK LOW ALERT (Alert Owner, Manager, Inventory Staff)
+    // E. STOCK LOW ALERT (Alert Owner, Manager, Storekeepers & Kitchen)
     const handleStockLowAlert = (alert: any) => {
+      if (!(isOwnerOrManager || isStorekeeper || isKitchen)) return;
       const itemName = alert?.itemName || alert?.name || 'Stock item';
       const currentQty = alert?.currentStock ?? alert?.quantity ?? 'Low';
       const unit = alert?.unit || '';
+      const loc = alert?.locationName ? ` (${alert.locationName})` : '';
 
-      if (isOwnerOrManager || isStorekeeper || isKitchen) {
-        dispatchNotification({
-          type: 'STOCK_ALERT',
-          title: `Low Stock Warning!`,
-          message: `${itemName} has reached critical threshold (${currentQty} ${unit} remaining).`,
-          url: '/inventory',
-        });
-      }
+      dispatchNotification({
+        type: 'STOCK_ALERT',
+        title: `Low Stock Warning!`,
+        message: `${itemName}${loc} has reached low threshold (${currentQty} ${unit} remaining).`,
+        url: '/inventory',
+      });
     };
 
-    // F. STOCK TRANSFER DISPATCHED OR RECEIVED
+    // F. STOCK TRANSFER DISPATCHED OR RECEIVED (Alert Owner, Manager, Storekeepers & Kitchen)
     const handleTransferUpdated = (transfer: any) => {
-      if (isOwnerOrManager || isStorekeeper || isKitchen) {
-        const status = transfer?.status || 'UPDATED';
-        dispatchNotification({
-          type: 'TRANSFER_ALERT',
-          title: `Inventory Transfer ${status}`,
-          message: `Stock transfer #${transfer?.id?.slice(0, 6) || ''} is now marked ${status}.`,
-          url: '/inventory',
-        });
-      }
+      if (!(isOwnerOrManager || isStorekeeper || isKitchen)) return;
+      const status = String(transfer?.status || 'UPDATED').toUpperCase();
+      const statusLabel =
+        status === 'PENDING'
+          ? 'Requested'
+          : status === 'DISPATCHED'
+            ? 'Dispatched'
+            : status === 'RECEIVED'
+              ? 'Received'
+              : status;
+      dispatchNotification({
+        type: 'TRANSFER_ALERT',
+        title: `Inventory Transfer ${statusLabel}`,
+        message: `Stock transfer #${transfer?.id?.slice(0, 6) || ''} is now marked ${status}.`,
+        url: '/inventory',
+      });
     };
 
     socket.on('kitchen:order_ready', handleOrderReady);
     socket.on('waiter:new_order_note', handleNewOrderNote);
     socket.on('order:confirmed', handleOrderConfirmed);
-    socket.on('kitchen:order_status', handleStatusChanged);
     socket.on('order:status_changed', handleStatusChanged);
     socket.on('stock:low_alert', handleStockLowAlert);
     socket.on('stock:transfer_updated', handleTransferUpdated);
@@ -139,7 +177,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       socket.off('kitchen:order_ready', handleOrderReady);
       socket.off('waiter:new_order_note', handleNewOrderNote);
       socket.off('order:confirmed', handleOrderConfirmed);
-      socket.off('kitchen:order_status', handleStatusChanged);
       socket.off('order:status_changed', handleStatusChanged);
       socket.off('stock:low_alert', handleStockLowAlert);
       socket.off('stock:transfer_updated', handleTransferUpdated);

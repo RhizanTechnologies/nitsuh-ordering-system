@@ -37,6 +37,38 @@ export class InventoryService {
     return locations;
   }
 
+  // Helper: emit low-stock notification if updated balance is at or below reorder threshold
+  private async checkAndEmitLowStockAlert(ingredientId: string, locationType: LocationType) {
+    const balance = await this.prisma.inventoryBalance.findFirst({
+      where: {
+        ingredientId,
+        location: { type: locationType },
+      },
+      include: {
+        location: true,
+        ingredient: { include: { baseUnit: true } },
+      },
+    });
+    if (!balance) return;
+
+    const threshold =
+      locationType === LocationType.MAIN_STORE
+        ? Number(balance.ingredient.reorderThresholdMain)
+        : Number(balance.ingredient.reorderThresholdKitchen);
+    const currentQty = Number(balance.quantity);
+
+    if (threshold > 0 && currentQty <= threshold) {
+      this.eventsGateway.broadcastStockAlert({
+        ingredientId: balance.ingredientId,
+        itemName: balance.ingredient.name,
+        currentStock: currentQty,
+        minThreshold: threshold,
+        unit: balance.ingredient.baseUnit?.symbol || '',
+        locationName: balance.location.name,
+      });
+    }
+  }
+
   // 2. Get low-stock alerts
   async getLowStockAlerts(locationType?: LocationType) {
     const balances = await this.prisma.inventoryBalance.findMany({
@@ -620,6 +652,7 @@ export class InventoryService {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
+    await this.checkAndEmitLowStockAlert(ingredientId, LocationType.KITCHEN_STORE);
     return txn;
   }
 
@@ -1041,6 +1074,7 @@ export class InventoryService {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
+    await this.checkAndEmitLowStockAlert(ingredientId, locationType);
     return result;
   }
 
