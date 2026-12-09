@@ -35,7 +35,6 @@ const CartesianGrid = RechartsCartesianGrid as any;
 const Tooltip = RechartsTooltip as any;
 const ResponsiveContainer = RechartsResponsiveContainer as any;
 const Legend = RechartsLegend as any;
-import { ProductManagementView } from '@/components/ProductManagementView';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
 import { AnalyticsSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
@@ -53,7 +52,6 @@ export function AnalyticsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeframe, setTimeframe] = useState<'day' | 'week' | 'month' | 'year'>('day');
-  const [activeOwnerTab, setActiveOwnerTab] = useState<'analytics' | 'products'>('analytics');
 
   const chartGridStroke = '#E5DFD5';
   const chartAxisStroke = '#3C3029';
@@ -152,39 +150,13 @@ export function AnalyticsView() {
                 <BarChart3 className="w-5 h-5" />
               </div>
               <h1 className="text-lg sm:text-2xl font-black text-stone-900 tracking-tight leading-tight truncate">
-                {activeOwnerTab === 'analytics' ? t('profit_title') : t('profit_studio')}
+                {t('profit_title')}
               </h1>
             </div>
 
-            {/* Tab Toggle: Analytics vs Products & Recipes & Filters */}
+            {/* Timeframe Filters & CSV Export */}
             <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto lg:justify-end min-w-0">
-              <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto min-w-0">
-                <button
-                  onClick={() => setActiveOwnerTab('analytics')}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    activeOwnerTab === 'analytics'
-                      ? 'bg-emerald-600 text-white font-black shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('profit_analytics')}</span>
-                </button>
-                <button
-                  onClick={() => setActiveOwnerTab('products')}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    activeOwnerTab === 'products'
-                      ? 'bg-emerald-600 text-white font-black shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  <Utensils className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('profit_studio')}</span>
-                </button>
-              </div>
-
-              {activeOwnerTab === 'analytics' && (
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
                   <div className="grid grid-cols-4 sm:flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto min-w-0">
                     {(['day', 'week', 'month', 'year'] as const).map((tKey) => (
                       <button
@@ -210,17 +182,12 @@ export function AnalyticsView() {
                     <span className="whitespace-nowrap">{t('profit_export_csv')}</span>
                   </button>
                 </div>
-              )}
             </div>
           </div>
         </div>
 
-        {/* RENDER PRODUCTS STUDIO TAB */}
-        {activeOwnerTab === 'products' ? (
-          <ProductManagementView />
-        ) : (
-          /* RENDER FINANCIAL ANALYTICS TAB */
-          <>
+        {/* FINANCIAL ANALYTICS */}
+        <>
             {/* Top 5 KPI Cards (responsive across mobile, tablet, laptop, desktop) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
               {/* Total Revenue */}
@@ -526,7 +493,6 @@ export function AnalyticsView() {
               </div>
             </div>
           </>
-        )}
       </div>
       </div>
     </div>
