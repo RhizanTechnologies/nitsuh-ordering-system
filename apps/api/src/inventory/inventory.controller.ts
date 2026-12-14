@@ -16,6 +16,26 @@ export class InventoryController {
     return this.inventoryService.getStockBalances(location);
   }
 
+  @Get('categories')
+  async getStockCategories() {
+    return this.inventoryService.getStockCategories();
+  }
+
+  @Post('categories')
+  async createStockCategory(@Body() body: { name: string; userId?: string }) {
+    return this.inventoryService.createStockCategory(body.name, body.userId);
+  }
+
+  @Patch('categories')
+  async renameStockCategory(@Body() body: { oldName: string; newName: string; userId?: string }) {
+    return this.inventoryService.renameStockCategory(body.oldName, body.newName, body.userId);
+  }
+
+  @Delete('categories')
+  async deleteStockCategory(@Body() body: { name: string; userId?: string }, @Query('name') queryName?: string) {
+    return this.inventoryService.deleteStockCategory(body?.name || queryName || '', body?.userId);
+  }
+
   @Get('alerts')
   async getAlerts(@Query('role') role?: string) {
     const loc = (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF')

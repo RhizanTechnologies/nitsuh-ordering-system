@@ -92,6 +92,140 @@ export class InventoryService {
     });
   }
 
+  // 14. Stock Category CRUD (Zero-migration via AuditLog + live Ingredient categories)
+  async getStockCategories() {
+    const [ingredients, categoryLogs] = await Promise.all([
+      this.prisma.ingredient.findMany({
+        where: { isActive: true },
+        select: { category: true },
+      }),
+      this.prisma.auditLog.findMany({
+        where: { entityName: 'STOCK_CATEGORY' },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const counts = new Map<string, number>();
+    for (const ing of ingredients) {
+      const cat = (ing.category || 'General').trim() || 'General';
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
+
+    const managed = new Map<string, 'ACTIVE' | 'DELETED'>();
+    for (const log of categoryLogs) {
+      const val = (log.newValue as Record<string, any>) || {};
+      const name = String(val.name || log.entityId || '').trim();
+      if (!name) continue;
+      managed.set(name, log.action === 'DELETED' ? 'DELETED' : 'ACTIVE');
+    }
+
+    const allNames = new Set<string>(['General']);
+    for (const name of counts.keys()) {
+      if (managed.get(name) !== 'DELETED') allNames.add(name);
+    }
+    for (const [name, state] of managed.entries()) {
+      if (state === 'ACTIVE') allNames.add(name);
+    }
+
+    return Array.from(allNames)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ name, count: counts.get(name) || 0 }));
+  }
+
+  private async resolveSystemUserId(userId?: string): Promise<string> {
+    if (userId) {
+      const u = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (u) return u.id;
+    }
+    const fallback = await this.prisma.user.findFirst({ where: { isActive: true } });
+    return fallback?.id || userId || 'system';
+  }
+
+  async createStockCategory(name: string, userId?: string) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) throw new BadRequestException('Category name is required');
+    const resolvedUserId = await this.resolveSystemUserId(userId);
+    await this.prisma.auditLog.create({
+      data: {
+        userId: resolvedUserId,
+        action: 'ACTIVE',
+        entityName: 'STOCK_CATEGORY',
+        entityId: trimmed,
+        reason: `Created stock category "${trimmed}"`,
+        newValue: { name: trimmed },
+      },
+    });
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { name: trimmed };
+  }
+
+  async renameStockCategory(oldName: string, newName: string, userId?: string) {
+    const from = (oldName || '').trim();
+    const to = (newName || '').trim();
+    if (!from || !to) throw new BadRequestException('Both old and new category names are required');
+    if (from === to) return { oldName: from, newName: to };
+
+    const resolvedUserId = await this.resolveSystemUserId(userId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.ingredient.updateMany({
+        where: { category: from },
+        data: { category: to },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: resolvedUserId,
+          action: 'DELETED',
+          entityName: 'STOCK_CATEGORY',
+          entityId: from,
+          reason: `Renamed stock category "${from}" to "${to}"`,
+          newValue: { name: from },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: resolvedUserId,
+          action: 'ACTIVE',
+          entityName: 'STOCK_CATEGORY',
+          entityId: to,
+          reason: `Renamed stock category "${from}" to "${to}"`,
+          newValue: { name: to },
+        },
+      });
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { oldName: from, newName: to };
+  }
+
+  async deleteStockCategory(name: string, userId?: string) {
+    const target = (name || '').trim();
+    if (!target) throw new BadRequestException('Category name is required');
+    if (target.toLowerCase() === 'general') {
+      throw new BadRequestException('The default "General" category cannot be deleted');
+    }
+
+    const resolvedUserId = await this.resolveSystemUserId(userId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.ingredient.updateMany({
+        where: { category: target },
+        data: { category: 'General' },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: resolvedUserId,
+          action: 'DELETED',
+          entityName: 'STOCK_CATEGORY',
+          entityId: target,
+          reason: `Deleted stock category "${target}" (items moved to General)`,
+          newValue: { name: target },
+        },
+      });
+    });
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { deleted: target };
+  }
+
   // 3. Create Stock Transfer Request (Kitchen Store -> Main Store)
   async requestTransfer(
     requestedById: string,

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Boxes, Tag, DollarSign, Sliders, Layers, Hash, Check } from 'lucide-react';
+import { X, Boxes, Tag, DollarSign, Sliders, Layers, Hash, Check, Plus, Edit3, Trash2 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
+import { useModalBackHandler } from '@/lib/useModalBackHandler';
 
 interface StockItemModalProps {
   isOpen: boolean;
@@ -29,6 +30,30 @@ const CATEGORIES = [
 export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockItemModalProps) {
   const { t, lang } = useTranslation();
   const isEditing = Boolean(item);
+  useModalBackHandler(isOpen, onClose);
+
+  const [categories, setCategories] = useState<string[]>(CATEGORIES);
+  const [manageCatsOpen, setManageCatsOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [editingCat, setEditingCat] = useState<string | null>(null);
+  const [editingCatValue, setEditingCatValue] = useState('');
+  const [catBusy, setCatBusy] = useState(false);
+
+  const loadCategories = async () => {
+    try {
+      const res = await fetchApi('/inventory/categories');
+      if (Array.isArray(res) && res.length > 0) {
+        const names = res.map((c: any) => (typeof c === 'string' ? c : c.name)).filter(Boolean);
+        if (names.length > 0) setCategories(names);
+      }
+    } catch {
+      // keep fallback list
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) loadCategories();
+  }, [isOpen]);
 
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
@@ -48,12 +73,16 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
     if (item) {
       setName(item.name || '');
       setSku(item.sku || '');
-      if (CATEGORIES.includes(item.category)) {
+      if (categories.includes(item.category)) {
+        setCategory(item.category);
+        setCustomCategory('');
+      } else if (item.category) {
+        setCategories((prev) => (prev.includes(item.category) ? prev : [...prev, item.category]));
         setCategory(item.category);
         setCustomCategory('');
       } else {
-        setCategory('CUSTOM');
-        setCustomCategory(item.category || '');
+        setCategory('General');
+        setCustomCategory('');
       }
       setBaseUnitId(item.baseUnitId || item.baseUnit?.id || (units[0]?.id ?? ''));
       setCostPerUnit(String(item.currentCostPerBaseUnit ?? '0'));
@@ -207,22 +236,162 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
           {/* Category & Measurement Unit */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Tag className="w-3 h-3 text-emerald-600" />
-                <span>{t('stock_category_label', 'Category')}</span>
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <Tag className="w-3 h-3 text-emerald-600" />
+                  <span>{t('stock_category_label', 'Category')}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setManageCatsOpen((v) => !v)}
+                  className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                >
+                  {manageCatsOpen ? 'Done' : 'Manage'}
+                </button>
+              </div>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
               >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                {categories.map((cat) => (
+                  <option key={cat} value={cat} className="bg-white text-stone-900">
+                    {cat}
                   </option>
                 ))}
-                <option value="CUSTOM">{t('stock_custom_cat', '+ Custom Category...')}</option>
+                <option value="CUSTOM" className="bg-white text-stone-900">
+                  + Custom Category...
+                </option>
               </select>
+
+              {manageCatsOpen && (
+                <div className="mt-2 p-2.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      placeholder="New category name..."
+                      className="flex-1 min-w-0 bg-white border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={catBusy || !newCatName.trim()}
+                      onClick={async () => {
+                        setCatBusy(true);
+                        try {
+                          const res = await fetchApi('/inventory/categories', {
+                            method: 'POST',
+                            body: JSON.stringify({ name: newCatName.trim() }),
+                          });
+                          setNewCatName('');
+                          await loadCategories();
+                          if (res?.name) setCategory(res.name);
+                          onSaved();
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to add category');
+                        } finally {
+                          setCatBusy(false);
+                        }
+                      }}
+                      className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40 flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5 no-scrollbar">
+                    {categories.map((cat) => (
+                      <div key={cat} className="flex items-center justify-between gap-1.5 bg-white border border-stone-200 rounded-xl px-2.5 py-1.5 text-xs">
+                        {editingCat === cat ? (
+                          <>
+                            <input
+                              type="text"
+                              value={editingCatValue}
+                              onChange={(e) => setEditingCatValue(e.target.value)}
+                              className="flex-1 min-w-0 bg-stone-50 border border-stone-300 rounded-lg px-2 py-0.5 text-xs text-stone-900"
+                            />
+                            <button
+                              type="button"
+                              disabled={catBusy || !editingCatValue.trim()}
+                              onClick={async () => {
+                                setCatBusy(true);
+                                try {
+                                  await fetchApi('/inventory/categories', {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({ oldName: cat, newName: editingCatValue.trim() }),
+                                  });
+                                  if (category === cat) setCategory(editingCatValue.trim());
+                                  setEditingCat(null);
+                                  await loadCategories();
+                                  onSaved();
+                                } catch (err: any) {
+                                  setError(err?.message || 'Failed to rename category');
+                                } finally {
+                                  setCatBusy(false);
+                                }
+                              }}
+                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded-lg cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCat(null)}
+                              className="p-1 text-stone-400 hover:text-stone-700 rounded-lg cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-stone-800 truncate">{cat}</span>
+                            {cat !== 'General' && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCat(cat);
+                                    setEditingCatValue(cat);
+                                  }}
+                                  className="p-1 text-stone-500 hover:text-emerald-700 hover:bg-stone-100 rounded-lg cursor-pointer"
+                                  title="Rename category"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={catBusy}
+                                  onClick={async () => {
+                                    setCatBusy(true);
+                                    try {
+                                      await fetchApi(`/inventory/categories?name=${encodeURIComponent(cat)}`, {
+                                        method: 'DELETE',
+                                      });
+                                      if (category === cat) setCategory('General');
+                                      await loadCategories();
+                                      onSaved();
+                                    } catch (err: any) {
+                                      setError(err?.message || 'Failed to delete category');
+                                    } finally {
+                                      setCatBusy(false);
+                                    }
+                                  }}
+                                  className="p-1 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                  title="Delete category"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {category === 'CUSTOM' && (
                 <input
                   type="text"

@@ -5,6 +5,7 @@ import { X, Truck, Plus, Trash2, CheckCircle2, Lock } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
+import { useModalBackHandler } from '@/lib/useModalBackHandler';
 
 interface PurchaseOrderModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export function PurchaseOrderModal({
   currentUserId,
 }: PurchaseOrderModalProps) {
   const { t, lang } = useTranslation();
+  useModalBackHandler(isOpen, onClose);
   const { currentUser } = useAppStore();
   const canEditPurchasePrice = currentUser?.role === 'OWNER' || currentUser?.role === 'MANAGER';
   const [suppliers, setSuppliers] = useState<any[]>([]);

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button, Badge, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { useModalBackHandler } from '@/lib/useModalBackHandler';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 
 interface TablePlanModalProps {
@@ -39,6 +40,7 @@ export function TablePlanModal({
   onTablesUpdated,
 }: TablePlanModalProps) {
   const { t } = useTranslation();
+  useModalBackHandler(isOpen, onClose);
   const { currentUser } = useAppStore();
   const [tablesList, setTablesList] = useState<any[]>(initialTables || []);
   const [activeTab, setActiveTab] = useState<'floor' | 'manage'>('floor');
