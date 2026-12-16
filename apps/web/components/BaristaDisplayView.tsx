@@ -95,8 +95,8 @@ export function BaristaDisplayView() {
     }
   };
 
-  const loadBaristaOrders = () => {
-    setIsRefreshing(true);
+  const loadBaristaOrders = (silent = false) => {
+    if (!silent) setIsRefreshing(true);
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
@@ -119,7 +119,7 @@ export function BaristaDisplayView() {
   useEffect(() => {
     loadBaristaOrders();
     const timerInterval = setInterval(() => setTick((v) => v + 1), 1000);
-    const autoRefreshInterval = setInterval(() => loadBaristaOrders(), 20000);
+    const autoRefreshInterval = setInterval(() => loadBaristaOrders(true), 20000);
 
     const socket = getSocket();
     const hasBaristaItems = (order: any) =>

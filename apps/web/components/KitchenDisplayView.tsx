@@ -97,8 +97,8 @@ export function KitchenDisplayView() {
     }
   };
 
-  const loadActiveOrders = () => {
-    setIsRefreshing(true);
+  const loadActiveOrders = (silent = false) => {
+    if (!silent) setIsRefreshing(true);
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
@@ -141,7 +141,7 @@ export function KitchenDisplayView() {
       if (viewModeRef.current === 'HISTORY') {
         loadHistoryOrders();
       } else {
-        loadActiveOrders();
+        loadActiveOrders(true);
       }
     }, 20 * 1000);
 

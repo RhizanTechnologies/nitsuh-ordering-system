@@ -20,6 +20,25 @@ export class OrdersController {
     return this.ordersService.getOrders({ statuses: statusArray, tableId, waiterId, limit: parsedLimit });
   }
 
+  @Post('beu')
+  async createBeuOrder(
+    @Body()
+    body: {
+      userId: string;
+      customerName?: string;
+      externalRef?: string;
+      notes?: string;
+      items: { menuItemId: string; quantity: number; notes?: string }[];
+    },
+  ) {
+    return this.ordersService.createBeuOrder(body);
+  }
+
+  @Get('beu')
+  async getBeuOrders() {
+    return this.ordersService.getBeuOrders();
+  }
+
   @Get('waiter-slips')
   async getWaiterSlips() {
     return this.ordersService.getWaiterDraftSlips();

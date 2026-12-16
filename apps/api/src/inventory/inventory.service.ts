@@ -226,6 +226,209 @@ export class InventoryService {
     return { deleted: target };
   }
 
+  // 15. Non-Countable Stock Metadata & Manual Low-Stock Flagging (Zero-migration via AuditLog)
+  async getIngredientMetaMap(): Promise<Map<string, { isCountable: boolean; manualLowStockFlag: boolean; lastGivenAt?: string; lastGivenQty?: number }>> {
+    const logs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'INGREDIENT_META' },
+      orderBy: { createdAt: 'asc' },
+    });
+    const map = new Map<string, { isCountable: boolean; manualLowStockFlag: boolean; lastGivenAt?: string; lastGivenQty?: number }>();
+    for (const log of logs) {
+      const val = (log.newValue as Record<string, any>) || {};
+      map.set(log.entityId, {
+        isCountable: val.isCountable !== false,
+        manualLowStockFlag: Boolean(val.manualLowStockFlag),
+        lastGivenAt: val.lastGivenAt,
+        lastGivenQty: val.lastGivenQty !== undefined ? Number(val.lastGivenQty) : undefined,
+      });
+    }
+    return map;
+  }
+
+  async setIngredientMeta(
+    ingredientId: string,
+    patch: { isCountable?: boolean; manualLowStockFlag?: boolean; lastGivenAt?: string; lastGivenQty?: number },
+    userId?: string,
+  ) {
+    const metaMap = await this.getIngredientMetaMap();
+    const prev = metaMap.get(ingredientId) || { isCountable: true, manualLowStockFlag: false };
+    const next = { ...prev, ...patch };
+    const resolvedUserId = await this.resolveSystemUserId(userId);
+    await this.prisma.auditLog.create({
+      data: {
+        userId: resolvedUserId,
+        action: 'META_UPDATED',
+        entityName: 'INGREDIENT_META',
+        entityId: ingredientId,
+        reason: 'Updated ingredient tracking metadata',
+        newValue: next,
+      },
+    });
+    this.eventsGateway.broadcastInventoryUpdated();
+    return next;
+  }
+
+  async flagIngredientLowStock(ingredientId: string, userId?: string) {
+    const ingredient = await this.prisma.ingredient.findUnique({
+      where: { id: ingredientId },
+      include: { baseUnit: true },
+    });
+    if (!ingredient) throw new NotFoundException('Ingredient not found');
+    const next = await this.setIngredientMeta(ingredientId, { manualLowStockFlag: true }, userId);
+    this.eventsGateway.broadcastStockAlert({
+      ingredientId: ingredient.id,
+      itemName: ingredient.name,
+      currentStock: '1 day left',
+      minThreshold: 'Manual Kitchen Flag',
+      unit: ingredient.baseUnit?.symbol || '',
+      locationName: 'Kitchen Store',
+    });
+    return next;
+  }
+
+  // 16. Head Chef Chicken Classification / Stock Add Requests
+  async createStockAddRequest(
+    userId: string,
+    items: { ingredientId: string; quantity: number; notes?: string }[],
+    notes?: string,
+  ) {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new BadRequestException('At least one stock item is required');
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Submitting user not found');
+
+    const ingIds = items.map((i) => i.ingredientId);
+    const ings = await this.prisma.ingredient.findMany({
+      where: { id: { in: ingIds } },
+      include: { baseUnit: true },
+    });
+    const ingMap = new Map(ings.map((i) => [i.id, i]));
+
+    const enrichedItems = items.map((i) => {
+      const ing = ingMap.get(i.ingredientId);
+      return {
+        ingredientId: i.ingredientId,
+        ingredientName: ing?.name || 'Unknown',
+        unitSymbol: ing?.baseUnit?.symbol || '',
+        quantity: Number(i.quantity),
+        notes: i.notes || '',
+      };
+    });
+
+    const log = await this.prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: 'PENDING',
+        entityName: 'STOCK_ADD_REQUEST',
+        entityId: user.id,
+        reason: notes || 'Head Chef portioned stock classification',
+        newValue: {
+          status: 'PENDING',
+          requestedById: user.id,
+          requestedByName: user.name,
+          requestedByRole: user.role,
+          notes: notes || '',
+          items: enrichedItems,
+        },
+      },
+    });
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { id: log.id, status: 'PENDING', items: enrichedItems };
+  }
+
+  async getStockAddRequests() {
+    const logs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'STOCK_ADD_REQUEST' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return logs.map((log) => {
+      const val = (log.newValue as Record<string, any>) || {};
+      return {
+        id: log.id,
+        status: val.status || 'PENDING',
+        requestedById: val.requestedById || log.userId,
+        requestedByName: val.requestedByName || 'Head Chef',
+        requestedByRole: val.requestedByRole || 'HEAD_CHEF',
+        notes: val.notes || log.reason || '',
+        items: Array.isArray(val.items) ? val.items : [],
+        reviewedByName: val.reviewedByName || null,
+        createdAt: log.createdAt,
+      };
+    });
+  }
+
+  async reviewStockAddRequest(requestId: string, ownerUserId: string, approve: boolean) {
+    const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+    if (!log || log.entityName !== 'STOCK_ADD_REQUEST') {
+      throw new NotFoundException('Stock add request not found');
+    }
+    const val = (log.newValue as Record<string, any>) || {};
+    if (val.status !== 'PENDING') {
+      throw new BadRequestException(`Request is already ${val.status}`);
+    }
+    const owner = await this.prisma.user.findUnique({ where: { id: ownerUserId } });
+    if (!owner || (owner.role !== 'OWNER' && owner.role !== 'MANAGER')) {
+      throw new BadRequestException('Only Owner or Manager can review stock add requests');
+    }
+
+    if (approve) {
+      const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+        where: { type: LocationType.KITCHEN_STORE },
+      });
+      if (!kitchenStore) throw new BadRequestException('Kitchen store not found');
+
+      await this.prisma.$transaction(async (tx) => {
+        for (const item of val.items || []) {
+          const qty = Number(item.quantity || 0);
+          if (qty <= 0) continue;
+          const existing = await tx.inventoryBalance.findUnique({
+            where: { locationId_ingredientId: { locationId: kitchenStore.id, ingredientId: item.ingredientId } },
+          });
+          if (existing) {
+            await tx.inventoryBalance.update({
+              where: { id: existing.id },
+              data: { quantity: { increment: qty } },
+            });
+          } else {
+            await tx.inventoryBalance.create({
+              data: { locationId: kitchenStore.id, ingredientId: item.ingredientId, quantity: qty },
+            });
+          }
+          await tx.inventoryTransaction.create({
+            data: {
+              transactionType: InventoryTransactionType.ADJUSTMENT,
+              destLocationId: kitchenStore.id,
+              ingredientId: item.ingredientId,
+              quantity: qty,
+              unitCost: new Prisma.Decimal(0),
+              totalCost: new Prisma.Decimal(0),
+              reason: `Chef Chicken/Portion Stock Add Approved by ${owner.name}`,
+              userId: owner.id,
+            },
+          });
+        }
+      });
+    }
+
+    await this.prisma.auditLog.update({
+      where: { id: requestId },
+      data: {
+        action: approve ? 'APPROVED' : 'REJECTED',
+        newValue: {
+          ...val,
+          status: approve ? 'APPROVED' : 'REJECTED',
+          reviewedById: owner.id,
+          reviewedByName: owner.name,
+          reviewedAt: new Date().toISOString(),
+        },
+      },
+    });
+    this.eventsGateway.broadcastInventoryUpdated();
+    return { status: approve ? 'APPROVED' : 'REJECTED' };
+  }
+
   // 3. Create Stock Transfer Request (Kitchen Store -> Main Store)
   async requestTransfer(
     requestedById: string,

@@ -36,6 +36,47 @@ export class InventoryController {
     return this.inventoryService.deleteStockCategory(body?.name || queryName || '', body?.userId);
   }
 
+  @Post('ingredients/:id/flag-low-stock')
+  async flagLowStock(@Param('id') id: string, @Body() body: { userId?: string }) {
+    return this.inventoryService.flagIngredientLowStock(id, body?.userId);
+  }
+
+  @Patch('ingredients/:id/meta')
+  async updateIngredientMeta(
+    @Param('id') id: string,
+    @Body() body: { isCountable?: boolean; manualLowStockFlag?: boolean; userId?: string },
+  ) {
+    return this.inventoryService.setIngredientMeta(id, body, body?.userId);
+  }
+
+  @Get('ingredients/meta')
+  async getIngredientsMeta() {
+    const map = await this.inventoryService.getIngredientMetaMap();
+    return Object.fromEntries(map.entries());
+  }
+
+  @Get('stock-add-requests')
+  async getStockAddRequests() {
+    return this.inventoryService.getStockAddRequests();
+  }
+
+  @Post('stock-add-requests')
+  async createStockAddRequest(
+    @Body() body: { userId: string; items: { ingredientId: string; quantity: number; notes?: string }[]; notes?: string },
+  ) {
+    return this.inventoryService.createStockAddRequest(body.userId, body.items, body.notes);
+  }
+
+  @Post('stock-add-requests/:id/approve')
+  async approveStockAddRequest(@Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.reviewStockAddRequest(id, body.userId, true);
+  }
+
+  @Post('stock-add-requests/:id/reject')
+  async rejectStockAddRequest(@Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.reviewStockAddRequest(id, body.userId, false);
+  }
+
   @Get('alerts')
   async getAlerts(@Query('role') role?: string) {
     const loc = (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF')

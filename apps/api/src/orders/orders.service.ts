@@ -1078,6 +1078,17 @@ export class OrdersService {
           (i.sku && i.sku.toLowerCase().includes(matchStr.toLowerCase())),
       );
 
+    const metaLogs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'INGREDIENT_META' },
+      orderBy: { createdAt: 'asc' },
+    });
+    const nonCountableIds = new Set<string>();
+    for (const m of metaLogs) {
+      const val = (m.newValue as Record<string, any>) || {};
+      if (val.isCountable === false) nonCountableIds.add(m.entityId);
+      else nonCountableIds.delete(m.entityId);
+    }
+
     let deductedAny = false;
     const touchedIngredientIds = new Set<string>();
 
@@ -1238,6 +1249,7 @@ export class OrdersService {
         };
 
         for (const d of itemDeductions) {
+          if (nonCountableIds.has(d.ingredientId)) continue;
           await decrementKitchenBalance(d.ingredientId, d.quantity);
           await tx.inventoryTransaction.create({
             data: {
@@ -1961,6 +1973,88 @@ export class OrdersService {
         items: { include: { menuItem: true } },
       },
       orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  // 8. Create beU Delivery Order (Direct to Kitchen/Chef, skips Cashier, tracked for Owner)
+  async createBeuOrder(dto: {
+    userId: string;
+    customerName?: string;
+    externalRef?: string;
+    notes?: string;
+    items: { menuItemId: string; quantity: number; notes?: string }[];
+  }) {
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('At least one item is required for beU order');
+    }
+
+    const menuItems = await this.prisma.menuItem.findMany({
+      where: { id: { in: dto.items.map((i) => i.menuItemId) } },
+    });
+    const menuMap = new Map(menuItems.map((m) => [m.id, m]));
+
+    let totalAmount = 0;
+    const itemsData = dto.items.map((i) => {
+      const m = menuMap.get(i.menuItemId);
+      if (!m) throw new NotFoundException(`Menu item ${i.menuItemId} not found`);
+      const unitPrice = Number(m.price);
+      const qty = Number(i.quantity || 1);
+      const lineTotal = unitPrice * qty;
+      totalAmount += lineTotal;
+      return {
+        menuItemId: m.id,
+        quantity: qty,
+        unitPrice,
+        subtotal: lineTotal,
+        notes: i.notes || '',
+        status: ItemPrepStatus.PENDING,
+      };
+    });
+
+    const count = await this.prisma.order.count();
+    const orderNumber = `BEU-${String(count + 1).padStart(4, '0')}`;
+    const beuTag = `[beU Delivery${dto.externalRef ? ` Ref:${dto.externalRef}` : ''}]`;
+
+    const order = await this.prisma.order.create({
+      data: {
+        orderNumber,
+        orderType: OrderType.DELIVERY,
+        status: OrderStatus.CONFIRMED,
+        paymentStatus: PaymentStatus.PAID,
+        waiter: { connect: { id: dto.userId } },
+        cashier: { connect: { id: dto.userId } },
+        customerName: dto.customerName || 'beU Delivery',
+        notes: `${beuTag} ${dto.notes || ''}`.trim(),
+        subtotal: totalAmount,
+        totalAmount,
+        items: { create: itemsData },
+      },
+      include: {
+        waiter: { select: { id: true, name: true } },
+        items: { include: { menuItem: true } },
+      },
+    });
+
+    this.eventsGateway.broadcastOrderConfirmed(order);
+    return order;
+  }
+
+  // 9. Get beU Delivery Orders for Owner visibility
+  async getBeuOrders() {
+    return this.prisma.order.findMany({
+      where: {
+        OR: [
+          { orderType: OrderType.DELIVERY },
+          { orderNumber: { startsWith: 'BEU-' } },
+          { notes: { contains: '[beU Delivery' } },
+        ],
+      },
+      include: {
+        waiter: { select: { id: true, name: true } },
+        items: { include: { menuItem: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 }

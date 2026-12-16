@@ -483,6 +483,56 @@ export class AnalyticsService {
         totalCombined: Number((mainStoreValuation + kitchenStoreValuation).toFixed(2)),
       },
       topDishes,
+      topWaiters: (() => {
+        const waiterMap = new Map<string, { name: string; orderCount: number; totalRevenue: number }>();
+        for (const o of completedOrders) {
+          const wName = (o as any).waiter?.name || 'POS / Direct';
+          const cur = waiterMap.get(wName) || { name: wName, orderCount: 0, totalRevenue: 0 };
+          cur.orderCount += 1;
+          cur.totalRevenue += Number(o.totalAmount || 0);
+          waiterMap.set(wName, cur);
+        }
+        return Array.from(waiterMap.values())
+          .sort((a, b) => b.orderCount - a.orderCount || b.totalRevenue - a.totalRevenue)
+          .slice(0, 6);
+      })(),
+      foodTiming: (() => {
+        let preFireSum = 0;
+        let preFireCount = 0;
+        let prepSum = 0;
+        let prepCount = 0;
+        const itemTimingMap = new Map<string, { name: string; totalPrepSec: number; count: number }>();
+
+        for (const o of completedOrders) {
+          const firedAt = (o as any).confirmedAt || o.updatedAt;
+          if (firedAt && o.createdAt) {
+            const sec = Math.max(0, (new Date(firedAt).getTime() - new Date(o.createdAt).getTime()) / 1000);
+            preFireSum += sec;
+            preFireCount += 1;
+          }
+          if (o.updatedAt && firedAt) {
+            const sec = Math.max(0, (new Date(o.updatedAt).getTime() - new Date(firedAt).getTime()) / 1000);
+            prepSum += sec;
+            prepCount += 1;
+            for (const itm of (o as any).items || []) {
+              const name = itm.menuItem?.name || 'Item';
+              const cur = itemTimingMap.get(name) || { name, totalPrepSec: 0, count: 0 };
+              cur.totalPrepSec += sec;
+              cur.count += 1;
+              itemTimingMap.set(name, cur);
+            }
+          }
+        }
+
+        return {
+          avgPreFireSeconds: preFireCount > 0 ? Math.round(preFireSum / preFireCount) : 0,
+          avgPrepSeconds: prepCount > 0 ? Math.round(prepSum / prepCount) : 0,
+          perItemTiming: Array.from(itemTimingMap.values())
+            .map((i) => ({ name: i.name, avgPrepSeconds: Math.round(i.totalPrepSec / i.count), orders: i.count }))
+            .sort((a, b) => b.orders - a.orders)
+            .slice(0, 8),
+        };
+      })(),
       weeklyTrend,
       chartMeta: {
         peakBadge,
