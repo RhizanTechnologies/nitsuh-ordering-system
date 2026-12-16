@@ -768,7 +768,7 @@ export class InventoryService implements OnModuleInit {
     }
     const resolvedApproverId = approver ? approver.id : approvedById;
 
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const transfer = await tx.stockTransfer.findUnique({
         where: { id: transferId },
         include: { items: { include: { ingredient: true } }, sourceLocation: true },
@@ -867,7 +867,7 @@ export class InventoryService implements OnModuleInit {
     }
     const resolvedReceiverId = receiver ? receiver.id : (receivedById || '');
 
-    return this.prisma.$transaction(async (tx) => {
+    const transferResult = await this.prisma.$transaction(async (tx) => {
       const transfer = await tx.stockTransfer.findUnique({
         where: { id: transferId },
         include: { items: { include: { ingredient: true } }, destLocation: true },
@@ -940,6 +940,18 @@ export class InventoryService implements OnModuleInit {
       this.eventsGateway.broadcastTransferUpdated(updated);
       return updated;
     });
+
+    // Record lastGivenAt + lastGivenQty for non-countable/kitchen tracking
+    const nowIso = new Date().toISOString();
+    for (const item of receivedItems || []) {
+      const qty = Number(item.receivedQty || 0);
+      const tItem = (transferResult.items || []).find((ti: any) => ti.id === item.itemId || ti.ingredientId === item.itemId);
+      const ingId = tItem?.ingredientId;
+      if (ingId && qty > 0) {
+        await this.setIngredientMeta(ingId, { lastGivenAt: nowIso, lastGivenQty: qty }, receivedById).catch(() => {});
+      }
+    }
+    return transferResult;
   }
 
   // 5.5. Reject Stock Transfer (Head Chef rejects incoming transfer)
@@ -958,7 +970,7 @@ export class InventoryService implements OnModuleInit {
     }
     const resolvedRejectorId = rejector ? rejector.id : (rejectedById || '');
 
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const transfer = await tx.stockTransfer.findUnique({
         where: { id: transferId },
         include: { items: { include: { ingredient: true } }, sourceLocation: true },
@@ -1056,7 +1068,7 @@ export class InventoryService implements OnModuleInit {
     }
     const resolvedSenderId = sender ? sender.id : senderId;
 
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const transferCount = await tx.stockTransfer.count();
       const transferNumber = `TR-${String(transferCount + 1).padStart(5, '0')}`;
 
@@ -1628,7 +1640,7 @@ export class InventoryService implements OnModuleInit {
     const poNumber = `PO-${new Date().getFullYear()}-${String(poCount + 1).padStart(4, '0')}`;
     const totalOrderCost = data.items.reduce((s, i) => s + i.totalCost, 0);
 
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const po = await tx.purchaseOrder.create({
         data: {
           poNumber,
@@ -1720,7 +1732,7 @@ export class InventoryService implements OnModuleInit {
 
   // 11. Recipe Builder / Update Recipe Ingredients
   async updateRecipe(menuItemId: string, yieldPortions: number, ingredientsList: { ingredientId: string; quantity: number; unitId: string }[]) {
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       let recipe = await tx.recipe.findUnique({ where: { menuItemId } });
       if (!recipe) {
         recipe = await tx.recipe.create({
@@ -1894,6 +1906,9 @@ export class InventoryService implements OnModuleInit {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
+    if (result?.transaction && Number(result.transaction.quantity) > 0) {
+      await this.setIngredientMeta(ingredientId, { manualLowStockFlag: false }, userId).catch(() => {});
+    }
     await this.checkAndEmitLowStockAlert(ingredientId, locationType);
     return result;
   }
@@ -1913,7 +1928,7 @@ export class InventoryService implements OnModuleInit {
     }
     const resolvedSenderId = sender ? sender.id : sentById;
 
-    return this.prisma.$transaction(async (tx) => {
+    const fullResult = await this.prisma.$transaction(async (tx) => {
       const mainStore = await tx.inventoryLocation.findFirst({ where: { type: LocationType.MAIN_STORE } });
       const kitchenStore = await tx.inventoryLocation.findFirst({ where: { type: LocationType.KITCHEN_STORE } });
 
@@ -2006,6 +2021,15 @@ export class InventoryService implements OnModuleInit {
       this.eventsGateway.broadcastTransferUpdated(fullTransfer);
       return fullTransfer;
     });
+
+    const nowIso = new Date().toISOString();
+    for (const item of items || []) {
+      const qty = Number(item.quantity || 0);
+      if (item.ingredientId && qty > 0) {
+        await this.setIngredientMeta(item.ingredientId, { lastGivenAt: nowIso, lastGivenQty: qty }, sentById).catch(() => {});
+      }
+    }
+    return fullResult;
   }
 
   async getIngredients() {
@@ -2044,7 +2068,7 @@ export class InventoryService implements OnModuleInit {
       sku = `ING-${sanitized}-${Math.floor(100 + Math.random() * 900)}`;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const mainStore = await tx.inventoryLocation.findUnique({
         where: { type: LocationType.MAIN_STORE },
       });

@@ -174,6 +174,8 @@ export function InventoryView() {
   const [wasteLocation, setWasteLocation] = useState<'MAIN_STORE' | 'KITCHEN_STORE'>('KITCHEN_STORE');
   const [wastageRequests, setWastageRequests] = useState<any[]>([]);
   const [reviewingWastageId, setReviewingWastageId] = useState<string | null>(null);
+  const [ingredientMeta, setIngredientMeta] = useState<Record<string, any>>({});
+  const [flaggingLowId, setFlaggingLowId] = useState<string | null>(null);
   const [wasteSearch, setWasteSearch] = useState('');
   const [wasteReason, setWasteReason] = useState('Spoilage / Expired');
   const [customWasteReason, setCustomWasteReason] = useState('');
@@ -228,6 +230,7 @@ export function InventoryView() {
       fetchApi('/inventory/ingredients').then((ings) => setRawIngredients(ings || [])).catch(() => {}),
       fetchApi('/inventory/units').then((u) => setUnits(u || [])).catch(() => {}),
       fetchApi('/inventory/wastage/requests').then((reqs) => setWastageRequests(Array.isArray(reqs) ? reqs : [])).catch(() => {}),
+      fetchApi('/inventory/ingredients/meta').then((m) => setIngredientMeta(m && typeof m === 'object' ? m : {})).catch(() => {}),
       fetchApi('/menu/items')
         .then((items) => {
           setMenuItems(items || []);
@@ -692,6 +695,8 @@ export function InventoryView() {
 
   // Role-aware low-stock ingredient list across catalog
   const isItemLowForStore = (item: any, storeFilter: 'ALL' | 'MAIN' | 'KITCHEN') => {
+    const meta = ingredientMeta[item.id];
+    if (meta?.manualLowStockFlag) return true;
     const mainBal = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity ?? 0);
     const kitBal = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity ?? 0);
     const isMainLow = mainBal <= Number(item.reorderThresholdMain ?? 0);
@@ -725,7 +730,25 @@ export function InventoryView() {
 
     const isMainLow = mainBalance <= Number(item.reorderThresholdMain);
     const isKitchenLow = kitchenBalance <= Number(item.reorderThresholdKitchen);
+    const meta = ingredientMeta[item.id];
+    const isNonCountable = meta?.isCountable === false;
     const isCardLow = isItemLowForStore(item, effectiveStoreFilter);
+
+    const handleFlagLowStock = async () => {
+      setFlaggingLowId(item.id);
+      try {
+        await fetchApi(`/inventory/ingredients/${item.id}/flag-low-stock`, {
+          method: 'POST',
+          body: JSON.stringify({ userId: currentUser?.id }),
+        });
+        showToast(`Low-stock alert sent to Owner for ${item.name}`, 'success');
+        loadData();
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to flag low stock', 'error');
+      } finally {
+        setFlaggingLowId(null);
+      }
+    };
 
     const showMainPanel = !isHeadChefOnly && (effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'MAIN');
     const showKitchenPanel = effectiveStoreFilter === 'ALL' || effectiveStoreFilter === 'KITCHEN';
@@ -761,7 +784,31 @@ export function InventoryView() {
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
                   {item.category || 'General'}
                 </span>
+                {isNonCountable && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
+                    Non-Countable
+                  </span>
+                )}
               </div>
+              {isNonCountable && (
+                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                  <span className="text-stone-600 font-medium">
+                    {meta?.lastGivenAt
+                      ? `Last given: ${new Date(meta.lastGivenAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${meta?.lastGivenQty ? ` (${meta.lastGivenQty} ${unitSym})` : ''}`
+                      : 'Not yet transferred to kitchen'}
+                  </span>
+                  {isKitchenChef && !meta?.manualLowStockFlag && (
+                    <button
+                      type="button"
+                      disabled={flaggingLowId === item.id}
+                      onClick={handleFlagLowStock}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer disabled:opacity-50"
+                    >
+                      {flaggingLowId === item.id ? 'Alerting...' : '1 Day Left (Flag Low)'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Actions Menu (Edit & Delete Item — Hidden if unauthorized) */}

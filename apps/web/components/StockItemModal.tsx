@@ -52,7 +52,19 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
   };
 
   useEffect(() => {
-    if (isOpen) loadCategories();
+    if (isOpen) {
+      loadCategories();
+      if (item?.id) {
+        fetchApi('/inventory/ingredients/meta')
+          .then((meta) => {
+            const entry = meta?.[item.id];
+            setIsCountable(entry ? entry.isCountable !== false : true);
+          })
+          .catch(() => setIsCountable(true));
+      } else {
+        setIsCountable(true);
+      }
+    }
   }, [isOpen]);
 
   const [name, setName] = useState('');
@@ -65,6 +77,7 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
   const [reorderThresholdKitchen, setReorderThresholdKitchen] = useState('200');
   const [initialMainStock, setInitialMainStock] = useState('0');
   const [initialKitchenStock, setInitialKitchenStock] = useState('0');
+  const [isCountable, setIsCountable] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +142,7 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
     setError(null);
 
     try {
+      let savedId = item?.id;
       if (isEditing) {
         await fetchApi(`/inventory/ingredients/${item.id}`, {
           method: 'PATCH',
@@ -143,7 +157,7 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
           }),
         });
       } else {
-        await fetchApi('/inventory/ingredients', {
+        const created = await fetchApi('/inventory/ingredients', {
           method: 'POST',
           body: JSON.stringify({
             name: name.trim(),
@@ -157,6 +171,14 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
             initialKitchenStock: parseFloat(initialKitchenStock) || 0,
           }),
         });
+        savedId = created?.id;
+      }
+
+      if (savedId) {
+        await fetchApi(`/inventory/ingredients/${savedId}/meta`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isCountable }),
+        }).catch(() => {});
       }
 
       onSaved();
@@ -535,6 +557,24 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
               </div>
             </div>
           )}
+
+          {/* Countable vs Non-Countable Stock Mode */}
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-stone-50 border border-stone-200 cursor-pointer hover:border-emerald-300 transition">
+            <input
+              type="checkbox"
+              checked={!isCountable}
+              onChange={(e) => setIsCountable(!e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+            />
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-stone-900">
+                Non-Countable Stock Item (No exact amount per meal)
+              </div>
+              <div className="text-[11px] text-stone-500 mt-0.5 leading-snug">
+                Tick this if this item cannot be measured per single order (e.g. oil, salt, spices, sauces). It will not auto-deduct on orders; instead it tracks the last date given to Kitchen and lets Kitchen flag it as Low Stock (1 day left).
+              </div>
+            </div>
+          </label>
 
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-200 flex-shrink-0">
