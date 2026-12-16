@@ -136,8 +136,13 @@ export function InventoryView() {
   const [sendSearch, setSendSearch] = useState('');
   const [sendSubmitting, setSendSubmitting] = useState(false);
 
-  // Catalog store filter switcher (ALL | MAIN | KITCHEN)
+  // Catalog store filter switcher (ALL | MAIN | KITCHEN) & Countable filter
   const [catalogStoreFilter, setCatalogStoreFilter] = useState<'ALL' | 'MAIN' | 'KITCHEN'>('ALL');
+  const [countabilityFilter, setCountabilityFilter] = useState<'ALL' | 'COUNTABLE' | 'NON_COUNTABLE'>('ALL');
+  const [giveKitchenTarget, setGiveKitchenTarget] = useState<any | null>(null);
+  const [giveKitchenQty, setGiveKitchenQty] = useState('');
+  const [giveKitchenNotes, setGiveKitchenNotes] = useState('');
+  const [giveKitchenSubmitting, setGiveKitchenSubmitting] = useState(false);
 
   // Supplier Registration / Edit / Delete Modal State (BUG-016)
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
@@ -872,7 +877,11 @@ export function InventoryView() {
                 {isMainStorekeeper && (
                   <div className="pt-2 border-t border-stone-200/80">
                     <button
-                      onClick={() => handleOpenSingleSendModal(item)}
+                      onClick={() => {
+                        setGiveKitchenTarget(item);
+                        setGiveKitchenQty('');
+                        setGiveKitchenNotes('');
+                      }}
                       className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
                       title={`Record ${item.name} given to Kitchen`}
                     >
@@ -1215,7 +1224,12 @@ export function InventoryView() {
               item.sku?.toLowerCase().includes(catalogSearch.toLowerCase()) ||
               item.category?.toLowerCase().includes(catalogSearch.toLowerCase());
             const matchesCategory = catalogCategory === 'ALL' || item.category === catalogCategory;
-            return matchesSearch && matchesCategory;
+            const isNonCountable = ingredientMeta[item.id]?.isCountable === false;
+            const matchesCountability =
+              countabilityFilter === 'ALL' ||
+              (countabilityFilter === 'NON_COUNTABLE' && isNonCountable) ||
+              (countabilityFilter === 'COUNTABLE' && !isNonCountable);
+            return matchesSearch && matchesCategory && matchesCountability;
           });
 
           // Compute store-aware KPI totals
@@ -1510,6 +1524,24 @@ export function InventoryView() {
                     ) : (
                       <div />
                     )}
+
+                    {/* Countable vs Non-Countable Filter */}
+                    <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto">
+                      {(['ALL', 'COUNTABLE', 'NON_COUNTABLE'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setCountabilityFilter(mode)}
+                          className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                            countabilityFilter === mode
+                              ? 'bg-stone-900 text-white shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
+                        </button>
+                      ))}
+                    </div>
 
                     {/* Category Dropdown Menu (replaces overflowing horizontal category tabs) */}
                     <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1829,11 +1861,25 @@ export function InventoryView() {
 
         {/* TAB 3: RECIPE STUDIO (CARD FORMAT) */}
         {activeTab === 'recipes' && (() => {
-          const itemsWithRecipe = menuItems.filter((i) => i.recipe?.ingredients?.length > 0);
-          const itemsWithoutRecipe = menuItems.filter((i) => !i.recipe?.ingredients?.length && !i.isDirectSale);
+          const noRecipeCats = new Set([
+            'soft drinks & water',
+            'soft drinks / ለስላሳ መጠጦች',
+            'desserts',
+            'desserts / ጣፋጮች',
+            'desserts (per kg)',
+            'desserts / kg',
+            'take away box',
+            'pizza extras',
+            'burger extras',
+          ]);
+          const recipeEligibleItems = menuItems.filter(
+            (i) => !i.isDirectSale && !noRecipeCats.has((i.category?.name || '').toLowerCase()),
+          );
+          const itemsWithRecipe = recipeEligibleItems.filter((i) => i.recipe?.ingredients?.length > 0);
+          const itemsWithoutRecipe = recipeEligibleItems.filter((i) => !i.recipe?.ingredients?.length);
 
-          const filteredDishes = menuItems.filter((item) => {
-            if (recipeDishFilter === 'MISSING' && (item.recipe?.ingredients?.length > 0 || item.isDirectSale)) return false;
+          const filteredDishes = recipeEligibleItems.filter((item) => {
+            if (recipeDishFilter === 'MISSING' && item.recipe?.ingredients?.length > 0) return false;
             if (recipeDishFilter === 'CONFIGURED' && !item.recipe?.ingredients?.length) return false;
             if (recipeDishSearch.trim()) {
               const q = recipeDishSearch.toLowerCase();
@@ -2074,6 +2120,8 @@ export function InventoryView() {
                                       Ingredients ({item.recipe.ingredients.length})
                                     </div>
                                     {item.recipe.ingredients.map((ri: any) => {
+                                      const ingId = ri.ingredientId || ri.ingredient?.id;
+                                      const isNonCount = ingredientMeta[ingId]?.isCountable === false;
                                       const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
                                       const lineCost = unitCost * Number(ri.quantity || 0);
                                       return (
@@ -2083,18 +2131,26 @@ export function InventoryView() {
                                         >
                                           <div className="min-w-0 flex-1">
                                             <div className="font-bold text-stone-900 truncate">{ri.ingredient?.name}</div>
-                                            <div className="text-[10px] text-stone-500 tabular-nums">
-                                              {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
-                                            </div>
+                                            {!isNonCount && (
+                                              <div className="text-[10px] text-stone-500 tabular-nums">
+                                                {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                              </div>
+                                            )}
                                           </div>
-                                          <div className="text-right tabular-nums shrink-0">
-                                            <div className="font-black text-emerald-700">
-                                              {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                          {isNonCount ? (
+                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
+                                              Non-Countable
+                                            </span>
+                                          ) : (
+                                            <div className="text-right tabular-nums shrink-0">
+                                              <div className="font-black text-emerald-700">
+                                                {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                              </div>
+                                              <div className="text-[10px] font-semibold text-stone-600">
+                                                {lineCost.toFixed(2)} ETB
+                                              </div>
                                             </div>
-                                            <div className="text-[10px] font-semibold text-stone-600">
-                                              {lineCost.toFixed(2)} ETB
-                                            </div>
-                                          </div>
+                                          )}
                                         </div>
                                       );
                                     })}
@@ -2216,6 +2272,8 @@ export function InventoryView() {
                         ) : selectedRecipeItem.recipe?.ingredients?.length > 0 ? (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-0.5 no-scrollbar">
                             {selectedRecipeItem.recipe.ingredients.map((ri: any) => {
+                              const ingId = ri.ingredientId || ri.ingredient?.id;
+                              const isNonCount = ingredientMeta[ingId]?.isCountable === false;
                               const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
                               const lineCost = unitCost * Number(ri.quantity || 0);
                               return (
@@ -2225,19 +2283,27 @@ export function InventoryView() {
                                 >
                                   <div className="min-w-0 flex-1">
                                     <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{ri.ingredient?.name}</div>
-                                    <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
-                                      {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
-                                    </div>
+                                    {!isNonCount && (
+                                      <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
+                                        {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                      </div>
+                                    )}
                                   </div>
 
-                                  <div className="text-right tabular-nums shrink-0">
-                                    <div className="text-xs font-black text-emerald-700">
-                                      {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                  {isNonCount ? (
+                                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-stone-600 border border-stone-200 shrink-0">
+                                      Non-Countable
+                                    </span>
+                                  ) : (
+                                    <div className="text-right tabular-nums shrink-0">
+                                      <div className="text-xs font-black text-emerald-700">
+                                        {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                      </div>
+                                      <div className="text-[11px] font-semibold text-stone-600 mt-0.5">
+                                        {lineCost.toFixed(4)} ETB
+                                      </div>
                                     </div>
-                                    <div className="text-[11px] font-semibold text-stone-600 mt-0.5">
-                                      {lineCost.toFixed(4)} ETB
-                                    </div>
-                                  </div>
+                                  )}
                                 </div>
                               );
                             })}
@@ -3784,6 +3850,103 @@ export function InventoryView() {
               >
                 {deletingSupplier && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{deletingSupplier ? t('common_loading', 'Deleting...') : t('sup_delete_btn', 'Delete Supplier')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {giveKitchenTarget && (
+        <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
+              <div>
+                <h3 className="text-base font-black text-stone-900">Give to Kitchen</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Log quantity &amp; date given for non-countable stock
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGiveKitchenTarget(null)}
+                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl">
+              <div className="text-sm font-black text-stone-900">{giveKitchenTarget.name}</div>
+              <div className="text-[11px] text-stone-500 mt-0.5">
+                Unit: {giveKitchenTarget.baseUnit?.name || giveKitchenTarget.baseUnit?.symbol || 'unit'}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
+                  Quantity Given ({giveKitchenTarget.baseUnit?.symbol || 'unit'}) *
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  value={giveKitchenQty}
+                  onChange={(e) => setGiveKitchenQty(e.target.value)}
+                  placeholder="e.g. 500"
+                  className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
+                  Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={giveKitchenNotes}
+                  onChange={(e) => setGiveKitchenNotes(e.target.value)}
+                  placeholder="e.g. Fresh bag given to morning shift"
+                  className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+              <button
+                type="button"
+                disabled={giveKitchenSubmitting}
+                onClick={() => setGiveKitchenTarget(null)}
+                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={giveKitchenSubmitting || !(parseFloat(giveKitchenQty) > 0)}
+                onClick={async () => {
+                  setGiveKitchenSubmitting(true);
+                  try {
+                    await fetchApi(`/inventory/ingredients/${giveKitchenTarget.id}/give-kitchen`, {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        quantity: parseFloat(giveKitchenQty),
+                        notes: giveKitchenNotes,
+                        userId: currentUser?.id,
+                      }),
+                    });
+                    showToast(`Recorded ${giveKitchenQty} ${giveKitchenTarget.baseUnit?.symbol || ''} given to Kitchen`, 'success');
+                    setGiveKitchenTarget(null);
+                    loadData();
+                  } catch (err: any) {
+                    showToast(err?.message || 'Failed to log kitchen issue', 'error');
+                  } finally {
+                    setGiveKitchenSubmitting(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
+              >
+                {giveKitchenSubmitting ? 'Saving...' : 'Save & Log Date'}
               </button>
             </div>
           </div>

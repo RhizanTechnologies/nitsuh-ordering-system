@@ -41,6 +41,14 @@ export class InventoryController {
     return this.inventoryService.flagIngredientLowStock(id, body?.userId);
   }
 
+  @Post('ingredients/:id/give-kitchen')
+  async giveNonCountableToKitchen(
+    @Param('id') id: string,
+    @Body() body: { quantity: number; userId?: string; notes?: string },
+  ) {
+    return this.inventoryService.giveNonCountableToKitchen(id, body.quantity, body?.userId, body?.notes);
+  }
+
   @Patch('ingredients/:id/meta')
   async updateIngredientMeta(
     @Param('id') id: string,

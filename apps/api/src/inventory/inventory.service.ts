@@ -716,6 +716,49 @@ export class InventoryService implements OnModuleInit {
     return next;
   }
 
+  async giveNonCountableToKitchen(ingredientId: string, quantity: number, userId?: string, notes?: string) {
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new BadRequestException('Quantity given to kitchen must be greater than zero');
+    }
+    const ingredient = await this.prisma.ingredient.findUnique({
+      where: { id: ingredientId },
+      include: { baseUnit: true },
+    });
+    if (!ingredient) throw new NotFoundException('Ingredient not found');
+
+    const resolvedUserId = await this.resolveSystemUserId(userId);
+    const nowIso = new Date().toISOString();
+    const next = await this.setIngredientMeta(
+      ingredientId,
+      { isCountable: false, manualLowStockFlag: false, lastGivenAt: nowIso, lastGivenQty: qty },
+      resolvedUserId,
+    );
+
+    const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+      where: { type: LocationType.KITCHEN_STORE },
+    });
+    if (kitchenStore) {
+      await this.prisma.inventoryTransaction.create({
+        data: {
+          transactionType: InventoryTransactionType.TRANSFER_RECEIVE,
+          destLocationId: kitchenStore.id,
+          ingredientId,
+          quantity: qty,
+          unitCost: ingredient.currentCostPerBaseUnit,
+          totalCost: new Prisma.Decimal(qty).mul(ingredient.currentCostPerBaseUnit),
+          reason: notes?.trim()
+            ? `Non-countable issued to Kitchen: ${notes.trim()}`
+            : `Non-countable issued to Kitchen (${qty} ${ingredient.baseUnit?.symbol || ''})`,
+          userId: resolvedUserId,
+        },
+      });
+    }
+
+    this.eventsGateway.broadcastInventoryUpdated();
+    return next;
+  }
+
   // 16. Head Chef Chicken Classification / Stock Add Requests
   async createStockAddRequest(
     userId: string,
