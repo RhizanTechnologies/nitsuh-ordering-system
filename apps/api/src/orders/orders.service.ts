@@ -763,6 +763,17 @@ export class OrdersService {
       this.eventsGateway.broadcastTablesUpdated(allTables);
     }
 
+    await this.prisma.auditLog.create({
+      data: {
+        userId: updated.cashierId || updated.waiterId,
+        action: 'FIRED',
+        entityName: 'ORDER_TIMING',
+        entityId: updated.id,
+        reason: 'Order fired to kitchen',
+        newValue: { firedAt: new Date().toISOString() },
+      },
+    }).catch(() => {});
+
     this.eventsGateway.broadcastOrderConfirmed(updated);
     this.eventsGateway.broadcastOrderUpdated(updated);
     return updated;
@@ -1438,6 +1449,19 @@ export class OrdersService {
       },
     });
 
+    if (status === OrderStatus.READY) {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: validUser?.id || updated.waiterId,
+          action: 'READY',
+          entityName: 'ORDER_TIMING',
+          entityId: updated.id,
+          reason: 'Order marked ready',
+          newValue: { readyAt: new Date().toISOString() },
+        },
+      }).catch(() => {});
+    }
+
     // Auto-release dining table when order is cancelled or completed (BUG-011)
     if (order.tableId && (status === OrderStatus.CANCELLED || status === OrderStatus.COMPLETED)) {
       const otherActiveOrders = await this.prisma.order.findFirst({
@@ -1932,7 +1956,18 @@ export class OrdersService {
     if (order.status === OrderStatus.DRAFT_NOTE) {
       this.eventsGateway.broadcastWaiterNote(updated);
     } else {
-      this.eventsGateway.broadcastOrderConfirmed(updated);
+      await this.prisma.auditLog.create({
+      data: {
+        userId: updated.cashierId || updated.waiterId,
+        action: 'FIRED',
+        entityName: 'ORDER_TIMING',
+        entityId: updated.id,
+        reason: 'Order fired to kitchen',
+        newValue: { firedAt: new Date().toISOString() },
+      },
+    }).catch(() => {});
+
+    this.eventsGateway.broadcastOrderConfirmed(updated);
     }
     this.eventsGateway.broadcastOrderUpdated(updated);
     return updated;

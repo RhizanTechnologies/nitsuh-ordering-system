@@ -496,7 +496,22 @@ export class AnalyticsService {
           .sort((a, b) => b.orderCount - a.orderCount || b.totalRevenue - a.totalRevenue)
           .slice(0, 6);
       })(),
-      foodTiming: (() => {
+      foodTiming: await (async () => {
+        const orderIds = completedOrders.map((o) => o.id);
+        const timingLogs = orderIds.length
+          ? await this.prisma.auditLog.findMany({
+              where: { entityName: 'ORDER_TIMING', entityId: { in: orderIds } },
+            })
+          : [];
+        const timingMap = new Map<string, { firedAt?: number; readyAt?: number }>();
+        for (const l of timingLogs) {
+          const val = (l.newValue as Record<string, any>) || {};
+          const cur = timingMap.get(l.entityId) || {};
+          if (l.action === 'FIRED' && val.firedAt) cur.firedAt = new Date(val.firedAt).getTime();
+          if (l.action === 'READY' && val.readyAt) cur.readyAt = new Date(val.readyAt).getTime();
+          timingMap.set(l.entityId, cur);
+        }
+
         let preFireSum = 0;
         let preFireCount = 0;
         let prepSum = 0;
@@ -504,14 +519,19 @@ export class AnalyticsService {
         const itemTimingMap = new Map<string, { name: string; totalPrepSec: number; count: number }>();
 
         for (const o of completedOrders) {
-          const firedAt = (o as any).confirmedAt || o.updatedAt;
-          if (firedAt && o.createdAt) {
-            const sec = Math.max(0, (new Date(firedAt).getTime() - new Date(o.createdAt).getTime()) / 1000);
+          const t = timingMap.get(o.id);
+          const createdMs = new Date(o.createdAt).getTime();
+          const firedMs = t?.firedAt;
+          const readyMs = t?.readyAt || new Date(o.updatedAt).getTime();
+
+          if (firedMs && createdMs) {
+            const sec = Math.max(0, (firedMs - createdMs) / 1000);
             preFireSum += sec;
             preFireCount += 1;
           }
-          if (o.updatedAt && firedAt) {
-            const sec = Math.max(0, (new Date(o.updatedAt).getTime() - new Date(firedAt).getTime()) / 1000);
+          if (readyMs && (firedMs || createdMs)) {
+            const startMs = firedMs || createdMs;
+            const sec = Math.max(0, (readyMs - startMs) / 1000);
             prepSum += sec;
             prepCount += 1;
             for (const itm of (o as any).items || []) {

@@ -1177,21 +1177,6 @@ export function InventoryView() {
             </button>
           )}
 
-          {isMainStorekeeper && (
-            <button
-              data-active={activeTab === 'purchases'}
-              onClick={() => setActiveTab('purchases')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
-                activeTab === 'purchases'
-                  ? 'bg-emerald-600 text-white font-black shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
-              }`}
-            >
-              <Truck className="w-3.5 h-3.5" />
-              <span>{t('inv_suppliers', 'Suppliers')}</span>
-            </button>
-          )}
-
           {isKitchenChef && (
             <button
               data-active={activeTab === 'wastage'}
@@ -2550,7 +2535,7 @@ export function InventoryView() {
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500">
-                            By <strong className="text-stone-700">{req.requestedByName}</strong> ({req.requestedByRole?.replace(/_/g, ' ')}) • Reason: {req.reason}
+                            By <strong className="text-stone-700">{req.requestedByName}</strong> ({req.requestedByRole?.replace(/_/g, ' ')}) • {new Date(req.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} • Reason: {req.reason}
                           </div>
                           <div className="text-[10px] font-bold text-emerald-700">
                             Requires {req.requiredApproverRole === 'OWNER' ? 'Owner' : 'Manager'} confirmation
@@ -2927,7 +2912,7 @@ export function InventoryView() {
                             {row.transactionType.replace(/_/g, ' ')}
                           </span>
                           <span className="text-xs font-bold text-stone-600 whitespace-nowrap">
-                            {new Date(row.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {new Date(row.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
 

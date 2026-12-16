@@ -615,7 +615,7 @@ export function PosView() {
     try {
       const date = new Date(dateStr);
       const dayKey = getOrderDayKey(date);
-      const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const timeStr = date.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
       if (dayKey === 'today') {
         const diffMins = Math.floor((Date.now() - date.getTime()) / 60000);
