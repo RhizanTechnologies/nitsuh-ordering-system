@@ -334,8 +334,23 @@ export class InventoryService implements OnModuleInit {
     }
 
     // 5. Auto-create missing Recipes from the Complete Menu (countable exact grams/pcs + non-countable reference)
-    const findIng = (kw: string) =>
-      allIngs.find((i) => i.name.toLowerCase().includes(kw.toLowerCase()));
+    const findIng = (kw: string) => {
+      const aliases: Record<string, string[]> = {
+        'premium minced beef': ['premium minced beef', 'fresh ground beef', 'ground beef', 'beef'],
+        'plum tomatoes': ['plum tomatoes', 'fresh plum tomatoes', 'tomato'],
+        'pizza flour': ['pizza flour', 'high-grade pizza flour', 'flour', 'duket'],
+        'whole fresh milk': ['whole fresh milk', 'fresh milk', 'milk'],
+        'arabica coffee': ['arabica coffee', 'coffee beans', 'coffee'],
+        'brioche burger buns': ['brioche burger buns', 'burger buns', 'burger bun'],
+        'extra virgin olive oil': ['extra virgin olive oil', 'olive oil'],
+      };
+      const kws = aliases[kw.toLowerCase()] || [kw.toLowerCase()];
+      for (const k of kws) {
+        const hit = allIngs.find((i) => i.name.toLowerCase().includes(k));
+        if (hit) return hit;
+      }
+      return undefined;
+    };
 
     const recipeSpecs: Array<{ dish: string; items: Array<[string, number]> }> = [
       { dish: 'Foul Special', items: [['Bakela', 150], ['Eggs', 1], ['Black Pepper', 1], ['Garlic', 1], ['Green Chili', 1], ['Red Onions', 1], ['Plum Tomatoes', 1], ['Cumin', 1], ['Olive Oil', 1], ['Avocado', 1]] },

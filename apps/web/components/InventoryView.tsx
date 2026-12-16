@@ -181,6 +181,22 @@ export function InventoryView() {
   const [reviewingWastageId, setReviewingWastageId] = useState<string | null>(null);
   const [ingredientMeta, setIngredientMeta] = useState<Record<string, any>>({});
   const [flaggingLowId, setFlaggingLowId] = useState<string | null>(null);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
+  const autoSyncedRef = useRef(false);
+
+  const handleSyncCatalog = async () => {
+    if (syncingCatalog) return;
+    setSyncingCatalog(true);
+    try {
+      await fetchApi('/inventory/sync-catalog', { method: 'POST' });
+      showToast('Menu recipes and stock synced successfully!', 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to sync recipes', 'error');
+    } finally {
+      setSyncingCatalog(false);
+    }
+  };
   const [wasteSearch, setWasteSearch] = useState('');
   const [wasteReason, setWasteReason] = useState('Spoilage / Expired');
   const [customWasteReason, setCustomWasteReason] = useState('');
@@ -1918,6 +1934,13 @@ export function InventoryView() {
           const itemsWithRecipe = recipeEligibleItems.filter((i) => i.recipe?.ingredients?.length > 0);
           const itemsWithoutRecipe = recipeEligibleItems.filter((i) => !i.recipe?.ingredients?.length);
 
+          if (!autoSyncedRef.current && recipeEligibleItems.length > 0 && itemsWithRecipe.length <= 5 && !syncingCatalog) {
+            autoSyncedRef.current = true;
+            setTimeout(() => {
+              handleSyncCatalog();
+            }, 50);
+          }
+
           const filteredDishes = recipeEligibleItems.filter((item) => {
             if (recipeDishFilter === 'MISSING' && item.recipe?.ingredients?.length > 0) return false;
             if (recipeDishFilter === 'CONFIGURED' && !item.recipe?.ingredients?.length) return false;
@@ -1938,7 +1961,7 @@ export function InventoryView() {
                   <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
                     <ChefHat className="w-5 h-5" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-sm sm:text-base font-heading font-extrabold text-stone-900 tracking-tight truncate">
                       Recipe Studio &amp; Portion Costing
                     </h3>
@@ -1949,6 +1972,16 @@ export function InventoryView() {
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
+                  {isOwnerOrManager && (
+                    <button
+                      type="button"
+                      disabled={syncingCatalog}
+                      onClick={handleSyncCatalog}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      {syncingCatalog ? 'Syncing Recipes...' : 'Sync Recipes'}
+                    </button>
+                  )}
                   <div className="flex items-center gap-2.5 bg-stone-50 border border-stone-200 px-3.5 py-2 rounded-2xl text-xs tabular-nums">
                     <span className="text-stone-500 font-medium">Configured:</span>
                     <strong className="text-emerald-700 font-black">{itemsWithRecipe.length}</strong>
@@ -1992,7 +2025,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
-                      All ({menuItems.length})
+                      All ({recipeEligibleItems.length})
                     </button>
                     <button
                       data-active={recipeDishFilter === 'MISSING'}
