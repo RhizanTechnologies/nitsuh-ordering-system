@@ -1544,6 +1544,23 @@ export function InventoryView() {
                     </div>
 
                     {/* Category Dropdown Menu (replaces overflowing horizontal category tabs) */}
+                    <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto">
+                      {(['ALL', 'COUNTABLE', 'NON_COUNTABLE'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setCountabilityFilter(mode)}
+                          className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                            countabilityFilter === mode
+                              ? 'bg-stone-900 text-white shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
+                        </button>
+                      ))}
+                    </div>
+
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <Filter className="w-4 h-4 text-stone-500 flex-shrink-0" />
                       <select
@@ -1602,6 +1619,12 @@ export function InventoryView() {
           const categories = ['ALL', ...Array.from(new Set(rawIngredients.map((i) => i.category || 'General')))];
           const lowItemsForStore = rawIngredients.filter((item) => {
             if (!isItemLowForStore(item, effectiveStoreFilter)) return false;
+            const isNonCountable = ingredientMeta[item.id]?.isCountable === false;
+            const matchesCountability =
+              countabilityFilter === 'ALL' ||
+              (countabilityFilter === 'NON_COUNTABLE' && isNonCountable) ||
+              (countabilityFilter === 'COUNTABLE' && !isNonCountable);
+            if (!matchesCountability) return false;
             const matchesSearch =
               !catalogSearch ||
               item.name.toLowerCase().includes(catalogSearch.toLowerCase()) ||
@@ -1722,6 +1745,23 @@ export function InventoryView() {
                     ) : (
                       <div />
                     )}
+
+                    <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto">
+                      {(['ALL', 'COUNTABLE', 'NON_COUNTABLE'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setCountabilityFilter(mode)}
+                          className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                            countabilityFilter === mode
+                              ? 'bg-stone-900 text-white shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900'
+                          }`}
+                        >
+                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
+                        </button>
+                      ))}
+                    </div>
 
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <Filter className="w-4 h-4 text-stone-500 flex-shrink-0" />

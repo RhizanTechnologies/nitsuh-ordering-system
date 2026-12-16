@@ -422,28 +422,33 @@ export class InventoryService implements OnModuleInit {
     });
 
     for (const spec of recipeSpecs) {
-      const mItem = menuItemsAll.find((m) =>
-        m.name.toLowerCase().startsWith(spec.dish.toLowerCase()),
-      );
-      if (!mItem || mItem.recipe) continue;
+      try {
+        const key = spec.dish.toLowerCase();
+        const mItem =
+          menuItemsAll.find((m) => m.name.toLowerCase().startsWith(key)) ||
+          menuItemsAll.find((m) => m.name.toLowerCase().includes(key));
+        if (!mItem || mItem.recipe) continue;
 
-      const resolvedLines: Array<{ ingredientId: string; quantity: number; unitId: string }> = [];
-      const seenIngIds = new Set<string>();
-      for (const [kw, qty] of spec.items) {
-        const ing = findIng(kw);
-        if (!ing || seenIngIds.has(ing.id)) continue;
-        seenIngIds.add(ing.id);
-        resolvedLines.push({ ingredientId: ing.id, quantity: qty, unitId: ing.baseUnitId });
+        const resolvedLines: Array<{ ingredientId: string; quantity: number; unitId: string }> = [];
+        const seenIngIds = new Set<string>();
+        for (const [kw, qty] of spec.items) {
+          const ing = findIng(kw);
+          if (!ing || seenIngIds.has(ing.id)) continue;
+          seenIngIds.add(ing.id);
+          resolvedLines.push({ ingredientId: ing.id, quantity: qty, unitId: ing.baseUnitId });
+        }
+        if (resolvedLines.length === 0) continue;
+
+        await this.prisma.recipe.create({
+          data: {
+            menuItemId: mItem.id,
+            yieldPortions: 1,
+            ingredients: { create: resolvedLines },
+          },
+        });
+      } catch (err: any) {
+        console.error(`Recipe sync warning for "${spec.dish}":`, err?.message || err);
       }
-      if (resolvedLines.length === 0) continue;
-
-      await this.prisma.recipe.create({
-        data: {
-          menuItemId: mItem.id,
-          yieldPortions: 1,
-          ingredients: { create: resolvedLines },
-        },
-      });
     }
   }
 
