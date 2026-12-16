@@ -696,7 +696,9 @@ export function InventoryView() {
   // Role-aware low-stock ingredient list across catalog
   const isItemLowForStore = (item: any, storeFilter: 'ALL' | 'MAIN' | 'KITCHEN') => {
     const meta = ingredientMeta[item.id];
-    if (meta?.manualLowStockFlag) return true;
+    if (meta?.isCountable === false) {
+      return Boolean(meta?.manualLowStockFlag);
+    }
     const mainBal = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity ?? 0);
     const kitBal = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity ?? 0);
     const isMainLow = mainBal <= Number(item.reorderThresholdMain ?? 0);
@@ -728,11 +730,27 @@ export function InventoryView() {
         : mainBalance + kitchenBalance;
     const displayedWorth = displayedQty * unitCost;
 
-    const isMainLow = mainBalance <= Number(item.reorderThresholdMain);
-    const isKitchenLow = kitchenBalance <= Number(item.reorderThresholdKitchen);
     const meta = ingredientMeta[item.id];
     const isNonCountable = meta?.isCountable === false;
+    const isMainLow = !isNonCountable && mainBalance <= Number(item.reorderThresholdMain);
+    const isKitchenLow = isNonCountable ? Boolean(meta?.manualLowStockFlag) : kitchenBalance <= Number(item.reorderThresholdKitchen);
     const isCardLow = isItemLowForStore(item, effectiveStoreFilter);
+
+    const handleClearLowStock = async () => {
+      setFlaggingLowId(item.id);
+      try {
+        await fetchApi(`/inventory/ingredients/${item.id}/meta`, {
+          method: 'PATCH',
+          body: JSON.stringify({ manualLowStockFlag: false, userId: currentUser?.id }),
+        });
+        showToast(`Low-stock alert cleared for ${item.name}`, 'success');
+        loadData();
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to clear alert', 'error');
+      } finally {
+        setFlaggingLowId(null);
+      }
+    };
 
     const handleFlagLowStock = async () => {
       setFlaggingLowId(item.id);
@@ -784,31 +802,14 @@ export function InventoryView() {
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
                   {item.category || 'General'}
                 </span>
-                {isNonCountable && (
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-                    Non-Countable
-                  </span>
-                )}
+                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  isNonCountable
+                    ? 'bg-stone-100 text-stone-700 border-stone-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}>
+                  {isNonCountable ? 'Non-Countable' : 'Countable'}
+                </span>
               </div>
-              {isNonCountable && (
-                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-                  <span className="text-stone-600 font-medium">
-                    {meta?.lastGivenAt
-                      ? `Last given: ${new Date(meta.lastGivenAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${meta?.lastGivenQty ? ` (${meta.lastGivenQty} ${unitSym})` : ''}`
-                      : 'Not yet transferred to kitchen'}
-                  </span>
-                  {isKitchenChef && !meta?.manualLowStockFlag && (
-                    <button
-                      type="button"
-                      disabled={flaggingLowId === item.id}
-                      onClick={handleFlagLowStock}
-                      className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer disabled:opacity-50"
-                    >
-                      {flaggingLowId === item.id ? 'Alerting...' : '1 Day Left (Flag Low)'}
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
 
             {/* Actions Menu (Edit & Delete Item — Hidden if unauthorized) */}
@@ -853,7 +854,81 @@ export function InventoryView() {
             )}
           </div>
 
-          {/* Store Balance Split with Addition & Count Adjustment */}
+          {/* Store Balance Split (Countable) vs Last-Given & Flag-Low (Non-Countable) */}
+          {isNonCountable ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-2xl border bg-stone-50 border-stone-200 flex flex-col justify-between gap-2.5">
+                <div>
+                  <div className="text-xs text-stone-600 uppercase font-extrabold">
+                    {t('inv_main_store', 'Main Store')}
+                  </div>
+                  <div className="text-sm font-black text-stone-800 mt-1">
+                    Unmeasured (No Qty Count)
+                  </div>
+                  <div className="text-[11px] text-stone-500 mt-0.5">
+                    Send to kitchen to log date given
+                  </div>
+                </div>
+                {isMainStorekeeper && (
+                  <div className="pt-2 border-t border-stone-200/80">
+                    <button
+                      onClick={() => handleOpenSingleSendModal(item)}
+                      className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+                      title={`Record ${item.name} given to Kitchen`}
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Give to Kitchen</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className={`p-3.5 rounded-2xl border flex flex-col justify-between gap-2.5 ${
+                isKitchenLow ? 'bg-rose-50/90 border-rose-300' : 'bg-stone-50 border-stone-200'
+              }`}>
+                <div>
+                  <div className="text-xs text-stone-600 uppercase font-extrabold flex items-center justify-between gap-1">
+                    <span>{t('inv_kitchen_store', 'Kitchen Store')}</span>
+                    {isKitchenLow && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
+                        1 Day Left
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-bold text-stone-800 mt-1">
+                    {meta?.lastGivenAt
+                      ? `Last given: ${new Date(meta.lastGivenAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${meta?.lastGivenQty ? ` (${meta.lastGivenQty} ${unitSym})` : ''}`
+                      : 'No kitchen issue logged yet'}
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-stone-200/80 flex items-center gap-1.5">
+                  {!meta?.manualLowStockFlag ? (
+                    <button
+                      type="button"
+                      disabled={flaggingLowId === item.id}
+                      onClick={handleFlagLowStock}
+                      className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
+                    >
+                      {flaggingLowId === item.id ? 'Notifying...' : '1 Day Left (Flag Low)'}
+                    </button>
+                  ) : isOwnerOrManager ? (
+                    <button
+                      type="button"
+                      disabled={flaggingLowId === item.id}
+                      onClick={handleClearLowStock}
+                      className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
+                    >
+                      {flaggingLowId === item.id ? 'Updating...' : 'Mark Restocked (Clear Alert)'}
+                    </button>
+                  ) : (
+                    <span className="w-full text-center text-[11px] font-bold text-rose-700 py-1">
+                      Owner notified — awaiting purchase
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
           <div className={`grid gap-3 text-xs ${showMainPanel && showKitchenPanel ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
             {showMainPanel && (
               <div
@@ -960,10 +1035,11 @@ export function InventoryView() {
               </div>
             )}
           </div>
+          )}
         </div>
 
-        {/* Card Bottom: Total Valued Assets (hidden for Head Chef) */}
-        {!isHeadChefOnly && (
+        {/* Card Bottom: Total Valued Assets (hidden for Head Chef & Non-Countable) */}
+        {!isHeadChefOnly && !isNonCountable && (
           <div className="pt-3 border-t border-stone-200 flex items-center justify-between">
             <div className="text-xs text-stone-600 uppercase font-bold">
               {effectiveStoreFilter === 'MAIN'
@@ -1907,7 +1983,7 @@ export function InventoryView() {
 
                               <div className="flex items-center gap-2 flex-shrink-0">
                                 <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} ETB</span>
-                                {isOwnerOrManager && (
+                                {isOwnerOrManager && !item.isDirectSale && (
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -1948,7 +2024,7 @@ export function InventoryView() {
                                       </span>
                                     )}
                                   </div>
-                                  {isOwnerOrManager && (
+                                  {isOwnerOrManager && !item.isDirectSale && (
                                     <button
                                       type="button"
                                       onClick={() => openRecipeEditorPage(item.id)}
@@ -2065,7 +2141,7 @@ export function InventoryView() {
                             </div>
                           </div>
 
-                          {isOwnerOrManager && (
+                          {isOwnerOrManager && !selectedRecipeItem.isDirectSale && (
                             <button
                               onClick={() => openRecipeEditorPage(selectedRecipeItem.id)}
                               className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
