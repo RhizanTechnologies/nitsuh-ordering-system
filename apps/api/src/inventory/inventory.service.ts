@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import {
   LocationType,
@@ -9,13 +9,224 @@ import { EventsGateway } from '../events/events.gateway';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
-export class InventoryService {
+export class InventoryService implements OnModuleInit {
   private recentWastageSubmissions = new Map<string, { timestamp: number; promise: Promise<any> }>();
 
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
   ) {}
+
+  async onModuleInit() {
+    // Run production-safe idempotent catalog & bilingual stock sync in background on startup
+    this.syncNitsuhCatalogSafely().catch((err) => {
+      console.error('Nitsuh catalog startup sync warning:', err?.message || err);
+    });
+  }
+
+  async syncNitsuhCatalogSafely() {
+    const [mainStore, kitchenStore, units] = await Promise.all([
+      this.prisma.inventoryLocation.findUnique({ where: { type: LocationType.MAIN_STORE } }),
+      this.prisma.inventoryLocation.findUnique({ where: { type: LocationType.KITCHEN_STORE } }),
+      this.prisma.unit.findMany(),
+    ]);
+    if (!units.length) return;
+
+    const unitBySymbol = (sym: string) =>
+      units.find((u) => u.symbol.toLowerCase() === sym.toLowerCase()) || units[0];
+
+    const ensureCategory = async (id: string, name: string, displayOrder: number) => {
+      const existing = await this.prisma.category.findFirst({
+        where: { OR: [{ id }, { name: { equals: name, mode: 'insensitive' } }] },
+      });
+      if (existing) return existing;
+      return this.prisma.category.create({
+        data: { id, name, displayOrder, isActive: true },
+      });
+    };
+
+    const catBreakfast = await ensureCategory('cat_breakfast_10', 'Breakfast / ቁርስ', 10);
+    const catFasting = await ensureCategory('cat_fasting_15', 'Fasting Menu (Food) / የጾም ምግብ', 15);
+    const catShakes = await ensureCategory('cat_shakes_120', 'Shakes / ሼክ', 120);
+    const catHotDrinks = await ensureCategory('cat_hotdrinks_130', 'Hot Drinks / ትኩስ መጠጦች', 130);
+    const catTakeawayBox = await ensureCategory('cat_takeawaybox_170', 'Take away box / የመውሰጃ ሳጥን', 170);
+
+    const menuItemsToEnsure = [
+      { name: 'Special Egg Sandwich / ስፔሻል እንቁላል ሳንድዊች', price: 550, categoryId: catBreakfast.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Mango Shake / ማንጎ ሼክ', price: 440, categoryId: catShakes.id, prepSection: 'BAR_COFFEE' },
+      { name: 'Machine Coffee / የማሽን ቡና', price: 100, categoryId: catHotDrinks.id, prepSection: 'BAR_COFFEE' },
+      { name: 'Falafel Wrap / ፈላፍል ራፕ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Falafel with Fries / ፈላፍል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Sambusa with Fries / ሳንቡሳ በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Spring Roll with Fries / ስፕሪንግ ሮል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Fasting Salad — Avocado Salad / አቮካዶ ሳላድ', price: 700, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
+      { name: 'Fasting Salad — Special Salad / ስፔሻል ሳላድ', price: 900, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
+      { name: 'Aluminum Foil / አሉሚኒየም ፎይል', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Juice Box / የጁስ ሳጥን', price: 30, categoryId: catTakeawayBox.id, prepSection: 'BAR_COFFEE' },
+      { name: 'Burger Box / የበርገር ሳጥን', price: 40, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Pizza Box / የፒዛ ሳጥን', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+    ];
+
+    for (const m of menuItemsToEnsure) {
+      const baseEn = m.name.split('/')[0].trim();
+      const exists = await this.prisma.menuItem.findFirst({
+        where: {
+          OR: [
+            { name: { equals: m.name, mode: 'insensitive' } },
+            { name: { startsWith: baseEn, mode: 'insensitive' } },
+          ],
+        },
+      });
+      if (!exists) {
+        await this.prisma.menuItem.create({
+          data: {
+            name: m.name,
+            price: m.price,
+            categoryId: m.categoryId,
+            prepSection: m.prepSection as any,
+            isAvailable: true,
+          },
+        });
+      }
+    }
+
+    // Safely fix common spelling mistakes on owner-added ingredients without touching quantities
+    const typoFixes: Array<[string, string]> = [
+      ['chipse', 'Potatoes (Chips) / ድንች (ችብስ)'],
+      ['dench', 'Potatoes (Chips) / ድንች (ችብስ)'],
+      ['dinich', 'Potatoes (Chips) / ድንች (ችብስ)'],
+      ['kachap', 'Ketchup / ካቻፕ'],
+      ['vanlial', 'Vanilla Extract / ቫኒላ'],
+      ['shenkurt', 'Red Onions / ቀይ ሽንኩርት'],
+      ['timatim', 'Plum Tomatoes (Fresh) / ቲማቲም'],
+      ['qariya', 'Green Chili / ቃሪያ'],
+      ['chawu', 'Sea Salt / ጨው'],
+      ['kerfa', 'Cinnamon / ቀረፋ'],
+      ['duket', 'High-Grade Pizza Flour / ዱቄት'],
+      ['enkulal', 'Eggs / እንቁላል'],
+      ['vinto', 'Vimto Syrup / ቪምቶ'],
+      ['habhab', 'Watermelon / ሀብሀብ'],
+      ['ananas', 'Pineapple / አናናስ'],
+    ];
+
+    for (const [typo, fixedName] of typoFixes) {
+      const wrong = await this.prisma.ingredient.findFirst({
+        where: { name: { equals: typo, mode: 'insensitive' } },
+      });
+      if (wrong) {
+        const alreadyRight = await this.prisma.ingredient.findFirst({
+          where: { name: { equals: fixedName, mode: 'insensitive' } },
+        });
+        if (!alreadyRight) {
+          await this.prisma.ingredient.update({
+            where: { id: wrong.id },
+            data: { name: fixedName },
+          });
+        }
+      }
+    }
+
+    const stockItems: Array<{ name: string; category: string; unit: 'g' | 'ml' | 'pcs' }> = [
+      { name: 'Bakela (Broad Beans) / ባቄላ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Eggs / እንቁላል', category: 'Dairy', unit: 'pcs' },
+      { name: 'Black Pepper / ቁንዶ በርበሬ', category: 'Spices & Seasoning', unit: 'g' },
+      { name: 'Garlic / ነጭ ሽንኩርት', category: 'Produce', unit: 'g' },
+      { name: 'Green Chili / ቃሪያ', category: 'Produce', unit: 'g' },
+      { name: 'Cumin / ካሞን', category: 'Spices & Seasoning', unit: 'g' },
+      { name: 'Avocado / አቮካዶ', category: 'Produce', unit: 'g' },
+      { name: 'Peanuts / ለውዝ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Aja Bread / የአጃ ዳቦ', category: 'Bakery', unit: 'pcs' },
+      { name: 'Slice Bread / ስላይስ ዳቦ', category: 'Bakery', unit: 'pcs' },
+      { name: 'Mini Bread / ሚኒ ዳቦ', category: 'Bakery', unit: 'pcs' },
+      { name: 'Potatoes (Chips) / ድንች (ችብስ)', category: 'Produce', unit: 'g' },
+      { name: 'Mayonnaise / ማዮኔዝ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Ketchup / ካቻፕ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Sliced Cheese / ስላይስ ቺዝ', category: 'Dairy', unit: 'g' },
+      { name: 'Honey / ማር', category: 'Dry Goods & Grains', unit: 'ml' },
+      { name: 'Sugar / ስኳር', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Cinnamon / ቀረፋ', category: 'Spices & Seasoning', unit: 'g' },
+      { name: 'Vanilla Extract / ቫኒላ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Strawberry / እንጆሪ', category: 'Produce', unit: 'g' },
+      { name: 'Banana / ሙዝ', category: 'Produce', unit: 'pcs' },
+      { name: 'Chickpeas (Shumbra) / ሽንብራ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Lentils (Msr) / ምስር', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Canned Tuna / ቱና', category: 'Meat & Poultry', unit: 'pcs' },
+      { name: 'Chicken Leg / የዶሮ እግር', category: 'Meat & Poultry', unit: 'pcs' },
+      { name: 'Chicken Wings / የዶሮ ክንፍ', category: 'Meat & Poultry', unit: 'pcs' },
+      { name: 'Olives / ዘይቱን', category: 'Produce', unit: 'g' },
+      { name: 'Tomato Sauce / የቲማቲም ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'BBQ Sauce / ቢቢኪው ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Chili Sauce / ቺሊ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Honey Mustard Sauce / ሃኒ መስተርድ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Pesto Sauce / ፔስቶ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Creamy Alfredo Sauce / ክሪሚ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+      { name: 'Lettuce / ሰላጣ ቅጠል', category: 'Produce', unit: 'g' },
+      { name: 'Carrot / ካሮት', category: 'Produce', unit: 'g' },
+      { name: 'Cucumber / ኪያር', category: 'Produce', unit: 'g' },
+      { name: 'Kidney Beans (Boleke) / ቦሎቄ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Sweet Corn (Beqolo) / በቆሎ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Ham / ሃም', category: 'Meat & Poultry', unit: 'g' },
+      { name: 'Papaya / ፓፓያ', category: 'Produce', unit: 'g' },
+      { name: 'Mango / ማንጎ', category: 'Produce', unit: 'g' },
+      { name: 'Watermelon / ሀብሀብ', category: 'Produce', unit: 'g' },
+      { name: 'Orange / ብርቱካን', category: 'Produce', unit: 'g' },
+      { name: 'Pineapple / አናናስ', category: 'Produce', unit: 'g' },
+      { name: 'Lemon / ሎሚ', category: 'Produce', unit: 'g' },
+      { name: 'Fresh Mint / ናና', category: 'Produce', unit: 'g' },
+      { name: 'Ginger / ዝንጅብል', category: 'Produce', unit: 'g' },
+      { name: 'Flaxseed (Telba) / ተልባ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Dates (Temer) / ተምር', category: 'Dry Goods & Grains', unit: 'pcs' },
+      { name: 'Peanut Butter (Lewz Kibe) / የለውዝ ቅቤ', category: 'Dry Goods & Grains', unit: 'g' },
+      { name: 'Vimto Syrup / ቪምቶ', category: 'Beverage & Syrups', unit: 'ml' },
+      { name: 'Ice Cubes / በረዶ', category: 'Beverage & Syrups', unit: 'g' },
+      { name: 'Ambo Mineral Water / አምቦ ውሃ', category: 'Beverage & Syrups', unit: 'pcs' },
+      { name: 'Aluminum Foil / አሉሚኒየም ፎይል', category: 'Packaging & Supplies', unit: 'pcs' },
+      { name: 'Takeaway Juice Box / የጁስ ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+      { name: 'Takeaway Burger Box / የበርገር ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+      { name: 'Takeaway Pizza Box / የፒዛ ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+    ];
+
+    let idx = 0;
+    for (const s of stockItems) {
+      idx++;
+      const baseEn = s.name.split('/')[0].split('(')[0].trim();
+      const exists = await this.prisma.ingredient.findFirst({
+        where: {
+          OR: [
+            { name: { equals: s.name, mode: 'insensitive' } },
+            { name: { startsWith: baseEn, mode: 'insensitive' } },
+          ],
+        },
+      });
+      if (!exists) {
+        const u = unitBySymbol(s.unit);
+        const skuBase = baseEn.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 14);
+        const sku = `ING-${skuBase}-${Date.now().toString().slice(-4)}-${idx}`;
+        const created = await this.prisma.ingredient.create({
+          data: {
+            name: s.name,
+            sku,
+            category: s.category,
+            baseUnitId: u.id,
+            currentCostPerBaseUnit: 0,
+            reorderThresholdMain: s.unit === 'pcs' ? 20 : 1000,
+            reorderThresholdKitchen: s.unit === 'pcs' ? 5 : 200,
+            isActive: true,
+          },
+        });
+        if (mainStore) {
+          await this.prisma.inventoryBalance.create({
+            data: { locationId: mainStore.id, ingredientId: created.id, quantity: 0 },
+          });
+        }
+        if (kitchenStore) {
+          await this.prisma.inventoryBalance.create({
+            data: { locationId: kitchenStore.id, ingredientId: created.id, quantity: 0 },
+          });
+        }
+      }
+    }
+  }
 
   // 1. Get Balances for both locations (Main Store & Kitchen Store)
   async getStockBalances(locationType?: LocationType) {
