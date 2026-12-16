@@ -648,15 +648,7 @@ export function ProductManagementView() {
                   <span>{t('menu_add_product')}</span>
                 </button>
               </div>
-            ) : (
-              <button
-                onClick={openAddAddonModal}
-                className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ {t('menu_addons')}</span>
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
 
@@ -676,23 +668,6 @@ export function ProductManagementView() {
               activeTab === 'products' ? 'bg-black/20 text-white font-extrabold' : 'bg-stone-200 text-stone-700'
             }`}>
               {items.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('addons')}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition flex items-center gap-2 cursor-pointer ${
-              activeTab === 'addons'
-                ? 'bg-emerald-600 text-white font-black shadow-xs'
-                : 'bg-stone-100 hover:bg-stone-200 text-stone-700 hover:text-stone-900 border border-stone-200'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>{t('menu_addons')}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-              activeTab === 'addons' ? 'bg-black/20 text-stone-950 font-extrabold' : 'bg-stone-200 text-stone-700'
-            }`}>
-              {addons.length}
             </span>
           </button>
         </div>

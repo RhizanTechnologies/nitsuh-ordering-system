@@ -120,8 +120,12 @@ export class InventoryService implements OnModuleInit {
       { name: 'Sliced Cheese (Burger Extra) / ስላይስ ቺዝ', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
 
       // Fresh Juices & Fruit Bowls missing items
+      { name: 'Orange Juice / የብርቱካን ጁስ', price: 400, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
       { name: 'Fruit Salad Bowl (Fruit Punch) / የፍራፍሬ ሳላድ', price: 500, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
       { name: 'Protein Juice / ፕሮቲን ጁስ', price: 600, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+
+      // Soft Drinks & Water (90 ETB canned/regular Soft Drink separate from 100 ETB Bottle Soft Drink)
+      { name: 'Soft Drink / ለስላሳ መጠጥ', price: 90, categoryId: catSoftDrinks.id, prepSection: 'BAR_COFFEE' },
 
       // Take Away Box (4)
       { name: 'Aluminum Foil / አሉሚኒየም ፎይል', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
@@ -136,7 +140,8 @@ export class InventoryService implements OnModuleInit {
         where: {
           OR: [
             { name: { equals: m.name, mode: 'insensitive' } },
-            { name: { startsWith: baseEn, mode: 'insensitive' } },
+            { name: { equals: baseEn, mode: 'insensitive' } },
+            { name: { startsWith: `${baseEn} /`, mode: 'insensitive' } },
           ],
         },
       });
