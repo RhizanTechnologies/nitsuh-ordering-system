@@ -294,6 +294,157 @@ export class InventoryService implements OnModuleInit {
         }
       }
     }
+
+    // 4. Pre-classify unmeasured items as Non-Countable (only if not yet manually set)
+    const [allIngs, existingMetaMap] = await Promise.all([
+      this.prisma.ingredient.findMany({ where: { isActive: true }, include: { baseUnit: true } }),
+      this.getIngredientMetaMap(),
+    ]);
+    const nonCountablePrefixes = [
+      'black pepper', 'garlic', 'green chili', 'cumin', 'sea salt', 'extra virgin olive oil',
+      'mayonnaise', 'ketchup', 'tomato sauce', 'bbq sauce', 'chili sauce', 'honey mustard',
+      'pesto sauce', 'creamy alfredo', 'honey', 'sugar', 'cinnamon', 'vanilla',
+      'lettuce', 'carrot', 'cucumber', 'olives', 'avocado', 'peanuts', 'red onions',
+      'plum tomatoes', 'papaya', 'mango', 'watermelon', 'orange', 'pineapple',
+      'lemon', 'fresh mint', 'ginger', 'flaxseed', 'peanut butter', 'vimto', 'ice cubes', 'lentils',
+    ];
+    const sysUserId = await this.resolveSystemUserId();
+    for (const ing of allIngs) {
+      if (existingMetaMap.has(ing.id)) continue;
+      const lower = ing.name.toLowerCase();
+      if (nonCountablePrefixes.some((p) => lower.includes(p))) {
+        await this.setIngredientMeta(ing.id, { isCountable: false, manualLowStockFlag: false }, sysUserId);
+      }
+    }
+
+    // 5. Auto-create missing Recipes from the Complete Menu (countable exact grams/pcs + non-countable reference)
+    const findIng = (kw: string) =>
+      allIngs.find((i) => i.name.toLowerCase().includes(kw.toLowerCase()));
+
+    const recipeSpecs: Array<{ dish: string; items: Array<[string, number]> }> = [
+      { dish: 'Foul Special', items: [['Bakela', 150], ['Eggs', 1], ['Black Pepper', 1], ['Garlic', 1], ['Green Chili', 1], ['Red Onions', 1], ['Plum Tomatoes', 1], ['Cumin', 1], ['Olive Oil', 1], ['Avocado', 1]] },
+      { dish: 'Foul', items: [['Bakela', 150], ['Black Pepper', 1], ['Garlic', 1], ['Green Chili', 1], ['Red Onions', 1], ['Plum Tomatoes', 1], ['Cumin', 1], ['Olive Oil', 1], ['Avocado', 1], ['Peanuts', 1]] },
+      { dish: 'Scrambled Egg with Meat', items: [['Eggs', 1], ['Premium Minced Beef', 40], ['Aja Bread', 2], ['Red Onions', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Olive Oil', 1]] },
+      { dish: 'Scrambled Egg', items: [['Eggs', 3], ['Aja Bread', 2], ['Olive Oil', 1]] },
+      { dish: 'Special Egg Sandwich', items: [['Eggs', 2], ['Aja Bread', 1], ['Potatoes', 100], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Mayonnaise', 1], ['Ketchup', 1]] },
+      { dish: 'Egg Sandwich', items: [['Eggs', 2], ['Aja Bread', 1], ['Potatoes', 100], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Mayonnaise', 1], ['Ketchup', 1]] },
+      { dish: 'Special Omelet', items: [['Premium Minced Beef', 40], ['Sliced Cheese', 30], ['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+      { dish: 'Omelet with Cheese', items: [['Sliced Cheese', 30], ['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+      { dish: 'Omelet', items: [['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+      { dish: 'Chechebsa with Egg', items: [['Eggs', 1], ['Pizza Flour', 150], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+      { dish: 'Chechebsa with Honey', items: [['Pizza Flour', 150], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+      { dish: 'Fetira with Egg', items: [['Eggs', 2], ['Pizza Flour', 300], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+      { dish: 'Fetira with Honey', items: [['Pizza Flour', 300], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+      { dish: 'Avocado Toast', items: [['Slice Bread', 4], ['Avocado', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Black Pepper', 1]] },
+      { dish: 'Beef & Cheese Sandwich', items: [['Aja Bread', 1], ['Premium Minced Beef', 50], ['Sliced Cheese', 50], ['Potatoes', 100], ['Mayonnaise', 1], ['Ketchup', 1]] },
+      { dish: 'French Toast', items: [['Whole Fresh Milk', 60], ['Eggs', 2], ['Slice Bread', 4], ['Vanilla', 1], ['Honey', 1], ['Strawberry', 1], ['Banana', 1]] },
+      { dish: 'Pancake', items: [['Whole Fresh Milk', 60], ['Eggs', 2], ['Strawberry', 2], ['Banana', 1], ['Pizza Flour', 25], ['Vanilla', 1], ['Honey', 1]] },
+      // Fasting Menu
+      { dish: 'Falafel Wrap', items: [['Chickpeas', 120], ['Pizza Flour', 150], ['Potatoes', 100]] },
+      { dish: 'Falafel with Fries', items: [['Chickpeas', 120], ['Potatoes', 150]] },
+      { dish: 'Sambusa with Fries', items: [['Potatoes', 150], ['Lentils', 1], ['Pizza Flour', 100]] },
+      { dish: 'Spring Roll with Fries', items: [['Potatoes', 150]] },
+      // Pizza
+      { dish: 'House Special Pizza', items: [['Chicken Breast', 30], ['Eggs', 1], ['Premium Minced Beef', 65], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olives', 1]] },
+      { dish: 'Tuna Pizza', items: [['Canned Tuna', 0.5], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+      { dish: 'Chicken Pizza', items: [['Chicken Breast', 60], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+      { dish: 'Meat Pizza', items: [['Premium Minced Beef', 60], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+      { dish: 'Pizza Margherita', items: [['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+      { dish: 'Fasting Special Pizza', items: [['Canned Tuna', 0.5], ['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olives', 1]] },
+      { dish: 'Fasting Tuna Pizza', items: [['Canned Tuna', 1], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+      { dish: 'Fasting Vegetable Pizza', items: [['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olive Oil', 1]] },
+      // Burgers
+      { dish: 'Nitsuh Special Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Eggs', 1], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Lettuce', 1]] },
+      { dish: 'Texas Style BBQ Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['BBQ Sauce', 1], ['Mayonnaise', 1]] },
+      { dish: 'Spicy Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Chili Sauce', 1], ['Mayonnaise', 1]] },
+      { dish: 'Junky Burger', items: [['Premium Minced Beef', 300], ['Sliced Cheese', 75], ['Eggs', 2], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Double Beef Burger', items: [['Premium Minced Beef', 200], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Double Cheese Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100]] },
+      { dish: 'Cheese Burger', items: [['Premium Minced Beef', 100], ['Sliced Cheese', 25], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Beef Burger', items: [['Premium Minced Beef', 100], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Special Chicken Burger', items: [['Chicken Breast', 220], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Honey Mustard', 1], ['Mayonnaise', 1]] },
+      { dish: 'Chicken Burger', items: [['Chicken Breast', 110], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Honey Mustard', 1], ['Mayonnaise', 1]] },
+      { dish: 'Fasting Burger', items: [['Chickpeas', 110], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Ketchup', 1]] },
+      { dish: 'Slider Burger', items: [['Mini Bread', 3], ['Sliced Cheese', 13], ['Premium Minced Beef', 150], ['Ham', 13], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      // Club Sandwiches & Sandwiches
+      { dish: 'Special Club Sandwich', items: [['Premium Minced Beef', 40], ['Chicken Breast', 30], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Chicken Club Sandwich', items: [['Chicken Breast', 60], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Tuna Club Sandwich', items: [['Canned Tuna', 1], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Beef Club Sandwich', items: [['Premium Minced Beef', 80], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Fasting Tuna Club Sandwich', items: [['Canned Tuna', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Ketchup', 1]] },
+      { dish: 'Chicken Sandwich', items: [['Chicken Breast', 120], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Steak Sandwich', items: [['Premium Minced Beef', 80], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Tuna Sandwich', items: [['Canned Tuna', 1], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+      { dish: 'Avocado Sandwich', items: [['Aja Bread', 1], ['Potatoes', 100], ['Avocado', 1], ['Ketchup', 1]] },
+      // Wraps
+      { dish: 'Special Wrap', items: [['Premium Minced Beef', 40], ['Chicken Breast', 40], ['Eggs', 1], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+      { dish: 'Chicken Wrap', items: [['Chicken Breast', 80], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+      { dish: 'Tuna Wrap', items: [['Canned Tuna', 1], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+      { dish: 'Beef Wrap', items: [['Premium Minced Beef', 80], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+      { dish: 'Fasting Tuna Wrap', items: [['Canned Tuna', 1], ['Pizza Flour', 150], ['Potatoes', 100], ['Ketchup', 1]] },
+      { dish: 'Fasting Vegetable Wrap', items: [['Pizza Flour', 150], ['Potatoes', 100], ['Ketchup', 1]] },
+      // Chicken
+      { dish: 'Chicken Nuggets', items: [['Chicken Breast', 200], ['Potatoes', 100], ['Eggs', 1], ['Pizza Flour', 200]] },
+      { dish: 'Crispy Chicken Strips', items: [['Chicken Breast', 150], ['Eggs', 1], ['Potatoes', 100]] },
+      { dish: 'Crispy Fried Chicken Leg (2 pcs)', items: [['Chicken Leg', 2], ['Eggs', 1], ['Potatoes', 100]] },
+      { dish: 'Crispy Fried Chicken Leg (1 pc)', items: [['Chicken Leg', 1], ['Eggs', 1], ['Potatoes', 100]] },
+      { dish: 'Chicken Leg with Honey BBQ Sauce', items: [['Chicken Leg', 1], ['Eggs', 1], ['Potatoes', 100], ['BBQ Sauce', 1]] },
+      { dish: 'Chicken Wings with Honey BBQ Sauce', items: [['Chicken Wings', 2], ['Eggs', 1], ['Potatoes', 100], ['BBQ Sauce', 1]] },
+      { dish: 'Chicken Wings', items: [['Chicken Wings', 2], ['Potatoes', 100]] },
+      { dish: 'Chicken Special Combo', items: [['Chicken Leg', 1], ['Chicken Wings', 1], ['Chicken Breast', 75], ['Eggs', 1], ['Potatoes', 100]] },
+      // Salads
+      { dish: 'Special Salad', items: [['Chicken Breast', 80], ['Canned Tuna', 0.25], ['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2]] },
+      { dish: 'Fasting Special Salad', items: [['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2], ['Avocado', 1]] },
+      { dish: 'Tuna Salad', items: [['Canned Tuna', 0.5], ['Aja Bread', 2]] },
+      { dish: 'Chicken Salad', items: [['Chicken Breast', 80], ['Aja Bread', 2]] },
+      { dish: 'Avocado Salad', items: [['Aja Bread', 2], ['Avocado', 1]] },
+      { dish: 'Normal Salad', items: [['Aja Bread', 2], ['Kidney Beans', 50]] },
+      // Pasta
+      { dish: 'Tomato Pasta with Meat', items: [['Pasta', 120], ['Premium Minced Beef', 40], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+      { dish: 'Tomato Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+      { dish: 'Veggie Pasta', items: [['Pasta', 120], ['Aja Bread', 2]] },
+      { dish: 'Tuna Pasta', items: [['Pasta', 120], ['Canned Tuna', 0.5], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+      { dish: 'Arrabbiata Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1], ['Chili Sauce', 1]] },
+      { dish: 'Alfredo Pasta with Chicken', items: [['Pasta', 120], ['Chicken Breast', 40], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
+      { dish: 'Alfredo Pasta', items: [['Pasta', 120], ['Pizza Flour', 5], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
+      { dish: 'Pesto Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Pesto Sauce', 1]] },
+      // Shakes & Take Away Box
+      { dish: 'Protein Shake', items: [['Dates', 3], ['Flaxseed', 1], ['Peanut Butter', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Aluminum Foil', items: [['Aluminum Foil', 1]] },
+      { dish: 'Juice Box', items: [['Takeaway Juice Box', 1]] },
+      { dish: 'Burger Box', items: [['Takeaway Burger Box', 1]] },
+      { dish: 'Pizza Box', items: [['Takeaway Pizza Box', 1]] },
+    ];
+
+    const menuItemsAll = await this.prisma.menuItem.findMany({
+      where: { isAvailable: true },
+      include: { recipe: true },
+    });
+
+    for (const spec of recipeSpecs) {
+      const mItem = menuItemsAll.find((m) =>
+        m.name.toLowerCase().startsWith(spec.dish.toLowerCase()),
+      );
+      if (!mItem || mItem.recipe) continue;
+
+      const resolvedLines: Array<{ ingredientId: string; quantity: number; unitId: string }> = [];
+      const seenIngIds = new Set<string>();
+      for (const [kw, qty] of spec.items) {
+        const ing = findIng(kw);
+        if (!ing || seenIngIds.has(ing.id)) continue;
+        seenIngIds.add(ing.id);
+        resolvedLines.push({ ingredientId: ing.id, quantity: qty, unitId: ing.baseUnitId });
+      }
+      if (resolvedLines.length === 0) continue;
+
+      await this.prisma.recipe.create({
+        data: {
+          menuItemId: mItem.id,
+          yieldPortions: 1,
+          ingredients: { create: resolvedLines },
+        },
+      });
+    }
   }
 
   // 1. Get Balances for both locations (Main Store & Kitchen Store)
