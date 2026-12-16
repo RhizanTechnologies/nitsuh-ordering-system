@@ -16,6 +16,12 @@ export class InventoryController {
     return this.inventoryService.getStockBalances(location);
   }
 
+  @Post('sync-catalog')
+  async syncCatalog() {
+    await this.inventoryService.syncNitsuhCatalogSafely();
+    return { success: true };
+  }
+
   @Get('categories')
   async getStockCategories() {
     return this.inventoryService.getStockCategories();

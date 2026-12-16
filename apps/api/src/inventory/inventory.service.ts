@@ -36,27 +36,38 @@ export class InventoryService implements OnModuleInit {
       units.find((u) => u.symbol.toLowerCase() === sym.toLowerCase()) || units[0];
 
     const ensureCategory = async (id: string, name: string, displayOrder: number, aliases: string[] = []) => {
-      const existing = await this.prisma.category.findFirst({
-        where: {
-          OR: [
-            { id },
-            { name: { equals: name, mode: 'insensitive' } },
-            ...aliases.map((a) => ({ name: { equals: a, mode: 'insensitive' as const } })),
-          ],
-        },
-      });
-      if (existing) {
-        if (existing.name !== name || existing.displayOrder !== displayOrder || !existing.isActive) {
-          return this.prisma.category.update({
-            where: { id: existing.id },
-            data: { name, displayOrder, isActive: true },
-          });
+      try {
+        const existing = await this.prisma.category.findFirst({
+          where: {
+            OR: [
+              { id },
+              { name: { equals: name, mode: 'insensitive' } },
+              ...aliases.map((a) => ({ name: { equals: a, mode: 'insensitive' as const } })),
+            ],
+          },
+        });
+        if (existing) {
+          if (existing.name !== name || existing.displayOrder !== displayOrder || !existing.isActive) {
+            const nameConflict = await this.prisma.category.findFirst({
+              where: { name: { equals: name, mode: 'insensitive' }, id: { not: existing.id } },
+            });
+            if (nameConflict) return nameConflict;
+            return await this.prisma.category.update({
+              where: { id: existing.id },
+              data: { name, displayOrder, isActive: true },
+            });
+          }
+          return existing;
         }
-        return existing;
+        return await this.prisma.category.create({
+          data: { id, name, displayOrder, isActive: true },
+        });
+      } catch (e: any) {
+        console.error(`Category sync warning (${name}):`, e?.message || e);
+        return await this.prisma.category.findFirst({
+          where: { OR: [{ id }, { name: { equals: name, mode: 'insensitive' } }] },
+        });
       }
-      return this.prisma.category.create({
-        data: { id, name, displayOrder, isActive: true },
-      });
     };
 
     const catBreakfast = await ensureCategory('cat_breakfast_10', 'Breakfast / ቁርስ', 10);
@@ -135,26 +146,31 @@ export class InventoryService implements OnModuleInit {
     ];
 
     for (const m of menuItemsToEnsure) {
-      const baseEn = m.name.split('/')[0].trim();
-      const exists = await this.prisma.menuItem.findFirst({
-        where: {
-          OR: [
-            { name: { equals: m.name, mode: 'insensitive' } },
-            { name: { equals: baseEn, mode: 'insensitive' } },
-            { name: { startsWith: `${baseEn} /`, mode: 'insensitive' } },
-          ],
-        },
-      });
-      if (!exists) {
-        await this.prisma.menuItem.create({
-          data: {
-            name: m.name,
-            price: m.price,
-            categoryId: m.categoryId,
-            prepSection: m.prepSection as any,
-            isAvailable: true,
+      try {
+        if (!m.categoryId) continue;
+        const baseEn = m.name.split('/')[0].trim();
+        const exists = await this.prisma.menuItem.findFirst({
+          where: {
+            OR: [
+              { name: { equals: m.name, mode: 'insensitive' } },
+              { name: { equals: baseEn, mode: 'insensitive' } },
+              { name: { startsWith: `${baseEn} /`, mode: 'insensitive' } },
+            ],
           },
         });
+        if (!exists) {
+          await this.prisma.menuItem.create({
+            data: {
+              name: m.name,
+              price: m.price,
+              categoryId: m.categoryId,
+              prepSection: m.prepSection as any,
+              isAvailable: true,
+            },
+          });
+        }
+      } catch (e: any) {
+        console.error(`Menu item sync warning (${m.name}):`, e?.message || e);
       }
     }
 
@@ -405,9 +421,36 @@ export class InventoryService implements OnModuleInit {
       { dish: 'Veggie Pasta', items: [['Pasta', 120], ['Aja Bread', 2]] },
       { dish: 'Tuna Pasta', items: [['Pasta', 120], ['Canned Tuna', 0.5], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
       { dish: 'Arrabbiata Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1], ['Chili Sauce', 1]] },
+      { dish: 'Arabiyata Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1], ['Chili Sauce', 1]] },
       { dish: 'Alfredo Pasta with Chicken', items: [['Pasta', 120], ['Chicken Breast', 40], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
       { dish: 'Alfredo Pasta', items: [['Pasta', 120], ['Pizza Flour', 5], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
       { dish: 'Pesto Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Pesto Sauce', 1]] },
+      // Fasting Salads, Juices, Shakes, Mojitos
+      { dish: 'Fasting Salad — Avocado Salad', items: [['Aja Bread', 2], ['Avocado', 1], ['Lettuce', 1], ['Plum Tomatoes', 1]] },
+      { dish: 'Fasting Salad — Special Salad', items: [['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2], ['Avocado', 1]] },
+      { dish: 'Avocado Juice', items: [['Avocado', 1]] },
+      { dish: 'Papaya Juice', items: [['Papaya', 1]] },
+      { dish: 'Mango Juice', items: [['Mango', 1]] },
+      { dish: 'Strawberry Juice', items: [['Strawberry', 1]] },
+      { dish: 'Watermelon Juice', items: [['Watermelon', 1]] },
+      { dish: 'Orange Juice', items: [['Orange', 1]] },
+      { dish: 'Pineapple Juice', items: [['Pineapple', 1]] },
+      { dish: 'Lemon Mint Juice', items: [['Lemon', 1], ['Fresh Mint', 1]] },
+      { dish: 'Special Juice', items: [['Strawberry', 1], ['Vimto', 1], ['Avocado', 1], ['Papaya', 1], ['Banana', 1]] },
+      { dish: 'Fruit Salad Bowl', items: [['Pineapple', 1], ['Strawberry', 1], ['Banana', 1], ['Papaya', 1], ['Avocado', 1], ['Watermelon', 1], ['Vimto', 1]] },
+      { dish: 'Banana Shake', items: [['Banana', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Strawberry Shake', items: [['Strawberry', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Avocado Shake', items: [['Avocado', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Mango Shake', items: [['Mango', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Mocha Shake', items: [['Arabica Coffee', 10], ['Whole Fresh Milk', 150]] },
+      { dish: 'Flaxseed Shake', items: [['Flaxseed', 1], ['Whole Fresh Milk', 150]] },
+      { dish: 'Classic Mojito', items: [['Lemon', 1], ['Fresh Mint', 1], ['Pineapple', 1], ['Cinnamon', 1], ['Honey', 1], ['Ice Cubes', 1]] },
+      { dish: 'Lemon Mint Mojito', items: [['Lemon', 1], ['Fresh Mint', 1], ['Honey', 1], ['Ice Cubes', 1]] },
+      { dish: 'Pineapple Mojito', items: [['Pineapple', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+      { dish: 'Watermelon Mojito', items: [['Watermelon', 1], ['Honey', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+      { dish: 'Strawberry Mojito', items: [['Strawberry', 1], ['Honey', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+      { dish: 'Ginger Mojito', items: [['Ginger', 1], ['Sugar', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+      { dish: 'Cinnamon Mojito', items: [['Cinnamon', 1], ['Lemon', 1], ['Sugar', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
       // Shakes & Take Away Box
       { dish: 'Protein Shake', items: [['Dates', 3], ['Flaxseed', 1], ['Peanut Butter', 1], ['Whole Fresh Milk', 150]] },
       { dish: 'Aluminum Foil', items: [['Aluminum Foil', 1]] },
