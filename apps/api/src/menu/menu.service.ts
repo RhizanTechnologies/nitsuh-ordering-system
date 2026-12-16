@@ -14,7 +14,7 @@ export class MenuService {
       where: { isActive: true },
       orderBy: { displayOrder: 'asc' },
       include: {
-        _count: { select: { menuItems: true, addons: true } },
+        _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
       },
     });
   }
@@ -45,7 +45,7 @@ export class MenuService {
         isActive: true,
       },
       include: {
-        _count: { select: { menuItems: true, addons: true } },
+        _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
       },
     });
   }
@@ -74,7 +74,7 @@ export class MenuService {
         ...(data.badgeColor !== undefined ? { badgeColor: data.badgeColor } : {}),
       },
       include: {
-        _count: { select: { menuItems: true, addons: true } },
+        _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
       },
     });
   }
@@ -82,7 +82,7 @@ export class MenuService {
   async deleteCategory(id: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },
-      include: { _count: { select: { menuItems: true } } },
+      include: { _count: { select: { menuItems: { where: { isAvailable: true } } } } },
     });
     if (!category) throw new NotFoundException('Category not found');
     if (category._count.menuItems > 0) {
