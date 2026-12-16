@@ -143,6 +143,13 @@ export function InventoryView() {
   const [giveKitchenQty, setGiveKitchenQty] = useState('');
   const [giveKitchenNotes, setGiveKitchenNotes] = useState('');
   const [giveKitchenSubmitting, setGiveKitchenSubmitting] = useState(false);
+  const [stockAddRequests, setStockAddRequests] = useState<any[]>([]);
+  const [chefAddModalOpen, setChefAddModalOpen] = useState(false);
+  const [chefAddQuantities, setChefAddQuantities] = useState<Record<string, string>>({});
+  const [chefAddNotes, setChefAddNotes] = useState('');
+  const [chefAddSearch, setChefAddSearch] = useState('');
+  const [chefAddSubmitting, setChefAddSubmitting] = useState(false);
+  const [reviewingStockAddId, setReviewingStockAddId] = useState<string | null>(null);
 
   // Supplier Registration / Edit / Delete Modal State (BUG-016)
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
@@ -252,6 +259,7 @@ export function InventoryView() {
       fetchApi('/inventory/units').then((u) => setUnits(u || [])).catch(() => {}),
       fetchApi('/inventory/wastage/requests').then((reqs) => setWastageRequests(Array.isArray(reqs) ? reqs : [])).catch(() => {}),
       fetchApi('/inventory/ingredients/meta').then((m) => setIngredientMeta(m && typeof m === 'object' ? m : {})).catch(() => {}),
+      fetchApi('/inventory/stock-add-requests').then((reqs) => setStockAddRequests(Array.isArray(reqs) ? reqs : [])).catch(() => {}),
       fetchApi('/menu/items')
         .then((items) => {
           setMenuItems(items || []);
@@ -1397,6 +1405,22 @@ export function InventoryView() {
                     </h3>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
+                    {(isHeadChefOnly || isOwnerOrManager) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChefAddQuantities({});
+                          setChefAddNotes('');
+                          setChefAddSearch('');
+                          setChefAddModalOpen(true);
+                        }}
+                        className="h-9 px-3 text-xs font-bold text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                        title="Head Chef: classify chicken/portions and request stock addition"
+                      >
+                        <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Chef Stock Request</span>
+                      </button>
+                    )}
                     {isMainStorekeeper && (
                       <button
                         onClick={handleOpenBatchSendModal}
@@ -1589,6 +1613,101 @@ export function InventoryView() {
                 </div>
               </div>
 
+              {/* Pending Chef Chicken / Portion Stock-Add Requests */}
+              {stockAddRequests.filter((r) => r.status === 'PENDING').length > 0 && (
+                <div className="bg-white border border-stone-200 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-black text-stone-900 font-heading flex items-center gap-2">
+                      <ChefHat className="w-4 h-4 text-emerald-700" />
+                      <span>
+                        Pending Chef Stock-Add Requests (
+                        {stockAddRequests.filter((r) => r.status === 'PENDING').length})
+                      </span>
+                    </h4>
+                  </div>
+                  <div className="space-y-2.5">
+                    {stockAddRequests
+                      .filter((r) => r.status === 'PENDING')
+                      .map((req) => {
+                        const isBusy = reviewingStockAddId === req.id;
+                        return (
+                          <div
+                            key={req.id}
+                            className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-xs font-black text-stone-900">
+                                {(req.items || [])
+                                  .map((i: any) => `${i.ingredientName}: +${i.quantity} ${i.unitSymbol}`)
+                                  .join(', ')}
+                              </div>
+                              <div className="text-[11px] text-stone-500">
+                                By <strong className="text-stone-700">{req.requestedByName}</strong> •{' '}
+                                {new Date(req.createdAt).toLocaleString([], {
+                                  weekday: 'short',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                                {req.notes ? ` • ${req.notes}` : ''}
+                              </div>
+                            </div>
+                            {isOwnerOrManager && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={async () => {
+                                    setReviewingStockAddId(req.id);
+                                    try {
+                                      await fetchApi(`/inventory/stock-add-requests/${req.id}/reject`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({ userId: currentUser?.id }),
+                                      });
+                                      showToast('Stock-add request rejected', 'success');
+                                      loadData();
+                                    } catch (err: any) {
+                                      showToast(err?.message || 'Failed to reject request', 'error');
+                                    } finally {
+                                      setReviewingStockAddId(null);
+                                    }
+                                  }}
+                                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 text-rose-600 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={async () => {
+                                    setReviewingStockAddId(req.id);
+                                    try {
+                                      await fetchApi(`/inventory/stock-add-requests/${req.id}/approve`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({ userId: currentUser?.id }),
+                                      });
+                                      showToast('Approved & added to Kitchen Stock!', 'success');
+                                      loadData();
+                                    } catch (err: any) {
+                                      showToast(err?.message || 'Failed to approve request', 'error');
+                                    } finally {
+                                      setReviewingStockAddId(null);
+                                    }
+                                  }}
+                                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? 'Processing...' : 'Approve & Add'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* Stock Items Cards Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filtered.length === 0 ? (
@@ -1657,6 +1776,22 @@ export function InventoryView() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
+                    {(isHeadChefOnly || isOwnerOrManager) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChefAddQuantities({});
+                          setChefAddNotes('');
+                          setChefAddSearch('');
+                          setChefAddModalOpen(true);
+                        }}
+                        className="h-9 px-3 text-xs font-bold text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                        title="Head Chef: classify chicken/portions and request stock addition"
+                      >
+                        <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Chef Stock Request</span>
+                      </button>
+                    )}
                     {isMainStorekeeper && (
                       <button
                         onClick={handleOpenBatchSendModal}
@@ -3908,6 +4043,122 @@ export function InventoryView() {
               >
                 {deletingSupplier && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{deletingSupplier ? t('common_loading', 'Deleting...') : t('sup_delete_btn', 'Delete Supplier')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {chefAddModalOpen && (
+        <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
+              <div>
+                <h3 className="text-base font-black text-stone-900">Chef Portion / Chicken Stock Request</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Classify chicken parts (wings, legs, breast) or kitchen portions to request Owner approval
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChefAddModalOpen(false)}
+                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative flex-shrink-0">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={chefAddSearch}
+                onChange={(e) => setChefAddSearch(e.target.value)}
+                placeholder="Search chicken, wings, legs, or stock items..."
+                className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 no-scrollbar min-h-0">
+              {rawIngredients
+                .filter((ing) => {
+                  if (!chefAddSearch.trim()) return true;
+                  return ing.name.toLowerCase().includes(chefAddSearch.toLowerCase());
+                })
+                .sort((a, b) => {
+                  const aChick = a.name.toLowerCase().includes('chicken') ? 0 : 1;
+                  const bChick = b.name.toLowerCase().includes('chicken') ? 0 : 1;
+                  return aChick - bChick || a.name.localeCompare(b.name);
+                })
+                .map((ing) => (
+                  <div key={ing.id} className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-stone-900 truncate">{ing.name}</div>
+                      <div className="text-[10px] text-stone-500">{ing.baseUnit?.symbol || 'unit'}</div>
+                    </div>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="0"
+                      value={chefAddQuantities[ing.id] || ''}
+                      onChange={(e) => setChefAddQuantities((prev) => ({ ...prev, [ing.id]: e.target.value }))}
+                      className="w-24 bg-white border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs font-black text-right text-stone-900 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                ))}
+            </div>
+
+            <input
+              type="text"
+              value={chefAddNotes}
+              onChange={(e) => setChefAddNotes(e.target.value)}
+              placeholder="Notes (e.g. Classified from 10 whole chickens)..."
+              className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 flex-shrink-0"
+            />
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 flex-shrink-0">
+              <button
+                type="button"
+                disabled={chefAddSubmitting}
+                onClick={() => setChefAddModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  chefAddSubmitting ||
+                  Object.values(chefAddQuantities).every((v) => !(parseFloat(v) > 0))
+                }
+                onClick={async () => {
+                  const entries = Object.entries(chefAddQuantities)
+                    .filter(([_, v]) => parseFloat(v) > 0)
+                    .map(([ingredientId, v]) => ({ ingredientId, quantity: parseFloat(v) }));
+                  if (entries.length === 0) return;
+                  setChefAddSubmitting(true);
+                  try {
+                    await fetchApi('/inventory/stock-add-requests', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        userId: currentUser?.id,
+                        items: entries,
+                        notes: chefAddNotes,
+                      }),
+                    });
+                    showToast(`Sent stock-add request (${entries.length} item(s)) to Owner!`, 'success');
+                    setChefAddModalOpen(false);
+                    loadData();
+                  } catch (err: any) {
+                    showToast(err?.message || 'Failed to send stock-add request', 'error');
+                  } finally {
+                    setChefAddSubmitting(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
+              >
+                {chefAddSubmitting ? 'Sending...' : 'Send Request to Owner'}
               </button>
             </div>
           </div>

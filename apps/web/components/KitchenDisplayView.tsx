@@ -73,6 +73,28 @@ export function KitchenDisplayView() {
   const [mobileTab, setMobileTab] = useState<'NEW' | 'PREPARING' | 'READY'>('NEW');
   const [toastError, setToastError] = useState<string | null>(null);
   const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
+  const [beuModalOpen, setBeuModalOpen] = useState(false);
+  const [beuMenuItems, setBeuMenuItems] = useState<any[]>([]);
+  const [beuCart, setBeuCart] = useState<Record<string, number>>({});
+  const [beuCustomer, setBeuCustomer] = useState('');
+  const [beuRef, setBeuRef] = useState('');
+  const [beuNotes, setBeuNotes] = useState('');
+  const [beuSearch, setBeuSearch] = useState('');
+  const [beuSubmitting, setBeuSubmitting] = useState(false);
+
+  const openBeuModal = async () => {
+    setBeuCart({});
+    setBeuCustomer('');
+    setBeuRef('');
+    setBeuNotes('');
+    setBeuSearch('');
+    setBeuModalOpen(true);
+    if (beuMenuItems.length === 0) {
+      fetchApi('/menu/items')
+        .then((items) => setBeuMenuItems(Array.isArray(items) ? items : []))
+        .catch(() => {});
+    }
+  };
   const [completedItemIds, setCompletedItemIds] = useState<Record<string, boolean>>({});
   const [loadingOrderIds, setLoadingOrderIds] = useState<Record<string, boolean>>({});
   const [audioPrompt, setAudioPrompt] = useState(false);
@@ -539,6 +561,17 @@ export function KitchenDisplayView() {
           </div>
           )}
 
+          {/* beU Delivery Direct Order (Skips Cashier -> Straight to Kitchen & Owner) */}
+          <button
+            type="button"
+            onClick={openBeuModal}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
+            title="Record beU Delivery order directly to Kitchen (skips Cashier)"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>+ beU</span>
+          </button>
+
           {/* Manual Refresh + Auto 20s Indicator */}
           <button
             type="button"
@@ -844,6 +877,141 @@ export function KitchenDisplayView() {
             <Undo2 className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Undo</span>
           </Button>
+        </div>
+      )}
+      {beuModalOpen && (
+        <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
+              <div>
+                <h3 className="text-base font-black text-stone-900">Record beU Delivery Order</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Goes directly to Kitchen &amp; Owner report (skips Cashier)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBeuModalOpen(false)}
+                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-shrink-0">
+              <input
+                type="text"
+                value={beuCustomer}
+                onChange={(e) => setBeuCustomer(e.target.value)}
+                placeholder="Customer / Rider name (optional)"
+                className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+              />
+              <input
+                type="text"
+                value={beuRef}
+                onChange={(e) => setBeuRef(e.target.value)}
+                placeholder="beU Order Ref # (optional)"
+                className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="relative flex-shrink-0">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={beuSearch}
+                onChange={(e) => setBeuSearch(e.target.value)}
+                placeholder="Search menu items..."
+                className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar min-h-0">
+              {beuMenuItems
+                .filter((m) => !beuSearch.trim() || m.name.toLowerCase().includes(beuSearch.toLowerCase()))
+                .map((m) => {
+                  const qty = beuCart[m.id] || 0;
+                  return (
+                    <div key={m.id} className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-stone-900 truncate">{m.name}</div>
+                        <div className="text-[10px] text-emerald-700 font-bold">{Number(m.price).toFixed(2)} ETB</div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBeuCart((prev) => ({ ...prev, [m.id]: Math.max(0, (prev[m.id] || 0) - 1) }))
+                          }
+                          className="w-7 h-7 rounded-lg bg-white border border-stone-300 font-black text-stone-800 cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="w-6 text-center font-black tabular-nums">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => setBeuCart((prev) => ({ ...prev, [m.id]: (prev[m.id] || 0) + 1 }))}
+                          className="w-7 h-7 rounded-lg bg-emerald-600 text-white font-black cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            <input
+              type="text"
+              value={beuNotes}
+              onChange={(e) => setBeuNotes(e.target.value)}
+              placeholder="Kitchen notes (optional)..."
+              className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 flex-shrink-0"
+            />
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 flex-shrink-0">
+              <button
+                type="button"
+                disabled={beuSubmitting}
+                onClick={() => setBeuModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={beuSubmitting || Object.values(beuCart).every((q) => q <= 0)}
+                onClick={async () => {
+                  const items = Object.entries(beuCart)
+                    .filter(([_, q]) => q > 0)
+                    .map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
+                  if (items.length === 0) return;
+                  setBeuSubmitting(true);
+                  try {
+                    await fetchApi('/orders/beu', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        userId: currentUser?.id,
+                        customerName: beuCustomer.trim() || 'beU Delivery',
+                        externalRef: beuRef.trim() || undefined,
+                        notes: beuNotes.trim() || undefined,
+                        items,
+                      }),
+                    });
+                    setBeuModalOpen(false);
+                    loadActiveOrders(true);
+                  } catch (err: any) {
+                    setToastError(err?.message || 'Failed to record beU order');
+                  } finally {
+                    setBeuSubmitting(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
+              >
+                {beuSubmitting ? 'Sending...' : 'Send beU Order to Kitchen'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
