@@ -35,32 +35,95 @@ export class InventoryService implements OnModuleInit {
     const unitBySymbol = (sym: string) =>
       units.find((u) => u.symbol.toLowerCase() === sym.toLowerCase()) || units[0];
 
-    const ensureCategory = async (id: string, name: string, displayOrder: number) => {
+    const ensureCategory = async (id: string, name: string, displayOrder: number, aliases: string[] = []) => {
       const existing = await this.prisma.category.findFirst({
-        where: { OR: [{ id }, { name: { equals: name, mode: 'insensitive' } }] },
+        where: {
+          OR: [
+            { id },
+            { name: { equals: name, mode: 'insensitive' } },
+            ...aliases.map((a) => ({ name: { equals: a, mode: 'insensitive' as const } })),
+          ],
+        },
       });
-      if (existing) return existing;
+      if (existing) {
+        if (existing.name !== name || existing.displayOrder !== displayOrder || !existing.isActive) {
+          return this.prisma.category.update({
+            where: { id: existing.id },
+            data: { name, displayOrder, isActive: true },
+          });
+        }
+        return existing;
+      }
       return this.prisma.category.create({
         data: { id, name, displayOrder, isActive: true },
       });
     };
 
     const catBreakfast = await ensureCategory('cat_breakfast_10', 'Breakfast / ቁርስ', 10);
-    const catFasting = await ensureCategory('cat_fasting_15', 'Fasting Menu (Food) / የጾም ምግብ', 15);
-    const catShakes = await ensureCategory('cat_shakes_120', 'Shakes / ሼክ', 120);
+    const catFasting = await ensureCategory('cat_fasting_15', 'Fasting Menu (Food)', 15, ['Fasting Menu (Food) / የጾም ምግብ']);
+    const catPizza = await ensureCategory('cat_pizza_30', 'Pizza', 20, ['Pizza / ፒዛ']);
+    const catPizzaExtras = await ensureCategory('cat_pizza_extras_35', 'Pizza Extras', 25);
+    const catBurgers = await ensureCategory('cat_burger_20', 'Burgers', 30, ['Burger / በርገር']);
+    const catBurgerExtras = await ensureCategory('cat_burger_extras_25', 'Burger Extras', 35);
+    const catClub = await ensureCategory('cat_clubsandwich_40', 'Club Sandwiches & Sandwiches', 40, ['Club Sandwich / ክለብ ሳንድዊች']);
+    const catWraps = await ensureCategory('cat_wrap_50', 'Wraps', 50, ['Wrap / ራፕ']);
+    const catChicken = await ensureCategory('cat_chicken_60', 'Chicken', 60, ['Chicken / ዶሮ']);
+    const catSalads = await ensureCategory('cat_salad_70', 'Salads', 70, ['Salad / ሰላጣ']);
+    const catPasta = await ensureCategory('cat_pasta_80', 'Pasta', 80, ['Pasta / ፓስታ']);
+    const catJuices = await ensureCategory('cat_juices_110', 'Fresh Juices & Fruit Bowls', 90, ['Juices / ጁስ']);
+    const catShakes = await ensureCategory('cat_shakes_120', 'Shakes', 100, ['Shakes / ሼክ']);
+    const catMojitos = await ensureCategory('cat_mojito_90', 'Mojitos', 110, ['Mojito / ሞሂቶ']);
+    const catSoftDrinks = await ensureCategory('cat_softdrinks_100', 'Soft Drinks & Water', 120, ['Soft Drinks / ለስላሳ መጠጦች']);
     const catHotDrinks = await ensureCategory('cat_hotdrinks_130', 'Hot Drinks / ትኩስ መጠጦች', 130);
-    const catTakeawayBox = await ensureCategory('cat_takeawaybox_170', 'Take away box / የመውሰጃ ሳጥን', 170);
+    const catDesserts = await ensureCategory('cat_desserts_150', 'Desserts', 150, ['Desserts / ጣፋጮች']);
+    const catDessertsKg = await ensureCategory('cat_dessertskg_160', 'Desserts (Per Kg)', 160, ['Desserts / KG']);
+    const catTakeawayBox = await ensureCategory('cat_takeawaybox_170', 'Take Away Box', 170, ['Take away box / የመውሰጃ ሳጥን', 'Take away box']);
+
+    // Deactivate empty placeholder categories ('new', 'Add-ons') if they have 0 active menu items
+    const emptyPlaceholders = await this.prisma.category.findMany({
+      where: {
+        name: { in: ['new', 'Add-ons'], mode: 'insensitive' },
+        isActive: true,
+      },
+      include: { _count: { select: { menuItems: { where: { isAvailable: true } } } } },
+    });
+    for (const ph of emptyPlaceholders) {
+      if (ph._count.menuItems === 0) {
+        await this.prisma.category.update({ where: { id: ph.id }, data: { isActive: false } });
+      }
+    }
 
     const menuItemsToEnsure = [
       { name: 'Special Egg Sandwich / ስፔሻል እንቁላል ሳንድዊች', price: 550, categoryId: catBreakfast.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Mango Shake / ማንጎ ሼክ', price: 440, categoryId: catShakes.id, prepSection: 'BAR_COFFEE' },
       { name: 'Machine Coffee / የማሽን ቡና', price: 100, categoryId: catHotDrinks.id, prepSection: 'BAR_COFFEE' },
+
+      // Fasting Menu (Food) (6)
       { name: 'Falafel Wrap / ፈላፍል ራፕ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Falafel with Fries / ፈላፍል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Sambusa with Fries / ሳንቡሳ በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Spring Roll with Fries / ስፕሪንግ ሮል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Fasting Salad — Avocado Salad / አቮካዶ ሳላድ', price: 700, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
       { name: 'Fasting Salad — Special Salad / ስፔሻል ሳላድ', price: 900, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
+
+      // Pizza Extras (5)
+      { name: 'Boiled Egg (Pizza Extra) / የተቀቀለ እንቁላል', price: 60, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Chili (Pizza Extra) / ቃሪያ', price: 60, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Mozzarella Cheese (Pizza Extra) / ሞዛሬላ ቺዝ', price: 180, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Tuna (Pizza Extra) / ቱና', price: 180, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Chicken (Pizza Extra) / ዶሮ', price: 300, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+
+      // Burger Extras (4)
+      { name: 'Fried Egg (Burger Extra) / የተጠበሰ እንቁላል', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Ketchup (Burger Extra) / ካቻፕ', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Mayonnaise (Burger Extra) / ማዮኔዝ', price: 80, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+      { name: 'Sliced Cheese (Burger Extra) / ስላይስ ቺዝ', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+
+      // Fresh Juices & Fruit Bowls missing items
+      { name: 'Fruit Salad Bowl (Fruit Punch) / የፍራፍሬ ሳላድ', price: 500, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+      { name: 'Protein Juice / ፕሮቲን ጁስ', price: 600, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+
+      // Take Away Box (4)
       { name: 'Aluminum Foil / አሉሚኒየም ፎይል', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
       { name: 'Juice Box / የጁስ ሳጥን', price: 30, categoryId: catTakeawayBox.id, prepSection: 'BAR_COFFEE' },
       { name: 'Burger Box / የበርገር ሳጥን', price: 40, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
