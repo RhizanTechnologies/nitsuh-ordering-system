@@ -150,6 +150,12 @@ export function InventoryView() {
   const [chefAddSearch, setChefAddSearch] = useState('');
   const [chefAddSubmitting, setChefAddSubmitting] = useState(false);
   const [reviewingStockAddId, setReviewingStockAddId] = useState<string | null>(null);
+  const [stockPage, setStockPage] = useState(1);
+  const [lowStockPage, setLowStockPage] = useState(1);
+  const [transferPage, setTransferPage] = useState(1);
+  const [transferDateFilter, setTransferDateFilter] = useState('');
+  const STOCK_PAGE_SIZE = 15;
+  const TRANSFER_PAGE_SIZE = 10;
 
   // Supplier Registration / Edit / Delete Modal State (BUG-016)
   const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
@@ -1725,9 +1731,44 @@ export function InventoryView() {
                       </button>
                     )}
                   </div>
-                ) : (
-                  filtered.map((item) => renderStockCard(item, effectiveStoreFilter))
-                )}
+                ) : (() => {
+                  const totalPages = Math.max(1, Math.ceil(filtered.length / STOCK_PAGE_SIZE));
+                  const safePage = Math.min(stockPage, totalPages);
+                  const paged = filtered.slice((safePage - 1) * STOCK_PAGE_SIZE, safePage * STOCK_PAGE_SIZE);
+                  return (
+                    <>
+                      {paged.map((item) => renderStockCard(item, effectiveStoreFilter))}
+                      {totalPages > 1 && (
+                        <div className="col-span-full flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
+                          <span className="text-stone-500 font-semibold">
+                            Showing {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, filtered.length)} of {filtered.length}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => setStockPage((p) => Math.max(1, p - 1))}
+                              className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              Prev
+                            </button>
+                            <span className="font-black text-stone-900 tabular-nums">
+                              {safePage} / {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => setStockPage((p) => Math.min(totalPages, p + 1))}
+                              className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           );
@@ -1933,24 +1974,114 @@ export function InventoryView() {
                       {t('inv_low_stock_empty', 'All stock items are above alert thresholds!')}
                     </h4>
                   </div>
-                ) : (
-                  lowItemsForStore.map((item) => renderStockCard(item, effectiveStoreFilter))
-                )}
+                ) : (() => {
+                  const totalPages = Math.max(1, Math.ceil(lowItemsForStore.length / STOCK_PAGE_SIZE));
+                  const safePage = Math.min(lowStockPage, totalPages);
+                  const paged = lowItemsForStore.slice((safePage - 1) * STOCK_PAGE_SIZE, safePage * STOCK_PAGE_SIZE);
+                  return (
+                    <>
+                      {paged.map((item) => renderStockCard(item, effectiveStoreFilter))}
+                      {totalPages > 1 && (
+                        <div className="col-span-full flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
+                          <span className="text-stone-500 font-semibold">
+                            Showing {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, lowItemsForStore.length)} of {lowItemsForStore.length}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => setLowStockPage((p) => Math.max(1, p - 1))}
+                              className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              Prev
+                            </button>
+                            <span className="font-black text-stone-900 tabular-nums">
+                              {safePage} / {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => setLowStockPage((p) => Math.min(totalPages, p + 1))}
+                              className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           );
         })()}
 
         {/* TAB 3: STOCK TRANSFERS */}
-        {activeTab === 'transfers' && (
-          <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-6 shadow-xs space-y-4">
+        {activeTab === 'transfers' && (() => {
+          const filteredTransfers = transfers.filter((tr) => {
+            if (!transferDateFilter) return true;
+            const d = new Date(tr.createdAt || tr.dispatchedAt || tr.receivedAt);
+            const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return ymd === transferDateFilter;
+          });
+          const totalTransferPages = Math.max(1, Math.ceil(filteredTransfers.length / TRANSFER_PAGE_SIZE));
+          const safeTransferPage = Math.min(transferPage, totalTransferPages);
+          const pagedTransfers = filteredTransfers.slice(
+            (safeTransferPage - 1) * TRANSFER_PAGE_SIZE,
+            safeTransferPage * TRANSFER_PAGE_SIZE,
+          );
+          const todayYmd = (() => {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          })();
+
+          return (
+          <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-3">
               <div>
                 <h3 className="text-base font-black text-stone-900 font-heading">
                   {t('inv_transfers_title', 'Stock Transfers Between Stores')}
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransferDateFilter('');
+                    setTransferPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    !transferDateFilter
+                      ? 'bg-stone-900 text-white border-stone-900'
+                      : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                  }`}
+                >
+                  All Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransferDateFilter(todayYmd);
+                    setTransferPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    transferDateFilter === todayYmd
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                  }`}
+                >
+                  Today
+                </button>
+                <input
+                  type="date"
+                  value={transferDateFilter}
+                  onChange={(e) => {
+                    setTransferDateFilter(e.target.value);
+                    setTransferPage(1);
+                  }}
+                  className="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-800 focus:outline-none focus:border-emerald-600"
+                />
                 {isMainStorekeeper && (
                   <button
                     onClick={handleOpenBatchSendModal}
@@ -1966,10 +2097,10 @@ export function InventoryView() {
             <div className="space-y-3">
               {loadingInitial && transfers.length === 0 ? (
                 <CardGridSkeleton variant="transfer" count={4} />
-              ) : transfers.length === 0 ? (
+              ) : pagedTransfers.length === 0 ? (
                 <div className="text-center py-12 text-stone-500 text-sm">No transfer records found</div>
               ) : (
-                transfers.map((tr) => (
+                pagedTransfers.map((tr) => (
                   <div
                     key={tr.id}
                     className="p-4 sm:p-5 bg-white border border-stone-300 hover:border-emerald-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
@@ -1987,6 +2118,15 @@ export function InventoryView() {
                           }`}
                         >
                           {tr.status.replace('_', ' ')}
+                        </span>
+                        <span className="text-xs font-bold text-stone-500">
+                          {new Date(tr.createdAt || tr.dispatchedAt || tr.receivedAt).toLocaleString([], {
+                            weekday: 'short',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
                         </span>
                       </div>
                       <div className="text-sm sm:text-base text-stone-900 font-black leading-snug bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
@@ -2032,8 +2172,38 @@ export function InventoryView() {
                 ))
               )}
             </div>
+
+            {totalTransferPages > 1 && (
+              <div className="flex items-center justify-between bg-stone-50 border border-stone-200 rounded-2xl px-4 py-3 text-xs">
+                <span className="text-stone-500 font-semibold">
+                  Showing {(safeTransferPage - 1) * TRANSFER_PAGE_SIZE + 1}–{Math.min(safeTransferPage * TRANSFER_PAGE_SIZE, filteredTransfers.length)} of {filteredTransfers.length}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safeTransferPage <= 1}
+                    onClick={() => setTransferPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="font-black text-stone-900 tabular-nums">
+                    {safeTransferPage} / {totalTransferPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeTransferPage >= totalTransferPages}
+                    onClick={() => setTransferPage((p) => Math.min(totalTransferPages, p + 1))}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 3: RECIPE STUDIO (CARD FORMAT) */}
         {activeTab === 'recipes' && (() => {
