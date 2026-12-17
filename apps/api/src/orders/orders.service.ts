@@ -2046,8 +2046,17 @@ export class OrdersService {
       };
     });
 
-    const count = await this.prisma.order.count();
-    const orderNumber = `BEU-${String(count + 1).padStart(4, '0')}`;
+    let actor = dto.userId
+      ? await this.prisma.user.findUnique({ where: { id: dto.userId } })
+      : null;
+    if (!actor) {
+      actor = await this.prisma.user.findFirst({ where: { isActive: true } });
+    }
+    if (!actor) {
+      throw new BadRequestException('No active staff user found to record order');
+    }
+
+    const orderNumber = `BEU-${Date.now().toString().slice(-5)}`;
     const beuTag = `[beU Delivery${dto.externalRef ? ` Ref:${dto.externalRef}` : ''}]`;
 
     const order = await this.prisma.order.create({
@@ -2056,8 +2065,8 @@ export class OrdersService {
         orderType: OrderType.DELIVERY,
         status: OrderStatus.CONFIRMED,
         paymentStatus: PaymentStatus.PAID,
-        waiter: { connect: { id: dto.userId } },
-        cashier: { connect: { id: dto.userId } },
+        waiter: { connect: { id: actor.id } },
+        cashier: { connect: { id: actor.id } },
         customerName: dto.customerName || 'beU Delivery',
         notes: `${beuTag} ${dto.notes || ''}`.trim(),
         subtotal: totalAmount,
@@ -2070,7 +2079,9 @@ export class OrdersService {
       },
     });
 
-    this.eventsGateway.broadcastOrderConfirmed(order);
+    try {
+      this.eventsGateway.broadcastOrderConfirmed(order);
+    } catch {}
     return order;
   }
 
