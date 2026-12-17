@@ -763,6 +763,7 @@ export class OrdersService {
       this.eventsGateway.broadcastTablesUpdated(allTables);
     }
 
+    const firedAtIso = new Date().toISOString();
     await this.prisma.auditLog.create({
       data: {
         userId: updated.cashierId || updated.waiterId,
@@ -770,13 +771,14 @@ export class OrdersService {
         entityName: 'ORDER_TIMING',
         entityId: updated.id,
         reason: 'Order fired to kitchen',
-        newValue: { firedAt: new Date().toISOString() },
+        newValue: { firedAt: firedAtIso },
       },
     }).catch(() => {});
 
-    this.eventsGateway.broadcastOrderConfirmed(updated);
-    this.eventsGateway.broadcastOrderUpdated(updated);
-    return updated;
+    const updatedWithFired = { ...updated, firedAt: firedAtIso };
+    this.eventsGateway.broadcastOrderConfirmed(updatedWithFired);
+    this.eventsGateway.broadcastOrderUpdated(updatedWithFired);
+    return updatedWithFired;
   }
 
   // Update Draft Note items & details, and confirm/fire to kitchen (or save draft only if confirm === false)
@@ -1953,24 +1955,27 @@ export class OrdersService {
       } catch (_) {}
     }
 
+    let resultOrder: any = updated;
     if (order.status === OrderStatus.DRAFT_NOTE) {
       this.eventsGateway.broadcastWaiterNote(updated);
     } else {
+      const firedAtIso = new Date().toISOString();
       await this.prisma.auditLog.create({
-      data: {
-        userId: updated.cashierId || updated.waiterId,
-        action: 'FIRED',
-        entityName: 'ORDER_TIMING',
-        entityId: updated.id,
-        reason: 'Order fired to kitchen',
-        newValue: { firedAt: new Date().toISOString() },
-      },
-    }).catch(() => {});
+        data: {
+          userId: updated.cashierId || updated.waiterId,
+          action: 'FIRED',
+          entityName: 'ORDER_TIMING',
+          entityId: updated.id,
+          reason: 'Order fired to kitchen',
+          newValue: { firedAt: firedAtIso },
+        },
+      }).catch(() => {});
 
-    this.eventsGateway.broadcastOrderConfirmed(updated);
+      resultOrder = { ...updated, firedAt: firedAtIso };
+      this.eventsGateway.broadcastOrderConfirmed(resultOrder);
     }
-    this.eventsGateway.broadcastOrderUpdated(updated);
-    return updated;
+    this.eventsGateway.broadcastOrderUpdated(resultOrder);
+    return resultOrder;
   }
 
   // 6. Get Active Orders (Filterable by status e.g. for KDS or Cashier)
@@ -1980,7 +1985,7 @@ export class OrdersService {
     waiterId?: string;
     limit?: number;
   }) {
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where: {
         ...(params?.statuses ? { status: { in: params.statuses } } : {}),
         ...(params?.tableId ? { tableId: params.tableId } : {}),
@@ -1996,6 +2001,30 @@ export class OrdersService {
       orderBy: { createdAt: 'desc' },
       take: params?.limit || 100,
     });
+
+    if (orders.length === 0) return [];
+
+    const timingLogs = await this.prisma.auditLog.findMany({
+      where: {
+        entityName: 'ORDER_TIMING',
+        action: 'FIRED',
+        entityId: { in: orders.map((o) => o.id) },
+      },
+      orderBy: { createdAt: 'desc' },
+    }).catch(() => []);
+
+    const firedMap = new Map<string, string>();
+    for (const log of timingLogs) {
+      if (!firedMap.has(log.entityId)) {
+        const val = (log.newValue as any)?.firedAt || log.createdAt.toISOString();
+        firedMap.set(log.entityId, val);
+      }
+    }
+
+    return orders.map((o) => ({
+      ...o,
+      firedAt: firedMap.get(o.id) || o.createdAt,
+    }));
   }
 
   // 7. Get Waiter Draft Slips for Cashier Screen

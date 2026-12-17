@@ -247,7 +247,7 @@ export function BaristaDisplayView() {
   }, [orders.length, newOrders.length, preparingOrders.length, readyOrders.length]);
 
   const renderOrderCard = (order: any, stage: 'NEW' | 'PREPARING' | 'READY') => {
-    const prep = calculatePrepTime(order.createdAt);
+    const prep = calculatePrepTime(order.firedAt || order.createdAt);
     const tableInfo = getTableBadge(order);
     const baristaItems = (order.items || []).filter(
       (itm: any) => itm.status !== 'CANCELLED' && itm.menuItem?.prepSection === 'BAR_COFFEE',

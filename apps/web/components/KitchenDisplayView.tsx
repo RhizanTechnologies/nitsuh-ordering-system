@@ -359,7 +359,7 @@ export function KitchenDisplayView() {
   }, [orders.length, newOrders.length, preparingOrders.length, readyOrders.length]);
 
   const renderKitchenOrderCard = (order: any, stage: 'NEW' | 'PREPARING' | 'READY') => {
-    const prep = calculatePrepTime(order.createdAt);
+    const prep = calculatePrepTime(order.firedAt || order.createdAt);
     const isTakeaway = order.orderType === 'TAKEAWAY' || !order.table?.tableNumber;
     const cleanedTable = order.table?.tableNumber
       ? String(order.table.tableNumber).trim().replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim()
