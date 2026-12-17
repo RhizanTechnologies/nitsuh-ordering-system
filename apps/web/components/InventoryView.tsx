@@ -6,7 +6,6 @@ import { useAppStore } from '@/lib/store';
 import { canRolePerformAction } from '@/lib/permissions';
 import { fetchApi } from '@/lib/api';
 import { RecipeEditorModal } from '@/components/RecipeEditorModal';
-import { PurchaseOrderModal } from '@/components/PurchaseOrderModal';
 import { StockItemModal } from '@/components/StockItemModal';
 import {
   Boxes,
@@ -46,12 +45,12 @@ export function InventoryView() {
   const router = useRouter();
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'purchases' | 'wastage' | 'ledger'>('catalog');
+  const [activeTab, setActiveTab] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger'>('catalog');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const tabParam = new URLSearchParams(window.location.search).get('tab');
-    const validTabs = ['catalog', 'low_stock', 'transfers', 'recipes', 'purchases', 'wastage', 'ledger'] as const;
+    const validTabs = ['catalog', 'low_stock', 'transfers', 'recipes', 'wastage', 'ledger'] as const;
     if (tabParam && (validTabs as readonly string[]).includes(tabParam)) {
       setActiveTab(tabParam as (typeof validTabs)[number]);
     }
@@ -81,7 +80,6 @@ export function InventoryView() {
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('ALL');
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [alerts, setAlerts] = useState<any[]>([]);
-  const [suppliers, setSuppliers] = useState<any[]>([]);
 
   // In-App Toast State (Replacing native browser alert)
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -108,7 +106,6 @@ export function InventoryView() {
 
   // Modals
   const [recipeModalOpen, setRecipeModalOpen] = useState(false);
-  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
   const [recipeDishSearch, setRecipeDishSearch] = useState('');
   const [recipeDishFilter, setRecipeDishFilter] = useState<'ALL' | 'MISSING' | 'CONFIGURED'>('ALL');
 
@@ -157,17 +154,6 @@ export function InventoryView() {
   const STOCK_PAGE_SIZE = 15;
   const TRANSFER_PAGE_SIZE = 10;
 
-  // Supplier Registration / Edit / Delete Modal State (BUG-016)
-  const [newSupplierModalOpen, setNewSupplierModalOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] = useState<any | null>(null);
-  const [deleteSupplierTarget, setDeleteSupplierTarget] = useState<any | null>(null);
-  const [deletingSupplier, setDeletingSupplier] = useState(false);
-  const [supName, setSupName] = useState('');
-  const [supContact, setSupContact] = useState('');
-  const [supPhone, setSupPhone] = useState('');
-  const [supEmail, setSupEmail] = useState('');
-  const [supAddress, setSupAddress] = useState('');
-  const [supSubmitting, setSupSubmitting] = useState(false);
   const [thresholdModalOpen, setThresholdModalOpen] = useState(false);
   const [thresholdSearch, setThresholdSearch] = useState('');
   const [editingThresholds, setEditingThresholds] = useState<Record<string, { main: string; kitchen: string }>>({});
@@ -260,7 +246,6 @@ export function InventoryView() {
       fetchApi(`/inventory/balances${roleParam}`).then(setLocations).catch(() => {}),
       fetchApi(`/inventory/transfers${roleParam}`).then(setTransfers).catch(() => {}),
       fetchApi(`/inventory/alerts${roleParam}`).then(setAlerts).catch(() => {}),
-      fetchApi('/inventory/suppliers').then(setSuppliers).catch(() => {}),
       fetchApi('/inventory/ingredients').then((ings) => setRawIngredients(ings || [])).catch(() => {}),
       fetchApi('/inventory/units').then((u) => setUnits(u || [])).catch(() => {}),
       fetchApi('/inventory/wastage/requests').then((reqs) => setWastageRequests(Array.isArray(reqs) ? reqs : [])).catch(() => {}),
@@ -545,85 +530,6 @@ export function InventoryView() {
       loadData();
     } catch (e: any) {
       showToast(`Error dispatching transfer: ${e.message}`, 'error');
-    }
-  };
-
-  const openCreateSupplierModal = () => {
-    setEditingSupplier(null);
-    setSupName('');
-    setSupContact('');
-    setSupPhone('');
-    setSupEmail('');
-    setSupAddress('');
-    setNewSupplierModalOpen(true);
-  };
-
-  const openEditSupplierModal = (sup: any) => {
-    setEditingSupplier(sup);
-    setSupName(sup.name || '');
-    setSupContact(sup.contactPerson || '');
-    setSupPhone(sup.phone || '');
-    setSupEmail(sup.email || '');
-    setSupAddress(sup.address || '');
-    setNewSupplierModalOpen(true);
-  };
-
-  const handleCreateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supName.trim()) return;
-    setSupSubmitting(true);
-    try {
-      const payload = {
-        name: supName.trim(),
-        contactPerson: supContact.trim() || undefined,
-        phone: supPhone.trim() || undefined,
-        email: supEmail.trim() || undefined,
-        address: supAddress.trim() || undefined,
-      };
-
-      if (editingSupplier) {
-        await fetchApi(`/inventory/suppliers/${editingSupplier.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-        showToast(t('sup_updated_toast', 'Supplier updated.'), 'success');
-      } else {
-        await fetchApi('/inventory/suppliers', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        showToast(`Supplier "${supName}" registered successfully!`, 'success');
-      }
-
-      setNewSupplierModalOpen(false);
-      setEditingSupplier(null);
-      setSupName('');
-      setSupContact('');
-      setSupPhone('');
-      setSupEmail('');
-      setSupAddress('');
-      loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to save supplier', 'error');
-    } finally {
-      setSupSubmitting(false);
-    }
-  };
-
-  const executeDeleteSupplier = async () => {
-    if (!deleteSupplierTarget || deletingSupplier) return;
-    setDeletingSupplier(true);
-    try {
-      await fetchApi(`/inventory/suppliers/${deleteSupplierTarget.id}`, {
-        method: 'DELETE',
-      });
-      setDeleteSupplierTarget(null);
-      showToast(t('sup_deleted_toast', 'Supplier deleted.'), 'success');
-      loadData();
-    } catch (err: any) {
-      showToast(err?.message || t('common_error', 'Failed to delete supplier'), 'error');
-    } finally {
-      setDeletingSupplier(false);
     }
   };
 
@@ -1097,9 +1003,9 @@ export function InventoryView() {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F8F9FA] text-stone-900 font-sans transition-colors">
+    <div className="flex-1 flex flex-col min-w-0 w-full overflow-x-hidden bg-[#F8F9FA] text-stone-900 font-sans transition-colors">
       {/* Top Inventory Header */}
-      <div className="bg-white border-b border-stone-200/90 px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 flex-shrink-0 shadow-2xs">
+      <div className="bg-white border-b border-stone-200/90 px-3 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 flex-shrink-0 shadow-2xs min-w-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-black flex items-center justify-center shadow-xs flex-shrink-0">
             <Boxes className="w-5 h-5" />
@@ -1114,7 +1020,7 @@ export function InventoryView() {
         {/* Tab Controls (Auto-centered on selection) */}
         <div
           ref={mainTabsRef}
-          className="flex items-center gap-1.5 bg-stone-100 border border-stone-200 p-1.5 rounded-2xl overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1.5 bg-stone-100 border border-stone-200 p-1.5 rounded-2xl overflow-x-auto no-scrollbar max-w-full min-w-0"
         >
           <button
             data-active={activeTab === 'catalog'}
@@ -1227,7 +1133,7 @@ export function InventoryView() {
       {loadingInitial && rawIngredients.length === 0 && locations.length === 0 && activeTab !== 'ledger' ? (
         <InventoryWorkspaceSkeleton />
       ) : (
-      <div className="flex-1 p-4 sm:p-6">
+      <div className="flex-1 p-3 sm:p-6 min-w-0">
         {/* TAB 1: STOCK ITEMS CATALOG (UNIFIED BALANCES & CRUD) */}
         {activeTab === 'catalog' && (() => {
           const effectiveStoreFilter = isHeadChefOnly ? 'KITCHEN' : catalogStoreFilter;
@@ -1402,7 +1308,7 @@ export function InventoryView() {
               )}
 
               {/* Header & Controls */}
-              <div className="bg-white border border-stone-200 rounded-3xl p-5 shadow-xs space-y-4">
+              <div className="bg-white border border-stone-200 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
                   <div>
                     <h3 className="text-base font-black text-stone-900 flex items-center gap-2 font-heading">
@@ -1435,15 +1341,6 @@ export function InventoryView() {
                       >
                         <Send className="w-3.5 h-3.5 text-emerald-700" />
                         <span>{t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
-                      </button>
-                    )}
-                    {!isHeadChefOnly && (
-                      <button
-                        onClick={() => setPurchaseModalOpen(true)}
-                        className="h-9 px-3.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>{t('inv_po_delivery', 'PO Delivery')}</span>
                       </button>
                     )}
                     {isOwnerOrManager && (
@@ -1518,7 +1415,7 @@ export function InventoryView() {
                   </div>
 
                   {/* Store Filter Pills + Category Dropdown */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2.5 sm:gap-3">
                     {!isHeadChefOnly ? (
                       <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 w-full sm:w-fit">
                         <button
@@ -1575,23 +1472,6 @@ export function InventoryView() {
                     </div>
 
                     {/* Category Dropdown Menu (replaces overflowing horizontal category tabs) */}
-                    <div className="flex items-center gap-1 bg-stone-100 border border-stone-200 p-1 rounded-2xl w-full sm:w-auto">
-                      {(['ALL', 'COUNTABLE', 'NON_COUNTABLE'] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setCountabilityFilter(mode)}
-                          className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                            countabilityFilter === mode
-                              ? 'bg-stone-900 text-white shadow-xs'
-                              : 'text-stone-600 hover:text-stone-900'
-                          }`}
-                        >
-                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
-                        </button>
-                      ))}
-                    </div>
-
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <Filter className="w-4 h-4 text-stone-500 flex-shrink-0" />
                       <select
@@ -1842,15 +1722,6 @@ export function InventoryView() {
                         <span>{t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
                       </button>
                     )}
-                    {!isHeadChefOnly && (
-                      <button
-                        onClick={() => setPurchaseModalOpen(true)}
-                        className="h-9 px-3.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>{t('inv_po_delivery', 'PO Delivery')}</span>
-                      </button>
-                    )}
                     {isOwnerOrManager && (
                       <button
                         onClick={handleOpenThresholdModal}
@@ -1885,7 +1756,7 @@ export function InventoryView() {
                     )}
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2.5 sm:gap-3">
                     {!isHeadChefOnly ? (
                       <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 w-full sm:w-fit">
                         <button
@@ -2037,7 +1908,7 @@ export function InventoryView() {
           })();
 
           return (
-          <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-stone-200 rounded-3xl p-4 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-3">
               <div>
                 <h3 className="text-base font-black text-stone-900 font-heading">
@@ -2703,71 +2574,6 @@ export function InventoryView() {
             </div>
           );
         })()}
-
-        {/* TAB 4: SUPPLIERS & BULK PURCHASES */}
-        {activeTab === 'purchases' && (
-          <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-6 shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 dark:border-white/10 gap-3">
-              <div>
-                <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">Suppliers & Goods Receipt</h3>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  onClick={openCreateSupplierModal}
-                  className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-900 dark:text-white font-bold rounded-2xl text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>+ Register Supplier</span>
-                </button>
-                <button
-                  onClick={() => setPurchaseModalOpen(true)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Truck className="w-4 h-4" />
-                  <span>Record Supplier Bulk Delivery</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {suppliers.map((sup) => (
-                <div
-                  key={sup.id}
-                  className="p-4 bg-stone-50 dark:bg-white/[0.02] border border-stone-200 dark:border-white/10 rounded-2xl space-y-2 hover:border-amber-500/40 transition"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-stone-900 dark:text-white truncate">{sup.name}</h4>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className="text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                        Supplier
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openEditSupplierModal(sup)}
-                        className="p-1.5 bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-stone-900 rounded-lg transition cursor-pointer"
-                        title={t('menu_edit', 'Edit')}
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteSupplierTarget(sup)}
-                        className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 hover:text-rose-700 rounded-lg transition cursor-pointer"
-                        title={t('common_delete', 'Delete')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-stone-600 dark:text-zinc-400">
-                    Contact: {sup.contactPerson || 'N/A'} • {sup.phone || 'N/A'}
-                  </div>
-                  <div className="text-[10px] text-stone-500 dark:text-zinc-500 truncate">{sup.address || 'No address registered'}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* TAB 5: WASTAGE LOGGER (MAIN & KITCHEN, ROLE-BASED + HIGHER-PARTY CONFIRMATION) */}
         {activeTab === 'wastage' && (() => {
@@ -3956,13 +3762,6 @@ export function InventoryView() {
         onOpenCreateStockItem={handleOpenCreateStockItem}
       />
 
-      <PurchaseOrderModal
-        isOpen={purchaseModalOpen}
-        onClose={() => setPurchaseModalOpen(false)}
-        onPurchaseRecorded={loadData}
-        currentUserId={currentUser.id}
-      />
-
       {/* STOCK ITEM CREATE & EDIT MODAL */}
       <StockItemModal
         isOpen={stockItemModalOpen}
@@ -4034,117 +3833,6 @@ export function InventoryView() {
           <span>{toast.message}</span>
         </div>
       )}
-      {/* REGISTER SUPPLIER MODAL */}
-      {newSupplierModalOpen && (
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-md shadow-2xl text-stone-900 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-500/20 flex items-center justify-center">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-stone-900">
-                    {editingSupplier ? t('sup_edit_title', 'Edit Supplier') : t('inv_register_supplier_title', 'Register New Supplier')}
-                  </h3>
-                </div>
-              </div>
-              <button
-                onClick={() => setNewSupplierModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-stone-100 text-stone-400 hover:text-stone-900 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSupplier} className="space-y-3.5">
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  {t('inv_sup_name_req', 'Supplier / Vendor Name *')}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={supName}
-                  onChange={(e) => setSupName(e.target.value)}
-                  placeholder="e.g. Oromia Coffee Farmers Union"
-                  className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    {t('inv_sup_contact', 'Contact Person')}
-                  </label>
-                  <input
-                    type="text"
-                    value={supContact}
-                    onChange={(e) => setSupContact(e.target.value)}
-                    placeholder="e.g. Abebe K."
-                    className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    {t('inv_sup_phone', 'Phone Number')}
-                  </label>
-                  <input
-                    type="text"
-                    value={supPhone}
-                    onChange={(e) => setSupPhone(e.target.value)}
-                    placeholder="e.g. +251 91 123 4567"
-                    className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  {t('inv_sup_email_opt', 'Email (Optional)')}
-                </label>
-                <input
-                  type="email"
-                  value={supEmail}
-                  onChange={(e) => setSupEmail(e.target.value)}
-                  placeholder="e.g. orders@supplier.et"
-                  className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Warehouse / Physical Address
-                </label>
-                <input
-                  type="text"
-                  value={supAddress}
-                  onChange={(e) => setSupAddress(e.target.value)}
-                  placeholder="e.g. Merkato Block 4, Addis Ababa"
-                  className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-200">
-                <button
-                  type="button"
-                  onClick={() => setNewSupplierModalOpen(false)}
-                  className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-2xl text-xs transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={supSubmitting}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
-                >
-                  {supSubmitting ? t('common_loading', 'Saving...') : editingSupplier ? t('common_save', 'Save Changes') : t('inv_register_supplier_title', 'Register Supplier')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* DELETE STOCK ITEM CONFIRMATION MODAL */}
       {deleteStockTarget && (
@@ -4177,42 +3865,6 @@ export function InventoryView() {
               >
                 {deletingStock && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{deletingStock ? t('common_loading', 'Deleting...') : t('stock_delete_btn', 'Delete Stock')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* DELETE SUPPLIER CONFIRMATION MODAL */}
-      {deleteSupplierTarget && (
-        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-black text-stone-900">{t('sup_delete_title', 'Delete Supplier?')}</h3>
-              <p className="text-xs font-bold text-stone-800 mt-1">{deleteSupplierTarget.name}</p>
-              <p className="text-xs text-stone-500 mt-1 leading-relaxed">
-                {t('sup_delete_desc', 'This will remove the supplier record if it has no recorded deliveries.')}
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
-              <button
-                type="button"
-                disabled={deletingSupplier}
-                onClick={() => setDeleteSupplierTarget(null)}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
-              >
-                {t('common_cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={deletingSupplier}
-                onClick={executeDeleteSupplier}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
-              >
-                {deletingSupplier && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{deletingSupplier ? t('common_loading', 'Deleting...') : t('sup_delete_btn', 'Delete Supplier')}</span>
               </button>
             </div>
           </div>

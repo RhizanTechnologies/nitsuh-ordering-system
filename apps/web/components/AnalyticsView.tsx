@@ -142,9 +142,9 @@ export function AnalyticsView() {
   } = data || {};
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F8F9FA] text-stone-900 font-sans">
+    <div className="flex-1 flex flex-col min-w-0 w-full overflow-x-hidden bg-[#F8F9FA] text-stone-900 font-sans">
       <TopRefreshBar active={loading && Boolean(data)} />
-      <div className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div className="flex-1 p-3 sm:p-6 lg:p-8 min-w-0">
       <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Top Header Filter Bar */}
         <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs overflow-hidden">
@@ -480,20 +480,20 @@ export function AnalyticsView() {
             </div>
 
             {/* Top Waiters & Two-Way Food Timing */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
                 <h3 className="text-sm font-bold text-stone-900">Top Waiters (Orders &amp; Sales)</h3>
                 {topWaiters.length === 0 ? (
                   <div className="text-xs text-stone-500 py-4 text-center">No waiter orders recorded yet</div>
                 ) : (
                   <div className="divide-y divide-stone-100">
                     {topWaiters.map((w: any, idx: number) => (
-                      <div key={w.name} className="py-2.5 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-bold text-stone-400 w-4">#{idx + 1}</span>
-                          <span className="font-bold text-stone-900">{w.name}</span>
+                      <div key={w.name} className="py-2.5 flex items-center justify-between gap-2 text-xs min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-stone-400 w-4 shrink-0">#{idx + 1}</span>
+                          <span className="font-bold text-stone-900 truncate">{w.name}</span>
                         </div>
-                        <div className="flex items-center gap-3 tabular-nums">
+                        <div className="flex items-center gap-2 sm:gap-3 tabular-nums shrink-0">
                           <span className="font-black text-emerald-700">{w.orderCount} orders</span>
                           <span className="font-semibold text-stone-600">{Number(w.totalRevenue || 0).toFixed(2)} ETB</span>
                         </div>
@@ -503,16 +503,16 @@ export function AnalyticsView() {
                 )}
               </div>
 
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
                 <h3 className="text-sm font-bold text-stone-900">Food Preparation Timing (Two-Way)</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl min-w-0">
                     <div className="text-[10px] font-bold text-stone-500 uppercase">Before Firing (Avg)</div>
                     <div className="text-base font-black text-stone-900 mt-0.5 tabular-nums">
                       {Math.floor((foodTiming?.avgPreFireSeconds || 0) / 60)}m {(foodTiming?.avgPreFireSeconds || 0) % 60}s
                     </div>
                   </div>
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl">
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl min-w-0">
                     <div className="text-[10px] font-bold text-emerald-800 uppercase">After Firing (Avg)</div>
                     <div className="text-base font-black text-emerald-800 mt-0.5 tabular-nums">
                       {Math.floor((foodTiming?.avgPrepSeconds || 0) / 60)}m {(foodTiming?.avgPrepSeconds || 0) % 60}s
@@ -522,9 +522,9 @@ export function AnalyticsView() {
                 {foodTiming?.perItemTiming?.length > 0 && (
                   <div className="divide-y divide-stone-100 pt-1">
                     {foodTiming.perItemTiming.map((item: any) => (
-                      <div key={item.name} className="py-2 flex items-center justify-between text-xs">
+                      <div key={item.name} className="py-2 flex items-center justify-between gap-2 text-xs min-w-0">
                         <span className="font-semibold text-stone-800 truncate">{item.name}</span>
-                        <span className="font-bold text-emerald-700 tabular-nums">
+                        <span className="font-bold text-emerald-700 tabular-nums shrink-0">
                           {Math.floor(item.avgPrepSeconds / 60)}m {item.avgPrepSeconds % 60}s ({item.orders}x)
                         </span>
                       </div>
@@ -536,7 +536,7 @@ export function AnalyticsView() {
 
             {/* beU Delivery Orders (Owner Visibility) */}
             {beuOrders.length > 0 && (
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-stone-900">beU Delivery Orders</h3>
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
