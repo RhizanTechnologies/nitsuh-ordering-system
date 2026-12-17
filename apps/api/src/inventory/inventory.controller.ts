@@ -243,10 +243,11 @@ export class InventoryController {
     @Query('page') page?: string,
     @Query('type') type?: string,
     @Query('search') search?: string,
+    @Query('date') date?: string,
   ) {
     const lim = limit !== undefined ? parseInt(limit, 10) : undefined;
     const pg = page ? parseInt(page, 10) : 1;
-    return this.inventoryService.getLedger(lim, pg, type, search);
+    return this.inventoryService.getLedger(lim, pg, type, search, date);
   }
 
   @Get('suppliers')

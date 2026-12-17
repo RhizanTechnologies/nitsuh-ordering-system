@@ -90,6 +90,8 @@ export function KitchenDisplayView() {
   const [historyEndDate, setHistoryEndDate] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DONE' | 'CANCELLED'>('ALL');
+  const [historyPage, setHistoryPage] = useState(1);
+  const HISTORY_PAGE_SIZE = 12;
   const [mobileTab, setMobileTab] = useState<'NEW' | 'PREPARING' | 'READY'>('NEW');
   const [toastError, setToastError] = useState<string | null>(null);
   const [toastSuccess, setToastSuccess] = useState<string | null>(null);
@@ -316,7 +318,7 @@ export function KitchenDisplayView() {
   const preparingOrders = orders.filter((o) => getKitchenStage(o) === 'PREPARING').sort(compareByOrderNumber);
   const readyOrders = orders.filter((o) => getKitchenStage(o) === 'READY').sort(compareByOrderNumber);
 
-  const filteredHistoryOrders = useMemo(() => {
+  const dateAndSearchMatchedHistory = useMemo(() => {
     const toYMD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const now = new Date();
     const todayStr = toYMD(now);
@@ -338,10 +340,6 @@ export function KitchenDisplayView() {
         if (historyEndDate && orderYmd > historyEndDate) return false;
       }
 
-      if (historyStatusFilter === 'ACTIVE' && !['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status)) return false;
-      if (historyStatusFilter === 'DONE' && !['SERVED', 'COMPLETED'].includes(o.status)) return false;
-      if (historyStatusFilter === 'CANCELLED' && o.status !== 'CANCELLED') return false;
-
       if (historySearch.trim()) {
         const q = historySearch.toLowerCase();
         const num = String(o.orderNumber || '').toLowerCase();
@@ -351,7 +349,37 @@ export function KitchenDisplayView() {
       }
       return true;
     });
-  }, [historyOrders, historyDateFilter, historySpecificDate, historyStartDate, historyEndDate, historyStatusFilter, historySearch]);
+  }, [historyOrders, historyDateFilter, historySpecificDate, historyStartDate, historyEndDate, historySearch]);
+
+  const historyCounts = useMemo(() => {
+    let active = 0;
+    let done = 0;
+    let cancelled = 0;
+    for (const o of dateAndSearchMatchedHistory) {
+      if (['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status)) active += 1;
+      else if (['SERVED', 'COMPLETED'].includes(o.status)) done += 1;
+      else if (o.status === 'CANCELLED') cancelled += 1;
+    }
+    return {
+      ALL: dateAndSearchMatchedHistory.length,
+      ACTIVE: active,
+      DONE: done,
+      CANCELLED: cancelled,
+    };
+  }, [dateAndSearchMatchedHistory]);
+
+  const filteredHistoryOrders = useMemo(() => {
+    return dateAndSearchMatchedHistory.filter((o) => {
+      if (historyStatusFilter === 'ACTIVE' && !['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(o.status)) return false;
+      if (historyStatusFilter === 'DONE' && !['SERVED', 'COMPLETED'].includes(o.status)) return false;
+      if (historyStatusFilter === 'CANCELLED' && o.status !== 'CANCELLED') return false;
+      return true;
+    });
+  }, [dateAndSearchMatchedHistory, historyStatusFilter]);
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historyDateFilter, historySpecificDate, historyStartDate, historyEndDate, historySearch, historyStatusFilter]);
 
   // Set initial mobile tab once on load - NEVER interrupt cooks while viewing tickets (BUG-029)
   const initialTabSetRef = useRef(false);
@@ -724,26 +752,31 @@ export function KitchenDisplayView() {
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-stone-100">
-              {([
-                { id: 'ALL', label: `${t('common_all', 'All')} (${filteredHistoryOrders.length})` },
-                { id: 'ACTIVE', label: t('kds_status_active', 'In Kitchen') },
-                { id: 'DONE', label: t('kds_status_done', 'Served / Completed') },
-                { id: 'CANCELLED', label: t('kds_status_cancelled', 'Cancelled') },
-              ] as const).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setHistoryStatusFilter(st.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                    historyStatusFilter === st.id
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-stone-100">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {([
+                  { id: 'ALL', label: `${t('common_all', 'All')} (${historyCounts.ALL})` },
+                  { id: 'ACTIVE', label: `${t('kds_status_active', 'In Kitchen')} (${historyCounts.ACTIVE})` },
+                  { id: 'DONE', label: `${t('kds_status_done', 'Served / Completed')} (${historyCounts.DONE})` },
+                  { id: 'CANCELLED', label: `${t('kds_status_cancelled', 'Cancelled')} (${historyCounts.CANCELLED})` },
+                ] as const).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setHistoryStatusFilter(st.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      historyStatusFilter === st.id
+                        ? 'bg-stone-900 text-white'
+                        : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl tabular-nums">
+                Total Orders: {filteredHistoryOrders.length}
+              </div>
             </div>
           </div>
 
@@ -753,9 +786,17 @@ export function KitchenDisplayView() {
             <div className="bg-white border border-stone-200 rounded-3xl p-12 text-center text-xs text-stone-500">
               {t('kds_no_history_orders', 'No orders found for the selected period.')}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-              {filteredHistoryOrders.map((order) => (
+          ) : (() => {
+            const totalHistoryPages = Math.max(1, Math.ceil(filteredHistoryOrders.length / HISTORY_PAGE_SIZE));
+            const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+            const pagedHistoryOrders = filteredHistoryOrders.slice(
+              (safeHistoryPage - 1) * HISTORY_PAGE_SIZE,
+              safeHistoryPage * HISTORY_PAGE_SIZE,
+            );
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {pagedHistoryOrders.map((order) => (
                 <div key={order.id} className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -794,9 +835,40 @@ export function KitchenDisplayView() {
                     ))}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+                  ))}
+                </div>
+
+                {totalHistoryPages > 1 && (
+                  <div className="flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
+                    <span className="text-stone-500 font-semibold">
+                      Showing {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(safeHistoryPage * HISTORY_PAGE_SIZE, filteredHistoryOrders.length)} of {filteredHistoryOrders.length}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={safeHistoryPage <= 1}
+                        onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        Prev
+                      </button>
+                      <span className="font-black text-stone-900 tabular-nums">
+                        {safeHistoryPage} / {totalHistoryPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeHistoryPage >= totalHistoryPages}
+                        onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
+                        className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       ) : initialLoading && orders.length === 0 ? (
         <KdsBoardSkeleton />

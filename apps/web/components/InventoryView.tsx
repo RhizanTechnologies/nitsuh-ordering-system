@@ -97,6 +97,7 @@ export function InventoryView() {
   const [isRefreshingData, setIsRefreshingData] = useState(false);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('ALL');
   const [ledgerSearch, setLedgerSearch] = useState('');
+  const [ledgerDateFilter, setLedgerDateFilter] = useState('');
   const [alerts, setAlerts] = useState<any[]>([]);
 
   // In-App Toast State (Replacing native browser alert)
@@ -227,6 +228,7 @@ export function InventoryView() {
     limit = ledgerLimit,
     type = ledgerTypeFilter,
     search = ledgerSearch,
+    date = ledgerDateFilter,
   ) => {
     setLoadingLedger(true);
     const params = new URLSearchParams({
@@ -235,6 +237,7 @@ export function InventoryView() {
     });
     if (type && type !== 'ALL') params.append('type', type);
     if (search && search.trim()) params.append('search', search.trim());
+    if (date && date.trim()) params.append('date', date.trim());
 
     fetchApi(`/inventory/ledger?${params.toString()}`)
       .then((res) => {
@@ -284,7 +287,7 @@ export function InventoryView() {
       setLoadingInitial(false);
       setIsRefreshingData(false);
     });
-    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch);
+    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch, ledgerDateFilter);
   };
 
   useEffect(() => {
@@ -292,8 +295,8 @@ export function InventoryView() {
   }, [currentUser?.role]);
 
   useEffect(() => {
-    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch);
-  }, [ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch]);
+    loadLedger(ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch, ledgerDateFilter);
+  }, [ledgerPage, ledgerLimit, ledgerTypeFilter, ledgerSearch, ledgerDateFilter]);
 
   const getLocationCurrentQty = (ingredient: any, locationType: 'MAIN_STORE' | 'KITCHEN_STORE') => {
     const currentLoc = locationType === 'MAIN_STORE' ? mainStoreLoc : kitchenStoreLoc;
@@ -353,6 +356,21 @@ export function InventoryView() {
 
     setAdjustSubmitting(true);
     try {
+      if (isHeadChefOnly && adjustMode === 'ADD') {
+        await fetchApi('/inventory/stock-add-requests', {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: currentUser?.id,
+            notes: trimmedReason,
+            items: [{ ingredientId: adjustIngredient.id, quantity: qtyNum }],
+          }),
+        });
+        setAdjustModalOpen(false);
+        showToast('Stock addition request sent to Owner for confirmation!', 'success');
+        loadData();
+        return;
+      }
+
       await fetchApi('/inventory/adjust', {
         method: 'POST',
         body: JSON.stringify(
@@ -2989,18 +3007,61 @@ export function InventoryView() {
 
               {/* Full-Width Search Input & Filter Strip */}
               <div className="space-y-2.5">
-                <div className="relative w-full">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search ingredient, #order..."
-                    value={ledgerSearch}
-                    onChange={(e) => {
-                      setLedgerSearch(e.target.value);
-                      setLedgerPage(1);
-                    }}
-                    className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                  />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search ingredient, #order..."
+                      value={ledgerSearch}
+                      onChange={(e) => {
+                        setLedgerSearch(e.target.value);
+                        setLedgerPage(1);
+                      }}
+                      className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLedgerDateFilter('');
+                        setLedgerPage(1);
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        !ledgerDateFilter
+                          ? 'bg-stone-900 text-white border-stone-900'
+                          : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                      }`}
+                    >
+                      All Days
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = new Date();
+                        const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                        setLedgerDateFilter(todayStr);
+                        setLedgerPage(1);
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        ledgerDateFilter === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                      }`}
+                    >
+                      Today
+                    </button>
+                    <input
+                      type="date"
+                      value={ledgerDateFilter}
+                      onChange={(e) => {
+                        setLedgerDateFilter(e.target.value);
+                        setLedgerPage(1);
+                      }}
+                      className="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-800 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
                 </div>
 
                 <div ref={ledgerFilterRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">

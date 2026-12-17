@@ -1851,9 +1851,15 @@ export class InventoryService implements OnModuleInit {
     });
   }
 
-  // 8. Get Immutable Transaction Ledger (with pagination, type filtering, search, and total count)
-  async getLedger(limit?: number, page = 1, type?: string, search?: string) {
+  // 8. Get Immutable Transaction Ledger (with pagination, type filtering, search, date, and total count)
+  async getLedger(limit?: number, page = 1, type?: string, search?: string, date?: string) {
     const where: any = {};
+
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      const start = new Date(`${date.trim()}T00:00:00.000Z`);
+      const end = new Date(`${date.trim()}T23:59:59.999Z`);
+      where.createdAt = { gte: start, lte: end };
+    }
 
     if (type && type !== 'ALL') {
       if (type === 'TRANSFER') {
@@ -2143,6 +2149,14 @@ export class InventoryService implements OnModuleInit {
       throw new ForbiddenException('Authenticated user record not found for stock adjustment.');
     }
     const actorRole = options?.actorRole || user.role;
+
+    if (actorRole === 'HEAD_CHEF' && deltaQuantity !== undefined && Number(deltaQuantity) > 0) {
+      return this.createStockAddRequest(
+        user.id,
+        [{ ingredientId, quantity: Number(deltaQuantity) }],
+        trimmedReason,
+      );
+    }
 
     const result = await this.prisma.$transaction(async (tx) => {
       const location = await tx.inventoryLocation.findFirst({ where: { type: locationType } });
