@@ -2070,7 +2070,7 @@ export class OrdersService {
         quantity: qty,
         unitPrice,
         subtotal: lineTotal,
-        notes: i.notes || '',
+        specialInstructions: i.notes || undefined,
         status: ItemPrepStatus.PENDING,
       };
     });
@@ -2108,10 +2108,11 @@ export class OrdersService {
       },
     });
 
+    const orderWithFired = { ...order, firedAt: order.createdAt };
     try {
-      this.eventsGateway.broadcastOrderConfirmed(order);
+      this.eventsGateway.broadcastOrderConfirmed(orderWithFired);
     } catch {}
-    return order;
+    return orderWithFired;
   }
 
   // 9. Get beU Delivery Orders for Owner visibility
