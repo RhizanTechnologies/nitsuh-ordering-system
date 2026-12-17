@@ -40,7 +40,8 @@ import {
   Smartphone,
   Check,
   CheckCircle,
-  Calendar
+  Calendar,
+  Loader2
 } from 'lucide-react';
 
 import { useTranslation } from '@/lib/i18n';
@@ -156,6 +157,8 @@ export function PosView() {
   const [tipModal, setTipModal] = useState<{ itemId: string; name: string } | null>(null);
   const [customTipValue, setCustomTipValue] = useState('15');
   const [rejectSlipConfirm, setRejectSlipConfirm] = useState<string | null>(null);
+  const [firingSlipId, setFiringSlipId] = useState<string | null>(null);
+  const [rejectingSlip, setRejectingSlip] = useState(false);
   const [cancelOrderConfirm, setCancelOrderConfirm] = useState<any | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
 
@@ -842,6 +845,8 @@ export function PosView() {
 
   // Confirm Waiter Slip directly to Kitchen KDS
   const confirmWaiterSlipDirectly = async (slipId: string) => {
+    if (firingSlipId === slipId) return;
+    setFiringSlipId(slipId);
     try {
       const res = await fetchApi(`/orders/${slipId}/confirm`, {
         method: 'POST',
@@ -855,6 +860,8 @@ export function PosView() {
       setTimeout(() => setSuccessOrder(null), 4000);
     } catch (err: any) {
       showError(`Error sending order to kitchen: ${err.message}`);
+    } finally {
+      setFiringSlipId((curr) => (curr === slipId ? null : curr));
     }
   };
 
@@ -864,7 +871,8 @@ export function PosView() {
   };
 
   const executeRejectWaiterSlip = async () => {
-    if (!rejectSlipConfirm) return;
+    if (!rejectSlipConfirm || rejectingSlip) return;
+    setRejectingSlip(true);
     try {
       await fetchApi(`/orders/${rejectSlipConfirm}/status`, {
         method: 'PATCH',
@@ -878,6 +886,8 @@ export function PosView() {
       setRejectSlipConfirm(null);
     } catch (e: any) {
       showError(e.message || 'Error rejecting slip');
+    } finally {
+      setRejectingSlip(false);
     }
   };
 
@@ -1418,6 +1428,7 @@ export function PosView() {
                 title="Send ticket directly to kitchen display"
               >
                 <Flame className="w-4 h-4 text-white shrink-0" />
+                {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                 <span>{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
               </Button>
 
@@ -1971,10 +1982,15 @@ export function PosView() {
                           <Button
                             variant="primary"
                             size="sm"
+                            disabled={firingSlipId === slip.id}
                             onClick={() => confirmWaiterSlipDirectly(slip.id)}
                           >
-                            <Flame className="w-3.5 h-3.5" />
-                            <span>{t('pos_fire_kitchen', 'Fire to Kitchen')}</span>
+                            {firingSlipId === slip.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Flame className="w-3.5 h-3.5" />
+                            )}
+                            <span>{firingSlipId === slip.id ? t('waiter_sending', 'Firing...') : t('pos_fire_kitchen', 'Fire to Kitchen')}</span>
                           </Button>
 
                           <Button
@@ -2679,17 +2695,20 @@ export function PosView() {
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
               <button
                 type="button"
+                disabled={rejectingSlip}
                 onClick={() => setRejectSlipConfirm(null)}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
               >
                 {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
+                disabled={rejectingSlip}
                 onClick={executeRejectWaiterSlip}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                {t('pos_reject_note_btn', 'Reject Note')}
+                {rejectingSlip && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{rejectingSlip ? t('common_loading', 'Rejecting...') : t('pos_reject_note_btn', 'Reject Note')}</span>
               </button>
             </div>
           </div>
@@ -2735,9 +2754,10 @@ export function PosView() {
                 type="button"
                 disabled={cancellingOrder}
                 onClick={executeCancelOrder}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                {cancellingOrder ? t('common_cancelling', 'Cancelling...') : t('pos_confirm_cancel_order', 'Yes, Cancel Order')}
+                {cancellingOrder && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{cancellingOrder ? t('common_cancelling', 'Cancelling...') : t('pos_confirm_cancel_order', 'Yes, Cancel Order')}</span>
               </button>
             </div>
           </div>
