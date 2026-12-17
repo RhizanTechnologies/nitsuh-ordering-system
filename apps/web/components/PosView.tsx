@@ -173,8 +173,8 @@ export function PosView() {
       .catch(() => {});
   };
 
-  const loadData = async () => {
-    setIsRefreshing(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setIsRefreshing(true);
     try {
       await Promise.all([
         fetchApi('/menu/categories').then(setCategories).catch(() => {}),
@@ -220,7 +220,6 @@ export function PosView() {
         })
         .catch(() => {});
     }, 20000);
-    return () => clearInterval(cashierRefreshInterval);
 
     const socket = getSocket();
 
@@ -276,6 +275,7 @@ export function PosView() {
     socket.on('order:status_changed', handleRefreshActive);
 
     return () => {
+      clearInterval(cashierRefreshInterval);
       socket.off('waiter:new_order_note', handleNewWaiterNote);
       socket.off('tables:updated', handleTablesUpdated);
       socket.off('order:confirmed', handleOrderConfirmed);
@@ -856,7 +856,7 @@ export function PosView() {
       setIncomingSlips((prev) => prev.filter((s) => s.id !== slipId));
       setWaiterSlipsCount(Math.max(0, incomingSlips.length - 1));
       loadActiveOrders();
-      loadData();
+      loadData(true);
       setTimeout(() => setSuccessOrder(null), 4000);
     } catch (err: any) {
       showError(`Error sending order to kitchen: ${err.message}`);
@@ -910,7 +910,7 @@ export function PosView() {
       }
       setCancelOrderConfirm(null);
       loadActiveOrders();
-      loadData();
+      loadData(true);
     } catch (e: any) {
       showError(e.message || 'Error cancelling order');
     } finally {
@@ -1571,7 +1571,7 @@ export function PosView() {
           <Button
             variant="secondary"
             size="icon-sm"
-            onClick={loadData}
+            onClick={() => loadData(false)}
             disabled={isRefreshing}
             title="Refresh Orders & Slips"
           >

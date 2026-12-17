@@ -165,8 +165,8 @@ export function KitchenDisplayView() {
       });
   };
 
-  const loadHistoryOrders = () => {
-    setHistoryLoading(true);
+  const loadHistoryOrders = (silent = false) => {
+    if (!silent && historyOrders.length === 0) setHistoryLoading(true);
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED,CANCELLED&limit=250', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
@@ -189,7 +189,7 @@ export function KitchenDisplayView() {
     // 20-second automatic refresh to support continuous kitchen operations
     const autoRefreshInterval = setInterval(() => {
       if (viewModeRef.current === 'HISTORY') {
-        loadHistoryOrders();
+        loadHistoryOrders(true);
       } else {
         loadActiveOrders(true);
       }
@@ -308,7 +308,7 @@ export function KitchenDisplayView() {
         }),
       });
       setUndoToast(null);
-      loadActiveOrders();
+      loadActiveOrders(true);
     } catch (err: any) {
       setToastError('Failed to undo order status');
     }
@@ -780,7 +780,7 @@ export function KitchenDisplayView() {
             </div>
           </div>
 
-          {historyLoading ? (
+          {historyLoading && historyOrders.length === 0 ? (
             <KdsBoardSkeleton />
           ) : filteredHistoryOrders.length === 0 ? (
             <div className="bg-white border border-stone-200 rounded-3xl p-12 text-center text-xs text-stone-500">
