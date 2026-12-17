@@ -103,6 +103,7 @@ export function KitchenDisplayView() {
   const [dishWasteReason, setDishWasteReason] = useState('Overcooked');
   const [dishWasteSubmitting, setDishWasteSubmitting] = useState(false);
   const [beuMenuItems, setBeuMenuItems] = useState<any[]>([]);
+  const [beuMenuLoading, setBeuMenuLoading] = useState(false);
   const [beuCart, setBeuCart] = useState<Record<string, number>>({});
   const [beuCustomer, setBeuCustomer] = useState('');
   const [beuRef, setBeuRef] = useState('');
@@ -118,9 +119,11 @@ export function KitchenDisplayView() {
     setBeuSearch('');
     setBeuModalOpen(true);
     if (beuMenuItems.length === 0) {
+      setBeuMenuLoading(true);
       fetchApi('/menu/items')
         .then((items) => setBeuMenuItems(Array.isArray(items) ? items : []))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setBeuMenuLoading(false));
     }
   };
   const [completedItemIds, setCompletedItemIds] = useState<Record<string, boolean>>({});
@@ -1195,7 +1198,17 @@ export function KitchenDisplayView() {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar min-h-0">
-              {beuMenuItems
+              {beuMenuLoading ? (
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-500">
+                  <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+                  <span>Loading menu items...</span>
+                </div>
+              ) : beuMenuItems.length === 0 ? (
+                <div className="py-10 text-center text-xs text-stone-500">
+                  No menu items found.
+                </div>
+              ) : (
+                beuMenuItems
                 .filter((m) => !beuSearch.trim() || m.name.toLowerCase().includes(beuSearch.toLowerCase()))
                 .map((m) => {
                   const qty = beuCart[m.id] || 0;
@@ -1226,7 +1239,8 @@ export function KitchenDisplayView() {
                       </div>
                     </div>
                   );
-                })}
+                })
+              )}
             </div>
 
             <input
