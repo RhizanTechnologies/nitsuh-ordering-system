@@ -50,6 +50,9 @@ export function AnalyticsView() {
   const { t } = useTranslation();
   const [data, setData] = useState<any | null>(null);
   const [beuOrders, setBeuOrders] = useState<any[]>([]);
+  const [beuPage, setBeuPage] = useState(1);
+  const [beuExpandedId, setBeuExpandedId] = useState<string | null>(null);
+  const BEU_PAGE_SIZE = 6;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeframe, setTimeframe] = useState<'day' | 'week' | 'month' | 'year'>('day');
@@ -535,36 +538,125 @@ export function AnalyticsView() {
             </div>
 
             {/* beU Delivery Orders (Owner Visibility) */}
-            {beuOrders.length > 0 && (
-              <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-stone-900">beU Delivery Orders</h3>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {beuOrders.length} orders
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {beuOrders.slice(0, 12).map((bo: any) => (
-                    <div key={bo.id} className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-stone-900">{bo.orderNumber}</span>
-                        <span className="text-[10px] font-bold text-stone-500">
-                          {new Date(bo.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            {beuOrders.length > 0 && (() => {
+              const totalBeuPages = Math.max(1, Math.ceil(beuOrders.length / BEU_PAGE_SIZE));
+              const safeBeuPage = Math.min(beuPage, totalBeuPages);
+              const pagedBeuOrders = beuOrders.slice(
+                (safeBeuPage - 1) * BEU_PAGE_SIZE,
+                safeBeuPage * BEU_PAGE_SIZE,
+              );
+              const beuTotalAmount = beuOrders.reduce((sum, bo) => sum + Number(bo.totalAmount || 0), 0);
+
+              return (
+                <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-stone-900">beU Delivery Orders</h3>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black text-emerald-700 tabular-nums">
+                        {beuTotalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                      </span>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {beuOrders.length} orders
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Mobile: Compact Expandable Rows */}
+                  <div className="sm:hidden divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden bg-stone-50/50">
+                    {pagedBeuOrders.map((bo: any) => {
+                      const isExpanded = beuExpandedId === bo.id;
+                      return (
+                        <div key={bo.id} className="bg-white">
+                          <button
+                            type="button"
+                            onClick={() => setBeuExpandedId(isExpanded ? null : bo.id)}
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs cursor-pointer"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-black text-stone-900">{bo.orderNumber}</span>
+                                <span className="text-[10px] font-semibold text-stone-500">
+                                  {new Date(bo.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-stone-600 truncate mt-0.5">
+                                {bo.customerName || 'beU Delivery'} • {(bo.items || []).length} item(s)
+                              </div>
+                            </div>
+                            <span className="font-black text-emerald-700 tabular-nums shrink-0">
+                              {Number(bo.totalAmount || 0).toFixed(2)} ETB
+                            </span>
+                          </button>
+                          {isExpanded && (
+                            <div className="px-3.5 pb-3 pt-1 border-t border-stone-100 bg-stone-50 space-y-1 text-[11px] text-stone-600">
+                              {(bo.items || []).map((i: any, idx: number) => (
+                                <div key={i.id || idx} className="flex items-center justify-between gap-2">
+                                  <span className="truncate">{i.quantity}x {i.menuItem?.name || 'Item'}</span>
+                                  <span className="font-mono text-stone-500 shrink-0">
+                                    {Number(i.subtotal || Number(i.unitPrice || 0) * i.quantity).toFixed(2)} ETB
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet/Desktop: Grid Cards (6 per page) */}
+                  <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {pagedBeuOrders.map((bo: any) => (
+                      <div key={bo.id} className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-stone-900">{bo.orderNumber}</span>
+                          <span className="text-[10px] font-bold text-stone-500">
+                            {new Date(bo.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <div className="text-stone-700 font-semibold truncate">{bo.customerName || 'beU Delivery'}</div>
+                        <div className="text-[11px] text-stone-500 truncate">
+                          {(bo.items || []).map((i: any) => `${i.quantity}x ${i.menuItem?.name || 'Item'}`).join(', ')}
+                        </div>
+                        <div className="pt-1.5 border-t border-stone-200 flex items-center justify-between font-black text-emerald-700 tabular-nums">
+                          <span>beU Settled</span>
+                          <span>{Number(bo.totalAmount || 0).toFixed(2)} ETB</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {totalBeuPages > 1 && (
+                    <div className="flex items-center justify-between pt-2 border-t border-stone-100 text-xs">
+                      <span className="text-stone-500 font-semibold">
+                        Showing {(safeBeuPage - 1) * BEU_PAGE_SIZE + 1}–{Math.min(safeBeuPage * BEU_PAGE_SIZE, beuOrders.length)} of {beuOrders.length}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={safeBeuPage <= 1}
+                          onClick={() => setBeuPage((p) => Math.max(1, p - 1))}
+                          className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev
+                        </button>
+                        <span className="font-black text-stone-900 tabular-nums">
+                          {safeBeuPage} / {totalBeuPages}
                         </span>
-                      </div>
-                      <div className="text-stone-700 font-semibold truncate">{bo.customerName || 'beU Delivery'}</div>
-                      <div className="text-[11px] text-stone-500 truncate">
-                        {(bo.items || []).map((i: any) => `${i.quantity}x ${i.menuItem?.name || 'Item'}`).join(', ')}
-                      </div>
-                      <div className="pt-1.5 border-t border-stone-200 flex items-center justify-between font-black text-emerald-700 tabular-nums">
-                        <span>beU Settled</span>
-                        <span>{Number(bo.totalAmount || 0).toFixed(2)} ETB</span>
+                        <button
+                          type="button"
+                          disabled={safeBeuPage >= totalBeuPages}
+                          onClick={() => setBeuPage((p) => Math.min(totalBeuPages, p + 1))}
+                          className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
                       </div>
                     </div>
-                  ))}
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </>
       </div>
       </div>
