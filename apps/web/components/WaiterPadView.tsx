@@ -74,7 +74,25 @@ export function WaiterPadView() {
     clearWaiterCart,
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'menu' | 'tracker'>('menu');
+  const [activeTab, setActiveTabState] = useState<'menu' | 'tracker'>('menu');
+  const setActiveTab = (tab: 'menu' | 'tracker') => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
+      window.location.hash = tab;
+    }
+  };
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncHash = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'menu' || hash === 'tracker') {
+        setActiveTabState(hash);
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
   const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
   const [takeawayCustomer, setTakeawayCustomer] = useState('');
   const [categories, setCategories] = useState<any[]>([]);

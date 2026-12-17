@@ -45,15 +45,33 @@ export function InventoryView() {
   const router = useRouter();
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger'>('catalog');
+  const [activeTab, setActiveTabState] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger'>('catalog');
+
+  const setActiveTab = (tab: 'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger') => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
+      window.location.hash = tab;
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
     const validTabs = ['catalog', 'low_stock', 'transfers', 'recipes', 'wastage', 'ledger'] as const;
-    if (tabParam && (validTabs as readonly string[]).includes(tabParam)) {
-      setActiveTab(tabParam as (typeof validTabs)[number]);
-    }
+    const syncFromLocation = () => {
+      const hashTab = window.location.hash.replace('#', '');
+      const queryTab = new URLSearchParams(window.location.search).get('tab');
+      const target = (validTabs as readonly string[]).includes(hashTab)
+        ? hashTab
+        : (validTabs as readonly string[]).includes(queryTab || '')
+        ? queryTab
+        : null;
+      if (target) {
+        setActiveTabState(target as (typeof validTabs)[number]);
+      }
+    };
+    syncFromLocation();
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => window.removeEventListener('hashchange', syncFromLocation);
   }, []);
   const [locations, setLocations] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
@@ -108,6 +126,7 @@ export function InventoryView() {
   const [recipeModalOpen, setRecipeModalOpen] = useState(false);
   const [recipeDishSearch, setRecipeDishSearch] = useState('');
   const [recipeDishFilter, setRecipeDishFilter] = useState<'ALL' | 'MISSING' | 'CONFIGURED'>('ALL');
+  const [recipeCategoryFilter, setRecipeCategoryFilter] = useState('ALL');
 
   const openRecipeEditorPage = (dishId?: string) => {
     const targetId = dishId || selectedRecipeItem?.id || menuItems[0]?.id;
@@ -2102,7 +2121,12 @@ export function InventoryView() {
             }, 50);
           }
 
+          const recipeCategories = Array.from(
+            new Set(recipeEligibleItems.map((i) => i.category?.name || 'Uncategorized'))
+          ).sort((a, b) => a.localeCompare(b));
+
           const filteredDishes = recipeEligibleItems.filter((item) => {
+            if (recipeCategoryFilter !== 'ALL' && (item.category?.name || 'Uncategorized') !== recipeCategoryFilter) return false;
             if (recipeDishFilter === 'MISSING' && item.recipe?.ingredients?.length > 0) return false;
             if (recipeDishFilter === 'CONFIGURED' && !item.recipe?.ingredients?.length) return false;
             if (recipeDishSearch.trim()) {
@@ -2173,6 +2197,29 @@ export function InventoryView() {
                       onChange={(e) => setRecipeDishSearch(e.target.value)}
                       className="w-full bg-stone-50 focus:bg-white border border-stone-200 rounded-2xl pl-9 pr-3.5 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
                     />
+                  </div>
+
+                  {/* Category Filter Dropdown */}
+                  <div className="flex items-center gap-2">
+                    <Filter className="w-3.5 h-3.5 text-stone-500 flex-shrink-0" />
+                    <select
+                      value={recipeCategoryFilter}
+                      onChange={(e) => setRecipeCategoryFilter(e.target.value)}
+                      aria-label="Filter recipes by menu category"
+                      className="w-full bg-stone-50 border border-stone-200 rounded-2xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
+                    >
+                      <option value="ALL">All Categories ({recipeEligibleItems.length})</option>
+                      {recipeCategories.map((cat) => {
+                        const count = recipeEligibleItems.filter(
+                          (i) => (i.category?.name || 'Uncategorized') === cat
+                        ).length;
+                        return (
+                          <option key={cat} value={cat}>
+                            {cat} ({count})
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
 
                   {/* Filter Chips */}

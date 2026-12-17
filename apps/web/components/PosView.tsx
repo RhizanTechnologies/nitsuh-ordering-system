@@ -86,7 +86,27 @@ export function PosView() {
   } = useAppStore();
 
   // Primary Cashier Navigation: Default is 'orders' (Orders, Firing & Billing)
-  const [posTab, setPosTab] = useState<'orders' | 'menu'>('orders');
+  const [posTab, setPosTabState] = useState<'orders' | 'menu'>('orders');
+
+  const setPosTab = (tab: 'orders' | 'menu') => {
+    setPosTabState(tab);
+    if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
+      window.location.hash = tab;
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncHash = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'orders' || hash === 'menu') {
+        setPosTabState(hash);
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   // Orders View Filters & Search
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'SLIPS' | 'PREPARING' | 'READY' | 'SERVED' | 'UNPAID' | 'PAID' | 'DINE_IN' | 'TAKEAWAY'>('UNPAID');

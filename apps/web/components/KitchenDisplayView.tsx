@@ -56,7 +56,27 @@ const getKitchenStage = (order: any): 'NEW' | 'PREPARING' | 'READY' => {
 export function KitchenDisplayView() {
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
-  const [viewMode, setViewMode] = useState<'LIVE' | 'HISTORY'>('LIVE');
+  const [viewMode, setViewModeState] = useState<'LIVE' | 'HISTORY'>('LIVE');
+  const setViewMode = (mode: 'LIVE' | 'HISTORY') => {
+    setViewModeState(mode);
+    if (typeof window !== 'undefined') {
+      const h = mode === 'HISTORY' ? 'history' : 'live';
+      if (window.location.hash !== `#${h}`) {
+        window.location.hash = h;
+      }
+    }
+  };
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncHash = () => {
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      if (hash === 'history') setViewModeState('HISTORY');
+      else if (hash === 'live') setViewModeState('LIVE');
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
   const viewModeRef = React.useRef<'LIVE' | 'HISTORY'>('LIVE');
   useEffect(() => {
     viewModeRef.current = viewMode;
