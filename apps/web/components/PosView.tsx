@@ -136,6 +136,8 @@ export function PosView() {
   const [tipModal, setTipModal] = useState<{ itemId: string; name: string } | null>(null);
   const [customTipValue, setCustomTipValue] = useState('15');
   const [rejectSlipConfirm, setRejectSlipConfirm] = useState<string | null>(null);
+  const [cancelOrderConfirm, setCancelOrderConfirm] = useState<any | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
 
   const loadActiveOrders = () => {
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY,SERVED,COMPLETED&limit=250', { cache: 'no-store' })
@@ -544,9 +546,9 @@ export function PosView() {
       if (orderFilter === 'SLIPS') return false;
       if (orderFilter === 'DINE_IN' && o.orderType !== 'DINE_IN') return false;
       if (orderFilter === 'TAKEAWAY' && o.orderType !== 'TAKEAWAY') return false;
-      // UNPAID filter: strictly only show unpaid bills (never completed/paid bills)
+      // UNPAID filter: strictly only show unpaid bills (never completed/paid/cancelled bills)
       if (orderFilter === 'UNPAID') {
-        if (o.paymentStatus === 'PAID' || o.status === 'COMPLETED') return false;
+        if (o.paymentStatus === 'PAID' || o.status === 'COMPLETED' || o.status === 'CANCELLED') return false;
       }
       // PAID filter: orders that are settled / paid
       if (orderFilter === 'PAID') {
@@ -856,6 +858,33 @@ export function PosView() {
       setRejectSlipConfirm(null);
     } catch (e: any) {
       showError(e.message || 'Error rejecting slip');
+    }
+  };
+
+  // Cancel Active Order from POS
+  const executeCancelOrder = async () => {
+    if (!cancelOrderConfirm || cancellingOrder) return;
+    setCancellingOrder(true);
+    try {
+      await fetchApi(`/orders/${cancelOrderConfirm.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'CANCELLED',
+          actorUserId: currentUser?.id || 'c01-cashier',
+        }),
+      });
+      setActiveOrders((prev) => prev.filter((o) => o.id !== cancelOrderConfirm.id));
+      if (orderToSettle?.id === cancelOrderConfirm.id) {
+        setOrderToSettle(null);
+        setPaymentModalOpen(false);
+      }
+      setCancelOrderConfirm(null);
+      loadActiveOrders();
+      loadData();
+    } catch (e: any) {
+      showError(e.message || 'Error cancelling order');
+    } finally {
+      setCancellingOrder(false);
     }
   };
 
@@ -2164,6 +2193,20 @@ export function PosView() {
                             <Printer className="w-3.5 h-3.5 text-stone-600" />
                           </Button>
 
+                          {/* Cancel Order Button */}
+                          {!isPaid && order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCancelOrderConfirm(order)}
+                              className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              title="Cancel this order"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>{t('common_cancel', 'Cancel')}</span>
+                            </Button>
+                          )}
+
                           {/* Settle Bill Button */}
                           {!isPaid ? (
                             <Button
@@ -2627,6 +2670,54 @@ export function PosView() {
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer"
               >
                 {t('pos_reject_note_btn', 'Reject Note')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Order Confirmation Modal */}
+      {cancelOrderConfirm && (
+        <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+              <X className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-stone-900">
+                {t('pos_cancel_order_title', 'Cancel Order')} #{cancelOrderConfirm.orderNumber}?
+              </h3>
+              <p className="text-xs text-stone-500 mt-1">
+                {cancelOrderConfirm.table?.tableNumber
+                  ? `Table ${cancelOrderConfirm.table.tableNumber}`
+                  : cancelOrderConfirm.orderType === 'TAKEAWAY'
+                  ? 'Takeaway'
+                  : 'Order'}{' '}
+                • {Number(cancelOrderConfirm.totalAmount || 0).toFixed(2)} ETB
+              </p>
+              <p className="text-xs text-stone-500 mt-2">
+                {t(
+                  'pos_cancel_order_desc',
+                  'This will cancel the order, remove it from active bills & kitchen displays, and release any occupied table.'
+                )}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+              <button
+                type="button"
+                disabled={cancellingOrder}
+                onClick={() => setCancelOrderConfirm(null)}
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {t('common_back', 'Keep Order')}
+              </button>
+              <button
+                type="button"
+                disabled={cancellingOrder}
+                onClick={executeCancelOrder}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {cancellingOrder ? t('common_cancelling', 'Cancelling...') : t('pos_confirm_cancel_order', 'Yes, Cancel Order')}
               </button>
             </div>
           </div>
