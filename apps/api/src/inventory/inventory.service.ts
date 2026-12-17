@@ -1478,6 +1478,100 @@ export class InventoryService implements OnModuleInit {
     return task;
   }
 
+  async recordDishWastage(
+    userId: string,
+    menuItemId: string,
+    quantity: number,
+    reason: string,
+  ) {
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new BadRequestException('Quantity must be greater than zero');
+    }
+
+    const menuItem = await this.prisma.menuItem.findUnique({
+      where: { id: menuItemId },
+      include: {
+        recipe: {
+          include: {
+            ingredients: {
+              include: {
+                ingredient: { include: { baseUnit: true } },
+                unit: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!menuItem) throw new NotFoundException('Menu item not found');
+
+    const metaLogs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'INGREDIENT_META' },
+      orderBy: { createdAt: 'asc' },
+    });
+    const nonCountableIds = new Set<string>();
+    for (const m of metaLogs) {
+      const val = (m.newValue as Record<string, any>) || {};
+      if (val.isCountable === false) nonCountableIds.add(m.entityId);
+      else nonCountableIds.delete(m.entityId);
+    }
+
+    const targets: { ingredientId: string; name: string; qty: number }[] = [];
+    if (menuItem.recipe && menuItem.recipe.ingredients.length > 0) {
+      const yieldPortions = Math.max(1, Number(menuItem.recipe.yieldPortions || 1));
+      for (const ri of menuItem.recipe.ingredients) {
+        if (nonCountableIds.has(ri.ingredientId)) continue;
+        const recipeUnitMult = Number(ri.unit?.baseMultiplier || 1);
+        const ingBaseMult = Math.max(0.000001, Number(ri.ingredient?.baseUnit?.baseMultiplier || 1));
+        const baseQtyPerYield = Number(ri.quantity || 0) * (recipeUnitMult / ingBaseMult);
+        const qtyToDeduct = Number(((baseQtyPerYield / yieldPortions) * qty).toFixed(4));
+        if (qtyToDeduct > 0) {
+          targets.push({ ingredientId: ri.ingredientId, name: ri.ingredient.name, qty: qtyToDeduct });
+        }
+      }
+    } else if (menuItem.isDirectSale && menuItem.directIngredientId && !nonCountableIds.has(menuItem.directIngredientId)) {
+      targets.push({ ingredientId: menuItem.directIngredientId, name: menuItem.name, qty });
+    }
+
+    if (targets.length === 0) {
+      throw new BadRequestException(`No countable recipe ingredients configured for ${menuItem.name}`);
+    }
+
+    const trimmedReason = `[Dish Wastage: ${menuItem.name} x${qty}] ${(reason || 'Overcooked / Removed').trim()}`;
+    let submittedCount = 0;
+    let pendingApproval = false;
+    const skipped: string[] = [];
+
+    for (const t of targets) {
+      try {
+        const res = await this.submitOrExecuteWastage(
+          userId,
+          t.ingredientId,
+          t.qty,
+          trimmedReason,
+          LocationType.KITCHEN_STORE,
+        );
+        submittedCount += 1;
+        if (res?.status === 'PENDING_APPROVAL') pendingApproval = true;
+      } catch (err: any) {
+        skipped.push(`${t.name}: ${err?.message || 'insufficient kitchen stock'}`);
+      }
+    }
+
+    if (submittedCount === 0) {
+      throw new BadRequestException(skipped[0] || 'No kitchen stock could be reduced');
+    }
+
+    return {
+      dishName: menuItem.name,
+      quantity: qty,
+      submittedCount,
+      pendingApproval,
+      skipped,
+    };
+  }
+
   private resolveWastageLocationForRole(role: string, requested?: LocationType): LocationType {
     if (role === 'MAIN_STOREKEEPER') return LocationType.MAIN_STORE;
     if (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF') {

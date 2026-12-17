@@ -204,6 +204,24 @@ export class InventoryController {
     );
   }
 
+  @Post('wastage/dish')
+  async recordDishWastage(
+    @Body()
+    body: {
+      userId: string;
+      menuItemId: string;
+      quantity: number;
+      reason: string;
+    },
+  ) {
+    return this.inventoryService.recordDishWastage(
+      body.userId,
+      body.menuItemId,
+      body.quantity,
+      body.reason,
+    );
+  }
+
   @Get('wastage/requests')
   async getWastageRequests() {
     return this.inventoryService.getWastageRequests();

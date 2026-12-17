@@ -1073,11 +1073,25 @@ export class OrdersService {
   }
 
   /** Deducts exact recipe / direct / fallback ingredient quantities from Kitchen Store once per item. */
-  private async deductKitchenInventoryForOrder(order: any, status: OrderStatus, resolvedUserId: string) {
+  private async deductKitchenInventoryForOrder(
+    order: any,
+    status: OrderStatus,
+    resolvedUserId: string,
+    onlyItemIds?: string[],
+  ) {
     const kitchenStore = await this.prisma.inventoryLocation.findUnique({
       where: { type: LocationType.KITCHEN_STORE },
     });
     if (!kitchenStore || !order?.items?.length) return;
+
+    const alreadyDeductedLogs = await this.prisma.auditLog.findMany({
+      where: {
+        entityName: 'ORDER_ITEM_DEDUCTED',
+        entityId: { in: order.items.map((i: any) => i.id) },
+      },
+      select: { entityId: true },
+    }).catch(() => []);
+    const deductedItemIds = new Set(alreadyDeductedLogs.map((l) => l.entityId));
 
     const allIngredients = await this.prisma.ingredient.findMany({
       where: { isActive: true },
@@ -1107,12 +1121,11 @@ export class OrdersService {
 
     await this.prisma.$transaction(async (tx) => {
       for (const itm of order.items) {
-        // Guard against double deduction if item was already marked READY/SERVED/CANCELLED
-        if (
-          itm.status === ItemPrepStatus.READY ||
-          itm.status === ItemPrepStatus.SERVED ||
-          itm.status === ItemPrepStatus.CANCELLED
-        ) {
+        if (onlyItemIds && !onlyItemIds.includes(itm.id)) {
+          continue;
+        }
+        // Guard against double deduction per OrderItem (tracked via ORDER_ITEM_DEDUCTED audit log)
+        if (itm.status === ItemPrepStatus.CANCELLED || deductedItemIds.has(itm.id)) {
           continue;
         }
 
@@ -1314,6 +1327,16 @@ export class OrdersService {
           where: { id: itm.id },
           data: { status: targetItemStatus },
         });
+        await tx.auditLog.create({
+          data: {
+            userId: resolvedUserId,
+            action: 'DEDUCTED',
+            entityName: 'ORDER_ITEM_DEDUCTED',
+            entityId: itm.id,
+            reason: `Stock deducted for order ${order.orderNumber}`,
+            newValue: { orderId: order.id, orderNumber: order.orderNumber },
+          },
+        });
       }
     });
 
@@ -1512,7 +1535,21 @@ export class OrdersService {
       include: {
         items: {
           include: {
-            menuItem: true,
+            menuItem: {
+              include: {
+                category: true,
+                recipe: {
+                  include: {
+                    ingredients: {
+                      include: {
+                        ingredient: { include: { baseUnit: true } },
+                        unit: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -1527,6 +1564,31 @@ export class OrdersService {
         (station === 'BARISTA' ? isBaristaItem(itm.menuItem?.prepSection) : !isBaristaItem(itm.menuItem?.prepSection)),
       )
       .map((itm) => itm.id);
+
+    if (
+      targetItemIds.length > 0 &&
+      (itemStatus === ItemPrepStatus.READY || itemStatus === ItemPrepStatus.SERVED)
+    ) {
+      let resolvedUserId = actorUserId;
+      if (resolvedUserId) {
+        const validUser = await this.prisma.user.findUnique({
+          where: { id: resolvedUserId },
+          select: { id: true },
+        });
+        if (!validUser) resolvedUserId = undefined;
+      }
+      if (!resolvedUserId) {
+        resolvedUserId = order.cashierId || order.waiterId || undefined;
+      }
+      if (resolvedUserId) {
+        await this.deductKitchenInventoryForOrder(
+          order,
+          itemStatus === ItemPrepStatus.SERVED ? OrderStatus.SERVED : OrderStatus.READY,
+          resolvedUserId,
+          targetItemIds,
+        );
+      }
+    }
 
     if (targetItemIds.length > 0) {
       await this.prisma.orderItem.updateMany({

@@ -92,8 +92,15 @@ export function KitchenDisplayView() {
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DONE' | 'CANCELLED'>('ALL');
   const [mobileTab, setMobileTab] = useState<'NEW' | 'PREPARING' | 'READY'>('NEW');
   const [toastError, setToastError] = useState<string | null>(null);
+  const [toastSuccess, setToastSuccess] = useState<string | null>(null);
   const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
   const [beuModalOpen, setBeuModalOpen] = useState(false);
+  const [dishWasteModalOpen, setDishWasteModalOpen] = useState(false);
+  const [dishWasteSearch, setDishWasteSearch] = useState('');
+  const [dishWasteItemId, setDishWasteItemId] = useState('');
+  const [dishWasteQty, setDishWasteQty] = useState('1');
+  const [dishWasteReason, setDishWasteReason] = useState('Overcooked');
+  const [dishWasteSubmitting, setDishWasteSubmitting] = useState(false);
   const [beuMenuItems, setBeuMenuItems] = useState<any[]>([]);
   const [beuCart, setBeuCart] = useState<Record<string, number>>({});
   const [beuCustomer, setBeuCustomer] = useState('');
@@ -582,6 +589,30 @@ export function KitchenDisplayView() {
           </div>
           )}
 
+          {/* Overcooked / Removed Dish Stock Reduction */}
+          <button
+            type="button"
+            onClick={async () => {
+              setDishWasteSearch('');
+              setDishWasteItemId('');
+              setDishWasteQty('1');
+              setDishWasteReason('Overcooked');
+              setDishWasteModalOpen(true);
+              if (beuMenuItems.length === 0) {
+                try {
+                  const items = await fetchApi('/menu/items');
+                  setBeuMenuItems((items || []).filter((i: any) => i.isAvailable !== false));
+                } catch {}
+              }
+            }}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-black transition shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap"
+            title="Reduce kitchen stock for overcooked, spoiled, or removed dishes"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Overcooked / Spoiled</span>
+            <span className="sm:hidden">Waste</span>
+          </button>
+
           {/* beU Delivery Direct Order (Skips Cashier -> Straight to Kitchen & Owner) */}
           <button
             type="button"
@@ -900,6 +931,155 @@ export function KitchenDisplayView() {
           </Button>
         </div>
       )}
+      {toastSuccess && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-emerald-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle className="w-4 h-4 shrink-0" />
+          <span>{toastSuccess}</span>
+        </div>
+      )}
+
+      {dishWasteModalOpen && (
+        <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
+              <div>
+                <h3 className="text-base font-black text-stone-900">Overcooked / Removed Dish</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Reduces countable recipe ingredients from Kitchen Stock
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDishWasteModalOpen(false)}
+                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative flex-shrink-0">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={dishWasteSearch}
+                onChange={(e) => setDishWasteSearch(e.target.value)}
+                placeholder="Search dish name..."
+                className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar min-h-0 max-h-56">
+              {beuMenuItems
+                .filter((m) => !dishWasteSearch.trim() || m.name.toLowerCase().includes(dishWasteSearch.toLowerCase()))
+                .map((m) => {
+                  const selected = dishWasteItemId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setDishWasteItemId(m.id)}
+                      className={`w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition cursor-pointer ${
+                        selected
+                          ? 'bg-rose-50 border-rose-400 text-rose-900 font-bold'
+                          : 'bg-stone-50 border-stone-200 text-stone-800 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span className="truncate">{m.name}</span>
+                      <span className="text-[10px] text-stone-500 shrink-0">{m.category?.name || ''}</span>
+                    </button>
+                  );
+                })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-shrink-0">
+              <div>
+                <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Portions</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={dishWasteQty}
+                  onChange={(e) => setDishWasteQty(e.target.value)}
+                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Reason</label>
+                <input
+                  type="text"
+                  value={dishWasteReason}
+                  onChange={(e) => setDishWasteReason(e.target.value)}
+                  placeholder="Overcooked, Dropped, Customer Removed..."
+                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap flex-shrink-0">
+              {['Overcooked', 'Dropped / Spilled', 'Customer Removed', 'Spoiled'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDishWasteReason(preset)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    dishWasteReason === preset
+                      ? 'bg-stone-900 text-white border-stone-900'
+                      : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 flex-shrink-0">
+              <button
+                type="button"
+                disabled={dishWasteSubmitting}
+                onClick={() => setDishWasteModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={dishWasteSubmitting || !dishWasteItemId || Number(dishWasteQty) <= 0}
+                onClick={async () => {
+                  if (!dishWasteItemId || dishWasteSubmitting) return;
+                  setDishWasteSubmitting(true);
+                  try {
+                    const res = await fetchApi('/inventory/wastage/dish', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        userId: currentUser?.id,
+                        menuItemId: dishWasteItemId,
+                        quantity: Number(dishWasteQty || 1),
+                        reason: dishWasteReason.trim() || 'Overcooked / Removed',
+                      }),
+                    });
+                    setDishWasteModalOpen(false);
+                    setToastSuccess(
+                      res?.pendingApproval
+                        ? `Submitted ${res.dishName} x${res.quantity} (${res.submittedCount} ingredients) for wastage approval`
+                        : `Reduced ${res.submittedCount} ingredient(s) for ${res.dishName} x${res.quantity}`,
+                    );
+                    setTimeout(() => setToastSuccess(null), 5000);
+                  } catch (err: any) {
+                    setToastError(err?.message || 'Failed to record dish wastage');
+                  } finally {
+                    setDishWasteSubmitting(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
+              >
+                {dishWasteSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{dishWasteSubmitting ? 'Reducing...' : 'Reduce Kitchen Stock'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {beuModalOpen && (
         <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
