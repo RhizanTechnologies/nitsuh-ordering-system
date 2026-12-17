@@ -95,8 +95,7 @@ export function KitchenDisplayView() {
   const [toastSuccess, setToastSuccess] = useState<string | null>(null);
   const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
   const [beuModalOpen, setBeuModalOpen] = useState(false);
-  const [dishWasteModalOpen, setDishWasteModalOpen] = useState(false);
-  const [dishWasteSearch, setDishWasteSearch] = useState('');
+  const [cookingWasteTarget, setCookingWasteTarget] = useState<{ order: any; items: any[] } | null>(null);
   const [dishWasteItemId, setDishWasteItemId] = useState('');
   const [dishWasteQty, setDishWasteQty] = useState('1');
   const [dishWasteReason, setDishWasteReason] = useState('Overcooked');
@@ -501,15 +500,31 @@ export function KitchenDisplayView() {
         )}
 
         {stage === 'PREPARING' && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => updateStatus(order.id, 'READY')}
-            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
-          >
-            {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <CheckCircle className="w-6 h-6 stroke-[2.5]" />}
-            <span>{t('kds_mark_ready', 'Ready')}</span>
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => updateStatus(order.id, 'READY')}
+              className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <CheckCircle className="w-6 h-6 stroke-[2.5]" />}
+              <span>{t('kds_mark_ready', 'Ready')}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                setCookingWasteTarget({ order, items: kitchenItems });
+                setDishWasteItemId(kitchenItems[0]?.id || '');
+                setDishWasteQty('1');
+                setDishWasteReason('Overcooked');
+              }}
+              className="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>{t('kds_overcooked_remove', 'Overcooked / Remove')}</span>
+            </button>
+          </div>
         )}
 
         {stage === 'READY' && (
@@ -588,30 +603,6 @@ export function KitchenDisplayView() {
             </div>
           </div>
           )}
-
-          {/* Overcooked / Removed Dish Stock Reduction */}
-          <button
-            type="button"
-            onClick={async () => {
-              setDishWasteSearch('');
-              setDishWasteItemId('');
-              setDishWasteQty('1');
-              setDishWasteReason('Overcooked');
-              setDishWasteModalOpen(true);
-              if (beuMenuItems.length === 0) {
-                try {
-                  const items = await fetchApi('/menu/items');
-                  setBeuMenuItems((items || []).filter((i: any) => i.isAvailable !== false));
-                } catch {}
-              }
-            }}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-black transition shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap"
-            title="Reduce kitchen stock for overcooked, spoiled, or removed dishes"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Overcooked / Spoiled</span>
-            <span className="sm:hidden">Waste</span>
-          </button>
 
           {/* beU Delivery Direct Order (Skips Cashier -> Straight to Kitchen & Owner) */}
           <button
@@ -938,85 +929,89 @@ export function KitchenDisplayView() {
         </div>
       )}
 
-      {dishWasteModalOpen && (
+      {cookingWasteTarget && (
         <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+          <div className="bg-white border border-stone-200 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div>
-                <h3 className="text-base font-black text-stone-900">Overcooked / Removed Dish</h3>
+                <h3 className="text-base font-black text-stone-900">
+                  Overcooked / Remove (#{cookingWasteTarget.order.orderNumber})
+                </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Reduces countable recipe ingredients from Kitchen Stock
+                  Removes item from Cooking &amp; reduces countable ingredients from Kitchen Stock
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setDishWasteModalOpen(false)}
+                onClick={() => setCookingWasteTarget(null)}
                 className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="relative flex-shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-              <input
-                type="text"
-                value={dishWasteSearch}
-                onChange={(e) => setDishWasteSearch(e.target.value)}
-                placeholder="Search dish name..."
-                className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
-              />
+            <div className="space-y-1.5 overflow-y-auto max-h-48 no-scrollbar">
+              {cookingWasteTarget.items.map((itm: any) => {
+                const selected = dishWasteItemId === itm.id;
+                return (
+                  <button
+                    key={itm.id}
+                    type="button"
+                    onClick={() => {
+                      setDishWasteItemId(itm.id);
+                      setDishWasteQty('1');
+                    }}
+                    className={`w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition cursor-pointer ${
+                      selected
+                        ? 'bg-rose-50 border-rose-400 text-rose-900 font-bold'
+                        : 'bg-stone-50 border-stone-200 text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <span className="truncate">{itm.menuItem?.name || itm.name || 'Dish'}</span>
+                    <span className="text-[11px] font-black text-stone-600 shrink-0">×{itm.quantity}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar min-h-0 max-h-56">
-              {beuMenuItems
-                .filter((m) => !dishWasteSearch.trim() || m.name.toLowerCase().includes(dishWasteSearch.toLowerCase()))
-                .map((m) => {
-                  const selected = dishWasteItemId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setDishWasteItemId(m.id)}
-                      className={`w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition cursor-pointer ${
-                        selected
-                          ? 'bg-rose-50 border-rose-400 text-rose-900 font-bold'
-                          : 'bg-stone-50 border-stone-200 text-stone-800 hover:bg-stone-100'
-                      }`}
-                    >
-                      <span className="truncate">{m.name}</span>
-                      <span className="text-[10px] text-stone-500 shrink-0">{m.category?.name || ''}</span>
-                    </button>
-                  );
-                })}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-shrink-0">
-              <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Portions</label>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={dishWasteQty}
-                  onChange={(e) => setDishWasteQty(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Reason</label>
-                <input
-                  type="text"
-                  value={dishWasteReason}
-                  onChange={(e) => setDishWasteReason(e.target.value)}
-                  placeholder="Overcooked, Dropped, Customer Removed..."
-                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-            </div>
+            {(() => {
+              const selectedItm = cookingWasteTarget.items.find((i: any) => i.id === dishWasteItemId);
+              const maxQty = Math.max(1, Number(selectedItm?.quantity || 1));
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-shrink-0">
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
+                      Qty (max {maxQty})
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={maxQty}
+                      step="1"
+                      value={dishWasteQty}
+                      onChange={(e) => {
+                        const v = Math.min(maxQty, Math.max(1, parseInt(e.target.value || '1', 10) || 1));
+                        setDishWasteQty(String(v));
+                      }}
+                      className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Reason</label>
+                    <input
+                      type="text"
+                      value={dishWasteReason}
+                      onChange={(e) => setDishWasteReason(e.target.value)}
+                      placeholder="Overcooked, Removed, Spoiled..."
+                      className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="flex items-center gap-1.5 flex-wrap flex-shrink-0">
-              {['Overcooked', 'Dropped / Spilled', 'Customer Removed', 'Spoiled'].map((preset) => (
+              {['Overcooked', 'Removed', 'Dropped / Spilled', 'Spoiled'].map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -1036,7 +1031,7 @@ export function KitchenDisplayView() {
               <button
                 type="button"
                 disabled={dishWasteSubmitting}
-                onClick={() => setDishWasteModalOpen(false)}
+                onClick={() => setCookingWasteTarget(null)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 Cancel
@@ -1048,24 +1043,24 @@ export function KitchenDisplayView() {
                   if (!dishWasteItemId || dishWasteSubmitting) return;
                   setDishWasteSubmitting(true);
                   try {
-                    const res = await fetchApi('/inventory/wastage/dish', {
+                    const res = await fetchApi(`/orders/${cookingWasteTarget.order.id}/cooking-waste`, {
                       method: 'POST',
                       body: JSON.stringify({
                         userId: currentUser?.id,
-                        menuItemId: dishWasteItemId,
+                        orderItemId: dishWasteItemId,
                         quantity: Number(dishWasteQty || 1),
                         reason: dishWasteReason.trim() || 'Overcooked / Removed',
+                        removeFromCooking: true,
                       }),
                     });
-                    setDishWasteModalOpen(false);
+                    setCookingWasteTarget(null);
+                    loadActiveOrders(true);
                     setToastSuccess(
-                      res?.pendingApproval
-                        ? `Submitted ${res.dishName} x${res.quantity} (${res.submittedCount} ingredients) for wastage approval`
-                        : `Reduced ${res.submittedCount} ingredient(s) for ${res.dishName} x${res.quantity}`,
+                      `Removed ${res.dishName} x${res.quantity} from Cooking & reduced ${res.deductedCount} stock item(s)`,
                     );
                     setTimeout(() => setToastSuccess(null), 5000);
                   } catch (err: any) {
-                    setToastError(err?.message || 'Failed to record dish wastage');
+                    setToastError(err?.message || 'Failed to remove cooking item');
                   } finally {
                     setDishWasteSubmitting(false);
                   }
@@ -1073,7 +1068,7 @@ export function KitchenDisplayView() {
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
               >
                 {dishWasteSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{dishWasteSubmitting ? 'Reducing...' : 'Reduce Kitchen Stock'}</span>
+                <span>{dishWasteSubmitting ? 'Removing...' : 'Remove & Reduce Stock'}</span>
               </button>
             </div>
           </div>

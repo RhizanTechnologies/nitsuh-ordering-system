@@ -2177,6 +2177,257 @@ export class OrdersService {
     return orderWithFired;
   }
 
+  // Record overcooked / removed dish directly from Cooking stage & reduce countable ingredients
+  async recordCookingStageWaste(
+    orderId: string,
+    dto: {
+      userId?: string;
+      orderItemId: string;
+      quantity: number;
+      reason?: string;
+      removeFromCooking?: boolean;
+    },
+  ) {
+    const qty = Math.max(1, Number(dto.quantity || 1));
+    const removeFromCooking = dto.removeFromCooking !== false;
+    const reasonText = (dto.reason || 'Overcooked / Removed').trim();
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: {
+          include: {
+            menuItem: {
+              include: {
+                recipe: {
+                  include: {
+                    ingredients: {
+                      include: {
+                        ingredient: { include: { baseUnit: true } },
+                        unit: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+
+    const targetItem = order.items.find((i) => i.id === dto.orderItemId);
+    if (!targetItem) throw new NotFoundException('Order item not found');
+
+    let resolvedUserId = dto.userId;
+    if (resolvedUserId) {
+      const u = await this.prisma.user.findUnique({ where: { id: resolvedUserId }, select: { id: true } });
+      if (!u) resolvedUserId = undefined;
+    }
+    if (!resolvedUserId) {
+      resolvedUserId = order.cashierId || order.waiterId || undefined;
+    }
+    if (!resolvedUserId) {
+      const fallback = await this.prisma.user.findFirst({ where: { isActive: true }, select: { id: true } });
+      resolvedUserId = fallback?.id;
+    }
+    if (!resolvedUserId) throw new BadRequestException('No active user found');
+
+    const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+      where: { type: LocationType.KITCHEN_STORE },
+    });
+
+    const metaLogs = await this.prisma.auditLog.findMany({
+      where: { entityName: 'INGREDIENT_META' },
+      orderBy: { createdAt: 'asc' },
+    });
+    const nonCountableIds = new Set<string>();
+    for (const m of metaLogs) {
+      const val = (m.newValue as Record<string, any>) || {};
+      if (val.isCountable === false) nonCountableIds.add(m.entityId);
+      else nonCountableIds.delete(m.entityId);
+    }
+
+    const deductions: { ingredientId: string; quantity: number; unitCost: Prisma.Decimal }[] = [];
+    if (targetItem.menuItem?.recipe && targetItem.menuItem.recipe.ingredients.length > 0) {
+      const yieldPortions = Math.max(1, Number(targetItem.menuItem.recipe.yieldPortions || 1));
+      for (const ri of targetItem.menuItem.recipe.ingredients) {
+        if (nonCountableIds.has(ri.ingredientId)) continue;
+        const recipeUnitMult = Number(ri.unit?.baseMultiplier || 1);
+        const ingBaseMult = Math.max(0.000001, Number(ri.ingredient?.baseUnit?.baseMultiplier || 1));
+        const baseQtyPerYield = Number(ri.quantity || 0) * (recipeUnitMult / ingBaseMult);
+        const qtyToDeduct = Number(((baseQtyPerYield / yieldPortions) * qty).toFixed(4));
+        if (qtyToDeduct > 0) {
+          deductions.push({
+            ingredientId: ri.ingredientId,
+            quantity: qtyToDeduct,
+            unitCost: ri.ingredient.currentCostPerBaseUnit,
+          });
+        }
+      }
+    } else if (
+      targetItem.menuItem?.isDirectSale &&
+      targetItem.menuItem?.directIngredientId &&
+      !nonCountableIds.has(targetItem.menuItem.directIngredientId)
+    ) {
+      const ing = await this.prisma.ingredient.findUnique({
+        where: { id: targetItem.menuItem.directIngredientId },
+      });
+      if (ing) {
+        deductions.push({
+          ingredientId: ing.id,
+          quantity: qty,
+          unitCost: ing.currentCostPerBaseUnit,
+        });
+      }
+    }
+
+    let orderCancelled = false;
+
+    await this.prisma.$transaction(async (tx) => {
+      if (kitchenStore && deductions.length > 0) {
+        for (const d of deductions) {
+          const existingBal = await tx.inventoryBalance.findUnique({
+            where: {
+              locationId_ingredientId: {
+                locationId: kitchenStore.id,
+                ingredientId: d.ingredientId,
+              },
+            },
+          });
+          if (existingBal) {
+            await tx.inventoryBalance.update({
+              where: { id: existingBal.id },
+              data: { quantity: { decrement: d.quantity } },
+            });
+          } else {
+            await tx.inventoryBalance.create({
+              data: {
+                locationId: kitchenStore.id,
+                ingredientId: d.ingredientId,
+                quantity: -d.quantity,
+              },
+            });
+          }
+
+          await tx.inventoryTransaction.create({
+            data: {
+              transactionType: InventoryTransactionType.WASTAGE,
+              sourceLocationId: kitchenStore.id,
+              ingredientId: d.ingredientId,
+              quantity: d.quantity,
+              unitCost: d.unitCost,
+              totalCost: new Prisma.Decimal(d.quantity).mul(d.unitCost),
+              referenceId: order.orderNumber,
+              reason: `Cooking ${reasonText}: ${targetItem.menuItem?.name || 'Dish'} x${qty} (${order.orderNumber})`,
+              userId: resolvedUserId!,
+            },
+          });
+        }
+      }
+
+      if (removeFromCooking) {
+        if (qty >= targetItem.quantity) {
+          await tx.orderItem.update({
+            where: { id: targetItem.id },
+            data: { status: ItemPrepStatus.CANCELLED },
+          });
+        } else {
+          const remainingQty = targetItem.quantity - qty;
+          const unitPrice = Number(targetItem.unitPrice || 0);
+          await tx.orderItem.update({
+            where: { id: targetItem.id },
+            data: {
+              quantity: remainingQty,
+              subtotal: new Prisma.Decimal(unitPrice * remainingQty),
+            },
+          });
+        }
+
+        const activeItems = await tx.orderItem.findMany({
+          where: { orderId: order.id, status: { not: ItemPrepStatus.CANCELLED } },
+        });
+
+        const newSubtotal = activeItems.reduce((sum, i) => sum + Number(i.subtotal || 0), 0);
+        const newTotal = Math.max(0, newSubtotal - Number(order.discount || 0));
+
+        if (activeItems.length === 0) {
+          orderCancelled = true;
+          await tx.order.update({
+            where: { id: order.id },
+            data: {
+              status: OrderStatus.CANCELLED,
+              cancellationReason: `Kitchen ${reasonText}`,
+              subtotal: new Prisma.Decimal(0),
+              totalAmount: new Prisma.Decimal(0),
+            },
+          });
+        } else {
+          await tx.order.update({
+            where: { id: order.id },
+            data: {
+              subtotal: new Prisma.Decimal(newSubtotal),
+              totalAmount: new Prisma.Decimal(newTotal),
+            },
+          });
+        }
+      }
+    });
+
+    if (orderCancelled && order.tableId) {
+      const otherActive = await this.prisma.order.findFirst({
+        where: {
+          tableId: order.tableId,
+          id: { not: order.id },
+          status: { in: [OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION, OrderStatus.READY, OrderStatus.SERVED] },
+        },
+      });
+      if (!otherActive) {
+        await this.prisma.diningTable.update({
+          where: { id: order.tableId },
+          data: { status: TableStatus.AVAILABLE },
+        });
+        const allTables = await this.prisma.diningTable.findMany({
+          orderBy: { tableNumber: 'asc' },
+          include: {
+            orders: {
+              where: {
+                status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+                paymentStatus: { not: PaymentStatus.PAID },
+              },
+              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
+            },
+          },
+        });
+        this.eventsGateway.broadcastTablesUpdated(allTables);
+      }
+    }
+
+    const updatedOrder = await this.prisma.order.findUnique({
+      where: { id: order.id },
+      include: {
+        table: true,
+        waiter: { select: { id: true, name: true } },
+        cashier: { select: { id: true, name: true } },
+        items: { include: { menuItem: true } },
+      },
+    });
+    if (updatedOrder) {
+      this.eventsGateway.broadcastOrderUpdated(updatedOrder);
+    }
+    if (deductions.length > 0) {
+      this.eventsGateway.broadcastInventoryUpdated();
+    }
+
+    return {
+      dishName: targetItem.menuItem?.name || 'Dish',
+      quantity: qty,
+      deductedCount: deductions.length,
+      orderCancelled,
+    };
+  }
+
   // 9. Get beU Delivery Orders for Owner visibility
   async getBeuOrders() {
     return this.prisma.order.findMany({

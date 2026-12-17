@@ -232,6 +232,21 @@ export class OrdersController {
     return this.ordersService.updateStationOrderStatus(id, body.station, body.status, body.actorUserId);
   }
 
+  @Post(':id/cooking-waste')
+  async recordCookingWaste(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      userId?: string;
+      orderItemId: string;
+      quantity: number;
+      reason?: string;
+      removeFromCooking?: boolean;
+    },
+  ) {
+    return this.ordersService.recordCookingStageWaste(id, body);
+  }
+
   @Post(':id/payment')
   async recordPayment(
     @Param('id') id: string,
