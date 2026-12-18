@@ -35,8 +35,10 @@ export class OrdersController {
   }
 
   @Get('beu')
-  async getBeuOrders() {
-    return this.ordersService.getBeuOrders();
+  async getBeuOrders(
+    @Query('timeframe') timeframe?: 'day' | 'week' | 'month' | 'year',
+  ) {
+    return this.ordersService.getBeuOrders(timeframe);
   }
 
   @Get('waiter-slips')

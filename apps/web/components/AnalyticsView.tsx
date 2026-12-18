@@ -77,7 +77,10 @@ export function AnalyticsView() {
         setError(err.message || 'Failed to load executive analytics');
         setLoading(false);
       });
-    fetchApi('/orders/beu').then((b) => setBeuOrders(Array.isArray(b) ? b : [])).catch(() => {});
+    fetchApi(`/orders/beu?timeframe=${timeframe}`).then((b) => {
+      setBeuOrders(Array.isArray(b) ? b : []);
+      setBeuPage(1);
+    }).catch(() => {});
   };
 
   useEffect(() => {

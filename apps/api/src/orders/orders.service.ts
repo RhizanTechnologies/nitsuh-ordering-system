@@ -2428,10 +2428,29 @@ export class OrdersService {
     };
   }
 
-  // 9. Get beU Delivery Orders for Owner visibility
-  async getBeuOrders() {
+  // 9. Get beU Delivery Orders for Owner visibility (filtered by timeframe matching dashboard)
+  async getBeuOrders(timeframe?: 'day' | 'week' | 'month' | 'year') {
+    let startDate: Date | undefined;
+    if (timeframe) {
+      const now = new Date();
+      startDate = new Date(now);
+      if (timeframe === 'day') {
+        startDate.setHours(0, 0, 0, 0);
+      } else if (timeframe === 'week') {
+        startDate.setDate(now.getDate() - 6);
+        startDate.setHours(0, 0, 0, 0);
+      } else if (timeframe === 'month') {
+        startDate.setDate(now.getDate() - 29);
+        startDate.setHours(0, 0, 0, 0);
+      } else if (timeframe === 'year') {
+        startDate.setFullYear(now.getFullYear() - 1);
+        startDate.setHours(0, 0, 0, 0);
+      }
+    }
+
     return this.prisma.order.findMany({
       where: {
+        ...(startDate ? { createdAt: { gte: startDate } } : {}),
         OR: [
           { orderType: OrderType.DELIVERY },
           { orderNumber: { startsWith: 'BEU-' } },
@@ -2443,7 +2462,7 @@ export class OrdersService {
         items: { include: { menuItem: true } },
       },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 250,
     });
   }
 }
