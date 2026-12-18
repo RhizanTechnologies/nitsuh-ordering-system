@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { EventsGateway } from '../events/events.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   OrderStatus,
   OrderType,
@@ -25,7 +26,67 @@ export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
+    private notificationsService: NotificationsService,
   ) {}
+
+  private formatOrderRef(order: any) {
+    const orderNum = order?.orderNumber ? `#${String(order.orderNumber).replace(/^#+/, '')}` : 'Order';
+    const tbl = order?.table?.tableNumber
+      ? `Table ${order.table.tableNumber}`
+      : order?.orderType === 'TAKEAWAY'
+      ? 'Takeaway'
+      : order?.orderType === 'DELIVERY'
+      ? 'beU Delivery'
+      : 'Dining';
+    return { orderNum, tbl };
+  }
+
+  private async notifyOrderConfirmedRoles(order: any, excludeUserId?: string) {
+    const { orderNum, tbl } = this.formatOrderRef(order);
+    const items = Array.isArray(order?.items) ? order.items.filter((i: any) => i.status !== 'CANCELLED') : [];
+    const hasKitchen = items.length === 0 || items.some((i: any) => i.menuItem?.prepSection !== 'BAR_COFFEE');
+    const hasBarista = items.some((i: any) => i.menuItem?.prepSection === 'BAR_COFFEE');
+
+    if (hasKitchen) {
+      await this.notificationsService.notifyRoles({
+        type: 'ORDER_CREATED',
+        title: 'New Kitchen Order!',
+        message: `${orderNum} (${tbl}) is queued for Kitchen preparation.`,
+        url: '/kds',
+        targetRoles: ['HEAD_CHEF', 'KITCHEN_STAFF'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId,
+        dedupKey: `CONFIRMED-KDS-${order.id}`,
+      });
+    }
+    if (hasBarista) {
+      await this.notificationsService.notifyRoles({
+        type: 'ORDER_CREATED',
+        title: 'New Barista Order!',
+        message: `${orderNum} (${tbl}) is queued for Barista preparation.`,
+        url: '/barista',
+        targetRoles: ['BARISTA'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId,
+        dedupKey: `CONFIRMED-BAR-${order.id}`,
+      });
+    }
+    if (order?.orderType !== 'DELIVERY') {
+      await this.notificationsService.notifyRoles({
+        type: 'ORDER_CREATED',
+        title: 'Order Confirmed & Sent to Kitchen',
+        message: `${orderNum} (${tbl}) is now queued for preparation.`,
+        url: '/waiter#tracker',
+        targetRoles: ['WAITER'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId,
+        dedupKey: `CONFIRMED-WAITER-${order.id}`,
+      });
+    }
+  }
 
   private cleanOldSubmissions() {
     const now = Date.now();
@@ -419,6 +480,17 @@ export class OrdersService {
 
     // Broadcast live event to Cashier screen!
     this.eventsGateway.broadcastWaiterNote(order);
+    const { orderNum, tbl } = this.formatOrderRef(order);
+    this.notificationsService.notifyRoles({
+      type: 'WAITER_NOTE',
+      title: 'New Waiter Slip Submitted',
+      message: `${orderNum} (${tbl}) received from Waiter. Ready for cashier review.`,
+      url: '/pos',
+      targetRoles: ['CASHIER', 'MANAGER'],
+      orderNumber: orderNum,
+      tableNumber: tbl,
+      dedupKey: `WAITER_NOTE-${order.id}`,
+    });
     return order;
   }
 
@@ -778,6 +850,7 @@ export class OrdersService {
     const updatedWithFired = { ...updated, firedAt: firedAtIso };
     this.eventsGateway.broadcastOrderConfirmed(updatedWithFired);
     this.eventsGateway.broadcastOrderUpdated(updatedWithFired);
+    this.notifyOrderConfirmedRoles(updatedWithFired, cashierId);
     return updatedWithFired;
   }
 
@@ -1520,6 +1593,67 @@ export class OrdersService {
     }
 
     this.eventsGateway.broadcastOrderStatus(updated);
+    const { orderNum, tbl } = this.formatOrderRef(updated);
+    if (status === OrderStatus.IN_PREPARATION) {
+      this.notificationsService.notifyRoles({
+        type: 'STATUS_UPDATE',
+        title: 'Order Now Preparing',
+        message: `${orderNum} (${tbl}) is now being prepared.`,
+        url: '/waiter#tracker',
+        targetRoles: ['WAITER'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId: resolvedUserId,
+        dedupKey: `PREP-${updated.id}`,
+      });
+    } else if (status === OrderStatus.READY) {
+      this.notificationsService.notifyRoles({
+        type: 'ORDER_READY',
+        title: 'Order Ready for Pickup!',
+        message: `${orderNum} (${tbl}) is marked READY.`,
+        url: '/waiter#tracker',
+        targetRoles: ['WAITER', 'CASHIER', 'MANAGER', 'OWNER'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId: resolvedUserId,
+        dedupKey: `READY-${updated.id}`,
+      });
+    } else if (status === OrderStatus.SERVED) {
+      this.notificationsService.notifyRoles({
+        type: 'STATUS_UPDATE',
+        title: 'Order Served',
+        message: `${orderNum} (${tbl}) has been served to the customer.`,
+        url: '/pos',
+        targetRoles: ['CASHIER', 'MANAGER'],
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId: resolvedUserId,
+        dedupKey: `SERVED-${updated.id}`,
+      });
+    } else if (status === OrderStatus.CANCELLED) {
+      const items = Array.isArray(updated.items) ? updated.items : [];
+      const hasKitchen = items.length === 0 || items.some((i: any) => i.menuItem?.prepSection !== 'BAR_COFFEE');
+      const hasBarista = items.some((i: any) => i.menuItem?.prepSection === 'BAR_COFFEE');
+      const targetRoles = [
+        'WAITER',
+        'CASHIER',
+        'MANAGER',
+        'OWNER',
+        ...(hasKitchen ? ['HEAD_CHEF', 'KITCHEN_STAFF'] : []),
+        ...(hasBarista ? ['BARISTA'] : []),
+      ];
+      this.notificationsService.notifyRoles({
+        type: 'STATUS_UPDATE',
+        title: 'Order Cancelled',
+        message: `${orderNum} (${tbl}) was cancelled.`,
+        url: '/pos',
+        targetRoles,
+        orderNumber: orderNum,
+        tableNumber: tbl,
+        excludeUserId: resolvedUserId,
+        dedupKey: `CANCELLED-${updated.id}`,
+      });
+    }
     return updated;
   }
 
@@ -1641,6 +1775,23 @@ export class OrdersService {
     });
     if (updated) {
       this.eventsGateway.broadcastOrderUpdated(updated);
+      if (itemStatus === ItemPrepStatus.READY) {
+        const { orderNum, tbl } = this.formatOrderRef(updated);
+        const isBar = station === 'BARISTA';
+        this.notificationsService.notifyRoles({
+          type: 'ORDER_READY',
+          title: isBar ? 'Barista Ready for Pickup!' : 'Kitchen Ready for Pickup!',
+          message: isBar
+            ? `Drink items on ${orderNum} (${tbl}) are READY.`
+            : `Food items on ${orderNum} (${tbl}) are READY.`,
+          url: '/waiter#tracker',
+          targetRoles: ['WAITER'],
+          orderNumber: orderNum,
+          tableNumber: tbl,
+          excludeUserId: actorUserId,
+          dedupKey: `STATION-READY-${station}-${updated.id}`,
+        });
+      }
     }
     return updated;
   }
@@ -2035,6 +2186,7 @@ export class OrdersService {
 
       resultOrder = { ...updated, firedAt: firedAtIso };
       this.eventsGateway.broadcastOrderConfirmed(resultOrder);
+      this.notifyOrderConfirmedRoles(resultOrder, data.cashierId);
     }
     this.eventsGateway.broadcastOrderUpdated(resultOrder);
     return resultOrder;
@@ -2174,6 +2326,19 @@ export class OrdersService {
     try {
       this.eventsGateway.broadcastOrderConfirmed(orderWithFired);
     } catch {}
+    const { orderNum, tbl } = this.formatOrderRef(orderWithFired);
+    this.notificationsService.notifyRoles({
+      type: 'BEU_ORDER',
+      title: 'New beU Delivery Order',
+      message: `${orderNum} (${order.customerName || 'beU Delivery'}) • ${Number(order.totalAmount || 0).toFixed(2)} ETB`,
+      url: '/dashboard',
+      targetRoles: ['OWNER', 'MANAGER'],
+      orderNumber: orderNum,
+      tableNumber: tbl,
+      excludeUserId: actor.id,
+      dedupKey: `BEU-${order.id}`,
+    });
+    this.notifyOrderConfirmedRoles(orderWithFired, actor.id);
     return orderWithFired;
   }
 
@@ -2419,6 +2584,19 @@ export class OrdersService {
     if (deductions.length > 0) {
       this.eventsGateway.broadcastInventoryUpdated();
     }
+
+    const { orderNum, tbl } = this.formatOrderRef(order);
+    this.notificationsService.notifyRoles({
+      type: 'COOKING_WASTE',
+      title: 'Dish Removed from Cooking (Wastage)',
+      message: `${qty}x ${targetItem.menuItem?.name || 'Dish'} removed from ${orderNum} (${reasonText}) — ${deductions.length} ingredient(s) reduced.`,
+      url: '/inventory#wastage',
+      targetRoles: ['OWNER', 'MANAGER', 'CASHIER', 'WAITER'],
+      orderNumber: orderNum,
+      tableNumber: tbl,
+      excludeUserId: resolvedUserId,
+      dedupKey: `COOK-WASTE-${order.id}-${targetItem.id}-${Date.now()}`,
+    });
 
     return {
       dishName: targetItem.menuItem?.name || 'Dish',

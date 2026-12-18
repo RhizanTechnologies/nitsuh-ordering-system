@@ -24,9 +24,11 @@ import {
   getNotificationPermission,
 } from '@/lib/notifications';
 import { useTranslation } from '@/lib/i18n';
+import { useAppStore } from '@/lib/store';
 
 export function NotificationCenter() {
   const router = useRouter();
+  const { currentUser } = useAppStore();
   const { t, lang } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -53,7 +55,7 @@ export function NotificationCenter() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleEnablePush = async () => {
-    const res = await requestNotificationPermission();
+    const res = await requestNotificationPermission(currentUser?.id, currentUser?.role);
     setPermission(res);
   };
 
@@ -72,10 +74,14 @@ export function NotificationCenter() {
       case 'WAITER_NOTE':
         return <FileText className="w-4 h-4 text-amber-600" />;
       case 'ORDER_CREATED':
+      case 'BEU_ORDER':
         return <ChefHat className="w-4 h-4 text-blue-600" />;
       case 'STOCK_ALERT':
+      case 'WASTAGE_REQUEST':
+      case 'COOKING_WASTE':
         return <AlertTriangle className="w-4 h-4 text-rose-600" />;
       case 'TRANSFER_ALERT':
+      case 'CHEF_STOCK_REQUEST':
         return <Boxes className="w-4 h-4 text-purple-600" />;
       default:
         return <Bell className="w-4 h-4 text-stone-600" />;

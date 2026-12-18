@@ -6,6 +6,7 @@ import {
   InventoryTransactionType,
 } from '@cafe/shared-types';
 import { EventsGateway } from '../events/events.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
@@ -15,6 +16,7 @@ export class InventoryService implements OnModuleInit {
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
+    private notificationsService: NotificationsService,
   ) {}
 
   async onModuleInit() {
@@ -559,6 +561,17 @@ export class InventoryService implements OnModuleInit {
         unit: balance.ingredient.baseUnit?.symbol || '',
         locationName: balance.location.name,
       });
+      const roles = locationType === LocationType.KITCHEN_STORE
+        ? ['OWNER', 'MANAGER', 'HEAD_CHEF']
+        : ['OWNER', 'MANAGER'];
+      this.notificationsService.notifyRoles({
+        type: 'STOCK_ALERT',
+        title: 'Low Stock Warning!',
+        message: `${balance.ingredient.name} (${balance.location.name}) has reached low threshold (${currentQty} ${balance.ingredient.baseUnit?.symbol || ''} remaining).`,
+        url: '/inventory#low_stock',
+        targetRoles: roles,
+        dedupKey: `LOW-STOCK-${balance.ingredientId}-${locationType}`,
+      });
     }
   }
 
@@ -776,6 +789,15 @@ export class InventoryService implements OnModuleInit {
       unit: ingredient.baseUnit?.symbol || '',
       locationName: 'Kitchen Store',
     });
+    this.notificationsService.notifyRoles({
+      type: 'STOCK_ALERT',
+      title: 'Kitchen Low Stock Flag (1 Day Left)',
+      message: `${ingredient.name} flagged as 1 Day Left by Kitchen and needs purchase.`,
+      url: '/inventory#low_stock',
+      targetRoles: ['OWNER', 'MANAGER'],
+      excludeUserId: userId,
+      dedupKey: `FLAG-1DAY-${ingredient.id}-${Date.now()}`,
+    });
     return next;
   }
 
@@ -870,6 +892,16 @@ export class InventoryService implements OnModuleInit {
       },
     });
     this.eventsGateway.broadcastInventoryUpdated();
+    const summary = enrichedItems.map((i) => `+${i.quantity} ${i.unitSymbol} ${i.ingredientName}`).join(', ');
+    this.notificationsService.notifyRoles({
+      type: 'CHEF_STOCK_REQUEST',
+      title: 'Chef Stock Addition Request',
+      message: `${user.name} requested ${summary} for confirmation.`,
+      url: '/inventory#catalog',
+      targetRoles: ['OWNER', 'MANAGER'],
+      excludeUserId: user.id,
+      dedupKey: `CHEF-REQ-${log.id}`,
+    });
     return { id: log.id, status: 'PENDING', items: enrichedItems };
   }
 
@@ -1195,6 +1227,15 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(updated);
+      this.notificationsService.notifyRoles({
+        type: 'TRANSFER_ALERT',
+        title: 'Inventory Transfer Received',
+        message: `Transfer ${updated.transferNumber || ''} was received by Kitchen.`,
+        url: '/inventory#transfers',
+        targetRoles: ['MANAGER', 'OWNER'],
+        excludeUserId: receivedById,
+        dedupKey: `TR-RECV-${updated.id}`,
+      });
       return updated;
     });
 
@@ -1292,6 +1333,15 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(updated);
+      this.notificationsService.notifyRoles({
+        type: 'TRANSFER_ALERT',
+        title: 'Inventory Transfer Rejected',
+        message: `Transfer ${updated.transferNumber || ''} was rejected by Kitchen and returned to Main Store.`,
+        url: '/inventory#transfers',
+        targetRoles: ['MANAGER', 'OWNER'],
+        excludeUserId: rejectedById,
+        dedupKey: `TR-REJ-${updated.id}`,
+      });
       return updated;
     });
   }
@@ -1418,6 +1468,15 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(completeTransfer);
+      this.notificationsService.notifyRoles({
+        type: 'TRANSFER_ALERT',
+        title: 'Inventory Transfer Dispatched',
+        message: `Transfer ${completeTransfer?.transferNumber || ''} (${(completeTransfer?.items || []).length} items) dispatched to Kitchen — awaiting confirmation.`,
+        url: '/inventory#transfers',
+        targetRoles: ['HEAD_CHEF', 'OWNER', 'MANAGER'],
+        excludeUserId: senderId,
+        dedupKey: `TR-DISP-${completeTransfer?.id || Date.now()}`,
+      });
       return completeTransfer;
     });
   }
@@ -1647,6 +1706,15 @@ export class InventoryService implements OnModuleInit {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
+    this.notificationsService.notifyRoles({
+      type: 'WASTAGE_REQUEST',
+      title: 'Wastage Approval Needed',
+      message: `${user.name} logged ${quantity} ${ingredient.baseUnit?.symbol || ''} ${ingredient.name} wastage (${reason}) — awaiting confirmation.`,
+      url: '/inventory#wastage',
+      targetRoles: requiredApproverRole === 'OWNER' ? ['OWNER'] : ['OWNER', 'MANAGER'],
+      excludeUserId: user.id,
+      dedupKey: `WASTE-REQ-${requestLog.id}`,
+    });
     return {
       status: 'PENDING',
       requiredApproverRole,
@@ -2384,6 +2452,15 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(fullTransfer);
+      this.notificationsService.notifyRoles({
+        type: 'TRANSFER_ALERT',
+        title: 'Inventory Transfer Dispatched',
+        message: `Transfer ${fullTransfer?.transferNumber || ''} dispatched to Kitchen — awaiting confirmation.`,
+        url: '/inventory#transfers',
+        targetRoles: ['HEAD_CHEF', 'OWNER', 'MANAGER'],
+        excludeUserId: sentById,
+        dedupKey: `TR-SEND-${fullTransfer?.id || Date.now()}`,
+      });
       return fullTransfer;
     });
 

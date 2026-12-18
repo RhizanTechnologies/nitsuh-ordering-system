@@ -106,7 +106,9 @@ self.addEventListener('push', (event) => {
     body: data.body,
     icon: '/icons/icon-192x192.png',
     badge: '/icons/icon-192x192.png',
-    vibrate: [200, 100, 200],
+    vibrate: [150, 80, 150],
+    tag: data.tag || 'nitsuh-alert',
+    renotify: false,
     data: {
       url: data.url || '/',
       dateOfArrival: Date.now(),

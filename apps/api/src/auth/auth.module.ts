@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma.service';
     PassportModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'nitsuh_cafe_jwt_super_secret_key_2026_xyz',
-      signOptions: { expiresIn: '12h' },
+      signOptions: { expiresIn: '30d' },
     }),
   ],
   controllers: [AuthController],
