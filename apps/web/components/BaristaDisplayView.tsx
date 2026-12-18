@@ -60,7 +60,7 @@ function getBaristaStage(order: any): 'NEW' | 'PREPARING' | 'READY' {
   const anyPreparing = baristaItems.some(
     (itm: any) => itm.status === 'PREPARING' || itm.status === 'READY',
   );
-  if (anyPreparing || order.status === 'IN_PREPARATION') return 'PREPARING';
+  if (anyPreparing) return 'PREPARING';
   return 'NEW';
 }
 
@@ -102,7 +102,7 @@ export function BaristaDisplayView() {
         if (Array.isArray(data)) {
           const filtered = data.filter((o: any) =>
             (o.items || []).some(
-              (itm: any) => itm.status !== 'CANCELLED' && itm.menuItem?.prepSection === 'BAR_COFFEE',
+              (itm: any) => itm.status !== 'CANCELLED' && itm.status !== 'SERVED' && itm.menuItem?.prepSection === 'BAR_COFFEE',
             ),
           );
           const unique = Array.from(new Map(filtered.map((o: any) => [o.id, o])).values());

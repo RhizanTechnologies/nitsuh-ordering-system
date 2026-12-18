@@ -49,7 +49,7 @@ const getKitchenStage = (order: any): 'NEW' | 'PREPARING' | 'READY' => {
   const allReadyOrServed = kitchenItems.every((i: any) => i.status === 'READY' || i.status === 'SERVED');
   if (allReadyOrServed) return 'READY';
   const anyPreparing = kitchenItems.some((i: any) => i.status === 'PREPARING' || i.status === 'READY');
-  if (anyPreparing || order.status === 'IN_PREPARATION') return 'PREPARING';
+  if (anyPreparing) return 'PREPARING';
   return 'NEW';
 };
 
@@ -155,7 +155,7 @@ export function KitchenDisplayView() {
     return fetchApi('/orders?statuses=CONFIRMED,IN_PREPARATION,READY', { cache: 'no-store' })
       .then((data) => {
         if (Array.isArray(data)) {
-          const kitchenOnly = data.filter((o: any) => (o.items || []).some(isKitchenItem));
+          const kitchenOnly = data.filter((o: any) => (o.items || []).some((i: any) => isKitchenItem(i) && i.status !== 'SERVED'));
           const unique = Array.from(new Map(kitchenOnly.map((o: any) => [o.id, o])).values());
           setOrders(unique);
         }
