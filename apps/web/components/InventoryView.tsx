@@ -1077,6 +1077,15 @@ export function InventoryView() {
             }`}>
               {rawIngredients.length}
             </span>
+            {isOwnerOrManager && stockAddRequests.filter((r: any) => r.status === 'PENDING').length > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                activeTab === 'catalog'
+                  ? 'bg-amber-300 text-stone-900'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
+                +{stockAddRequests.filter((r: any) => r.status === 'PENDING').length}
+              </span>
+            )}
           </button>
 
           <button
@@ -1113,7 +1122,11 @@ export function InventoryView() {
             <ArrowRightLeft className="w-3.5 h-3.5" />
             <span>{t('inv_transfers', 'Transfers')}</span>
             {pendingKitchenReceipts.length > 0 && (
-              <span className="bg-[#C11221] text-white text-[10px] px-1.5 py-0.2 rounded-full font-black animate-pulse">
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                activeTab === 'transfers'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
                 {pendingKitchenReceipts.length}
               </span>
             )}
@@ -1146,6 +1159,15 @@ export function InventoryView() {
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{t('inv_wastage', 'Wastage')}</span>
+              {isOwnerOrManager && wastageRequests.filter((w: any) => w.status === 'PENDING').length > 0 && (
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                  activeTab === 'wastage'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {wastageRequests.filter((w: any) => w.status === 'PENDING').length}
+                </span>
+              )}
             </button>
           )}
 
