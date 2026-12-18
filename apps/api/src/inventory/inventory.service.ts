@@ -564,7 +564,7 @@ export class InventoryService implements OnModuleInit {
       const roles = locationType === LocationType.KITCHEN_STORE
         ? ['OWNER', 'MANAGER', 'HEAD_CHEF']
         : ['OWNER', 'MANAGER'];
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'STOCK_ALERT',
         title: 'Low Stock Warning!',
         message: `${balance.ingredient.name} (${balance.location.name}) has reached low threshold (${currentQty} ${balance.ingredient.baseUnit?.symbol || ''} remaining).`,
@@ -789,7 +789,7 @@ export class InventoryService implements OnModuleInit {
       unit: ingredient.baseUnit?.symbol || '',
       locationName: 'Kitchen Store',
     });
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'STOCK_ALERT',
       title: 'Kitchen Low Stock Flag (1 Day Left)',
       message: `${ingredient.name} flagged as 1 Day Left by Kitchen and needs purchase.`,
@@ -893,7 +893,7 @@ export class InventoryService implements OnModuleInit {
     });
     this.eventsGateway.broadcastInventoryUpdated();
     const summary = enrichedItems.map((i) => `+${i.quantity} ${i.unitSymbol} ${i.ingredientName}`).join(', ');
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'CHEF_STOCK_REQUEST',
       title: 'Chef Stock Addition Request',
       message: `${user.name} requested ${summary} for confirmation.`,
@@ -1227,7 +1227,7 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(updated);
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'TRANSFER_ALERT',
         title: 'Inventory Transfer Received',
         message: `Transfer ${updated.transferNumber || ''} was received by Kitchen.`,
@@ -1333,7 +1333,7 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(updated);
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'TRANSFER_ALERT',
         title: 'Inventory Transfer Rejected',
         message: `Transfer ${updated.transferNumber || ''} was rejected by Kitchen and returned to Main Store.`,
@@ -1468,7 +1468,7 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(completeTransfer);
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'TRANSFER_ALERT',
         title: 'Inventory Transfer Dispatched',
         message: `Transfer ${completeTransfer?.transferNumber || ''} (${(completeTransfer?.items || []).length} items) dispatched to Kitchen — awaiting confirmation.`,
@@ -1706,7 +1706,7 @@ export class InventoryService implements OnModuleInit {
     });
 
     this.eventsGateway.broadcastInventoryUpdated();
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'WASTAGE_REQUEST',
       title: 'Wastage Approval Needed',
       message: `${user.name} logged ${quantity} ${ingredient.baseUnit?.symbol || ''} ${ingredient.name} wastage (${reason}) — awaiting confirmation.`,
@@ -2452,7 +2452,7 @@ export class InventoryService implements OnModuleInit {
       });
 
       this.eventsGateway.broadcastTransferUpdated(fullTransfer);
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'TRANSFER_ALERT',
         title: 'Inventory Transfer Dispatched',
         message: `Transfer ${fullTransfer?.transferNumber || ''} dispatched to Kitchen — awaiting confirmation.`,

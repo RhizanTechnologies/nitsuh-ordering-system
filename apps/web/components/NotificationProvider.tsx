@@ -99,7 +99,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     syncNotifications(true);
     const pollInterval = setInterval(() => {
       syncNotifications(false);
-    }, 10000);
+    }, 5000);
+
+    const handleForceSync = () => syncNotifications(false);
+    window.addEventListener('nitsuh_notifications_force_sync', handleForceSync);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -264,6 +267,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     return () => {
       clearInterval(pollInterval);
+      window.removeEventListener('nitsuh_notifications_force_sync', handleForceSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       socket.off('kitchen:order_ready', handleOrderReady);
       socket.off('waiter:new_order_note', handleNewOrderNote);

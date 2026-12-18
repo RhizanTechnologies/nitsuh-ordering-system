@@ -102,8 +102,12 @@ export function NotificationCenter() {
       <button
         type="button"
         onClick={() => {
-          setIsOpen(!isOpen);
-          if (!isOpen) refresh();
+          const next = !isOpen;
+          setIsOpen(next);
+          if (next) {
+            refresh();
+            window.dispatchEvent(new CustomEvent('nitsuh_notifications_force_sync'));
+          }
         }}
         className="relative p-2 rounded-full bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 transition cursor-pointer active:scale-95"
         title="Notifications & Activity Alerts"

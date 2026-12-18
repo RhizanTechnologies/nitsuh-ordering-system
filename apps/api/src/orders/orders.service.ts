@@ -481,7 +481,7 @@ export class OrdersService {
     // Broadcast live event to Cashier screen!
     this.eventsGateway.broadcastWaiterNote(order);
     const { orderNum, tbl } = this.formatOrderRef(order);
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'WAITER_NOTE',
       title: 'New Waiter Slip Submitted',
       message: `${orderNum} (${tbl}) received from Waiter. Ready for cashier review.`,
@@ -850,7 +850,7 @@ export class OrdersService {
     const updatedWithFired = { ...updated, firedAt: firedAtIso };
     this.eventsGateway.broadcastOrderConfirmed(updatedWithFired);
     this.eventsGateway.broadcastOrderUpdated(updatedWithFired);
-    this.notifyOrderConfirmedRoles(updatedWithFired, cashierId);
+    await this.notifyOrderConfirmedRoles(updatedWithFired, cashierId);
     return updatedWithFired;
   }
 
@@ -1595,7 +1595,7 @@ export class OrdersService {
     this.eventsGateway.broadcastOrderStatus(updated);
     const { orderNum, tbl } = this.formatOrderRef(updated);
     if (status === OrderStatus.IN_PREPARATION) {
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'STATUS_UPDATE',
         title: 'Order Now Preparing',
         message: `${orderNum} (${tbl}) is now being prepared.`,
@@ -1607,7 +1607,7 @@ export class OrdersService {
         dedupKey: `PREP-${updated.id}`,
       });
     } else if (status === OrderStatus.READY) {
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'ORDER_READY',
         title: 'Order Ready for Pickup!',
         message: `${orderNum} (${tbl}) is marked READY.`,
@@ -1619,7 +1619,7 @@ export class OrdersService {
         dedupKey: `READY-${updated.id}`,
       });
     } else if (status === OrderStatus.SERVED) {
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'STATUS_UPDATE',
         title: 'Order Served',
         message: `${orderNum} (${tbl}) has been served to the customer.`,
@@ -1642,7 +1642,7 @@ export class OrdersService {
         ...(hasKitchen ? ['HEAD_CHEF', 'KITCHEN_STAFF'] : []),
         ...(hasBarista ? ['BARISTA'] : []),
       ];
-      this.notificationsService.notifyRoles({
+      await this.notificationsService.notifyRoles({
         type: 'STATUS_UPDATE',
         title: 'Order Cancelled',
         message: `${orderNum} (${tbl}) was cancelled.`,
@@ -1778,7 +1778,7 @@ export class OrdersService {
       if (itemStatus === ItemPrepStatus.READY) {
         const { orderNum, tbl } = this.formatOrderRef(updated);
         const isBar = station === 'BARISTA';
-        this.notificationsService.notifyRoles({
+        await this.notificationsService.notifyRoles({
           type: 'ORDER_READY',
           title: isBar ? 'Barista Ready for Pickup!' : 'Kitchen Ready for Pickup!',
           message: isBar
@@ -2186,7 +2186,7 @@ export class OrdersService {
 
       resultOrder = { ...updated, firedAt: firedAtIso };
       this.eventsGateway.broadcastOrderConfirmed(resultOrder);
-      this.notifyOrderConfirmedRoles(resultOrder, data.cashierId);
+      await this.notifyOrderConfirmedRoles(resultOrder, data.cashierId);
     }
     this.eventsGateway.broadcastOrderUpdated(resultOrder);
     return resultOrder;
@@ -2327,7 +2327,7 @@ export class OrdersService {
       this.eventsGateway.broadcastOrderConfirmed(orderWithFired);
     } catch {}
     const { orderNum, tbl } = this.formatOrderRef(orderWithFired);
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'BEU_ORDER',
       title: 'New beU Delivery Order',
       message: `${orderNum} (${order.customerName || 'beU Delivery'}) • ${Number(order.totalAmount || 0).toFixed(2)} ETB`,
@@ -2338,7 +2338,7 @@ export class OrdersService {
       excludeUserId: actor.id,
       dedupKey: `BEU-${order.id}`,
     });
-    this.notifyOrderConfirmedRoles(orderWithFired, actor.id);
+    await this.notifyOrderConfirmedRoles(orderWithFired, actor.id);
     return orderWithFired;
   }
 
@@ -2586,7 +2586,7 @@ export class OrdersService {
     }
 
     const { orderNum, tbl } = this.formatOrderRef(order);
-    this.notificationsService.notifyRoles({
+    await this.notificationsService.notifyRoles({
       type: 'COOKING_WASTE',
       title: 'Dish Removed from Cooking (Wastage)',
       message: `${qty}x ${targetItem.menuItem?.name || 'Dish'} removed from ${orderNum} (${reasonText}) — ${deductions.length} ingredient(s) reduced.`,

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import * as crypto from 'crypto';
-import * as webpush from 'web-push';
 import { PrismaService } from '../prisma.service';
 
 export interface RoleNotificationPayload {
@@ -29,8 +28,17 @@ export interface RoleNotificationPayload {
 export class NotificationsService {
   private vapidReady = false;
   private cachedPublicKey: string | null = null;
+  private webpushModule: any = null;
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private async getWebPush(): Promise<any> {
+    if (this.webpushModule) return this.webpushModule;
+    // Use native dynamic import so TypeScript CommonJS compilation does not rewrite to require()
+    const mod = await (Function('return import("web-push")')() as Promise<any>);
+    this.webpushModule = mod?.default || mod;
+    return this.webpushModule;
+  }
 
   private normalizeRole(role?: string | null): string {
     const r = String(role || '').toUpperCase();
@@ -40,6 +48,7 @@ export class NotificationsService {
   }
 
   private async ensureVapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+    const webpush = await this.getWebPush();
     const envPub = process.env.VAPID_PUBLIC_KEY;
     const envPriv = process.env.VAPID_PRIVATE_KEY;
     if (envPub && envPriv) {
@@ -102,7 +111,8 @@ export class NotificationsService {
     const actor = userId
       ? await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })
       : null;
-    const resolvedUserId = actor?.id || (await this.prisma.user.findFirst({ where: { isActive: true }, select: { id: true } }))?.id;
+    const resolvedUserId =
+      actor?.id || (await this.prisma.user.findFirst({ where: { isActive: true }, select: { id: true } }))?.id;
     if (!resolvedUserId) return { ok: false };
 
     const endpointHash = this.hashEndpoint(subscription.endpoint);
@@ -141,7 +151,9 @@ export class NotificationsService {
 
   async notifyRoles(payload: RoleNotificationPayload) {
     try {
-      const normalizedTargets = Array.from(new Set((payload.targetRoles || []).map((r) => this.normalizeRole(r))));
+      const normalizedTargets = Array.from(
+        new Set((payload.targetRoles || []).map((r) => this.normalizeRole(r))),
+      );
       if (normalizedTargets.length === 0) return;
 
       const actor =
@@ -166,14 +178,13 @@ export class NotificationsService {
               targetRoles: normalizedTargets,
               orderNumber: payload.orderNumber,
               tableNumber: payload.tableNumber,
-              excludeUserId: payload.excludeUserId,
               dedupKey: payload.dedupKey,
             },
           },
         }).catch(() => {});
       }
 
-      // Send Web Push to all subscribed devices matching targetRoles
+      const webpush = await this.getWebPush();
       await this.ensureVapidKeys();
       const subs = await this.prisma.auditLog.findMany({
         where: { entityName: 'PUSH_SUBSCRIPTION' },
@@ -194,7 +205,6 @@ export class NotificationsService {
           const val = (row.newValue as any) || {};
           const subRole = this.normalizeRole(val.role);
           if (!normalizedTargets.includes(subRole)) return;
-          if (payload.excludeUserId && val.userId === payload.excludeUserId) return;
           if (!val.subscription?.endpoint) return;
           try {
             await webpush.sendNotification(val.subscription, pushBody, { TTL: 300 });
@@ -216,7 +226,7 @@ export class NotificationsService {
     }
   }
 
-  async getNotificationsForRole(role: string, userId?: string, since?: number) {
+  async getNotificationsForRole(role: string, _userId?: string, since?: number) {
     const normalizedRole = this.normalizeRole(role);
     const where: any = { entityName: 'APP_NOTIFICATION' };
     if (since && Number.isFinite(since) && since > 0) {
@@ -233,9 +243,7 @@ export class NotificationsService {
       .filter((l) => {
         const val = (l.newValue as any) || {};
         const targets: string[] = Array.isArray(val.targetRoles) ? val.targetRoles : [];
-        if (!targets.includes(normalizedRole)) return false;
-        if (userId && val.excludeUserId && val.excludeUserId === userId) return false;
-        return true;
+        return targets.includes(normalizedRole);
       })
       .slice(0, 40)
       .map((l) => {
