@@ -558,17 +558,32 @@ export function KitchenDisplayView() {
           </div>
         )}
 
-        {stage === 'READY' && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => updateStatus(order.id, 'SERVED')}
-            className="w-full py-3.5 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
-          >
-            {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Utensils className="w-5 h-5" />}
-            <span>{t('kds_bump', 'Delivered & Served')}</span>
-          </button>
-        )}
+        {stage === 'READY' && (() => {
+          const allStationsReady = (order.items || [])
+            .filter((i: any) => i.status !== 'CANCELLED')
+            .every((i: any) => i.status === 'READY' || i.status === 'SERVED');
+
+          if (!allStationsReady) {
+            return (
+              <div className="w-full py-3 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200 font-black text-xs flex items-center justify-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>{t('kds_waiting_barista', 'Kitchen Done • Waiting for Barista...')}</span>
+              </div>
+            );
+          }
+
+          return (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => updateStatus(order.id, 'SERVED')}
+              className="w-full py-3.5 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isBusy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Utensils className="w-5 h-5" />}
+              <span>{t('kds_bump', 'Delivered & Served')}</span>
+            </button>
+          );
+        })()}
       </div>
     );
   };

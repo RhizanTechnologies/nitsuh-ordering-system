@@ -1292,11 +1292,22 @@ export function WaiterPadView() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {inFlightOrders.map((order) => {
+                      const activeItems = (order.items || []).filter((i: any) => i.status !== 'CANCELLED');
+                      const kitchenItems = activeItems.filter((i: any) => i.menuItem?.prepSection !== 'BAR_COFFEE');
+                      const baristaItems = activeItems.filter((i: any) => i.menuItem?.prepSection === 'BAR_COFFEE');
+                      const getStationLabel = (items: any[]) => {
+                        if (items.every((i: any) => i.status === 'SERVED')) return 'Served';
+                        if (items.every((i: any) => i.status === 'READY' || i.status === 'SERVED')) return 'Ready';
+                        if (items.some((i: any) => i.status === 'PREPARING' || i.status === 'READY')) return 'Preparing';
+                        return 'Pending';
+                      };
+                      const allStationsReady = activeItems.length > 0 && activeItems.every((i: any) => i.status === 'READY' || i.status === 'SERVED');
+
                       const prep = calculatePrepTime(order.createdAt);
                       const isDraft = order.status === 'DRAFT_NOTE';
                       const isDelayed = !isDraft && prep.delayStatus === 'DELAYED';
                       const isWarning = !isDraft && prep.delayStatus === 'WARNING';
-                      const isReady = order.status === 'READY';
+                      const isReady = !isDraft && order.status === 'READY' && allStationsReady;
                       const statusLabel = isDraft
                         ? t('status_awaiting_cashier', '⏳ Awaiting Cashier Firing')
                         : order.status === 'CONFIRMED'
@@ -1359,8 +1370,8 @@ export function WaiterPadView() {
                               </div>
                             </div>
 
-                            {/* Row 2: Status Badge with ample room */}
-                            <div className="flex items-center">
+                            {/* Row 2: Status Badge & Station Breakdown (Kitchen vs Barista) */}
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <Badge
                                 variant={
                                   isReady
@@ -1374,6 +1385,39 @@ export function WaiterPadView() {
                               >
                                 {statusLabel}
                               </Badge>
+
+                              {!isDraft && kitchenItems.length > 0 && baristaItems.length > 0 && (
+                                <>
+                                  {(() => {
+                                    const kLabel = getStationLabel(kitchenItems);
+                                    return (
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                        kLabel === 'Ready' || kLabel === 'Served'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : kLabel === 'Preparing'
+                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                          : 'bg-stone-100 text-stone-600 border-stone-200'
+                                      }`}>
+                                        🍳 Kitchen: {kLabel}
+                                      </span>
+                                    );
+                                  })()}
+                                  {(() => {
+                                    const bLabel = getStationLabel(baristaItems);
+                                    return (
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                        bLabel === 'Ready' || bLabel === 'Served'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : bLabel === 'Preparing'
+                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                          : 'bg-stone-100 text-stone-600 border-stone-200'
+                                      }`}>
+                                        ☕ Barista: {bLabel}
+                                      </span>
+                                    );
+                                  })()}
+                                </>
+                              )}
                             </div>
                           </div>
 

@@ -383,12 +383,27 @@ export function BaristaDisplayView() {
           </button>
         )}
 
-        {stage === 'READY' && (
-          <div className="w-full py-3 rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-sm flex items-center justify-center gap-2">
-            <Check className="w-5 h-5 stroke-[3]" />
-            <span>{t('kds_ready_short', 'Ready')}</span>
-          </div>
-        )}
+        {stage === 'READY' && (() => {
+          const allStationsReady = (order.items || [])
+            .filter((i: any) => i.status !== 'CANCELLED')
+            .every((i: any) => i.status === 'READY' || i.status === 'SERVED');
+
+          if (!allStationsReady) {
+            return (
+              <div className="w-full py-3 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200 font-black text-xs flex items-center justify-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>{t('barista_waiting_kitchen', 'Drinks Done • Waiting for Kitchen...')}</span>
+              </div>
+            );
+          }
+
+          return (
+            <div className="w-full py-3 rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-sm flex items-center justify-center gap-2">
+              <Check className="w-5 h-5 stroke-[3]" />
+              <span>{t('kds_ready_short', 'Ready')}</span>
+            </div>
+          );
+        })()}
       </div>
     );
   };
