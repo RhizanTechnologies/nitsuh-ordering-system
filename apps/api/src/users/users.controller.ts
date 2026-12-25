@@ -17,6 +17,13 @@ import { UsersService, CreateUserDto, UpdateUserDto } from './users.service';
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
+  // Lightweight active staff directory (including Owner) for Cashier POS order attribution
+  @UseGuards(AuthGuard('jwt'))
+  @Get('staff-directory')
+  async getStaffDirectory() {
+    return this.usersService.getStaffDirectory();
+  }
+
   // List all users for Owner / Manager
   @UseGuards(AuthGuard('jwt'))
   @Get()

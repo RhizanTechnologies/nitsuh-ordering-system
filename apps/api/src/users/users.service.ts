@@ -31,6 +31,20 @@ export class UsersService {
     private eventsGateway: EventsGateway,
   ) {}
 
+  // Lightweight active staff directory (including Owner) for POS order attribution
+  async getStaffDirectory() {
+    return this.prisma.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        isActive: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   // List all staff with station workload stats
   async getAllUsers(requesterRole?: string) {
     const where: any = {};

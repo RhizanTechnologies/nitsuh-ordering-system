@@ -181,7 +181,7 @@ export function PosView() {
       await Promise.all([
         fetchApi('/menu/categories').then(setCategories).catch(() => {}),
         fetchApi('/menu/items').then(setAllItems).catch(() => {}),
-        fetchApi('/users')
+        fetchApi('/users/staff-directory')
           .then((usersData) => {
             if (Array.isArray(usersData)) {
               const active = usersData.filter((u: any) => u.isActive !== false);
