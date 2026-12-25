@@ -41,7 +41,16 @@ import {
   Check,
   CheckCircle,
   Calendar,
-  Loader2
+  Loader2,
+  Sandwich,
+  Drumstick,
+  Pizza,
+  Sparkles,
+  CupSoda,
+  Coffee,
+  Cake,
+  Leaf,
+  Layers
 } from 'lucide-react';
 
 import { useTranslation } from '@/lib/i18n';
@@ -314,26 +323,47 @@ export function PosView() {
     return '🍽️';
   };
 
+  const getCategoryIcon = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.includes('burger')) return Sandwich;
+    if (n.includes('chicken') || n.includes('meat') || n.includes('beef')) return Drumstick;
+    if (n.includes('pizza')) return Pizza;
+    if (n.includes('fries') || n.includes('snack') || n.includes('side')) return Sparkles;
+    if (n.includes('drink') || n.includes('beverage') || n.includes('soda') || n.includes('juice') || n.includes('water')) return CupSoda;
+    if (n.includes('coffee') || n.includes('tea') || n.includes('latte')) return Coffee;
+    if (n.includes('dessert') || n.includes('cake') || n.includes('bakery')) return Cake;
+    if (n.includes('fasting') || n.includes('salad') || n.includes('vegan')) return Leaf;
+    if (n.includes('addon') || n.includes('add-on') || n.includes('extra') || n.includes('modifier')) return Layers;
+    return Utensils;
+  };
+
   const dynamicCategoryCards = useMemo(() => {
+    const cards: Array<{ id: string; label: string; icon: any }> = [
+      { id: 'ALL', label: t('common_all', 'All Menu'), icon: LayoutGrid },
+    ];
     if (categories && categories.length > 0) {
-      return categories
-        .filter((c) => c.name === 'Add-ons' || allItems.some((it) => it.categoryId === c.id || it.category?.id === c.id))
-        .map((c) => ({
+      for (const c of categories) {
+        const hasItems = allItems.some((it) => it.categoryId === c.id || it.category?.id === c.id);
+        if (!hasItems && c.name !== 'Add-ons') continue;
+        cards.push({
           id: c.id,
           label: c.name,
-          emoji: getCategoryEmoji(c.name),
-        }));
+          icon: getCategoryIcon(c.name),
+        });
+      }
+    } else {
+      cards.push(
+        { id: 'BURGER', label: 'Burger', icon: Sandwich },
+        { id: 'PIZZA', label: 'Pizza', icon: Pizza },
+        { id: 'CHICKEN', label: 'Chicken', icon: Drumstick },
+        { id: 'FRIES', label: 'Fries', icon: Sparkles },
+        { id: 'DRINKS', label: 'Drink', icon: CupSoda },
+        { id: 'COFFEE', label: 'Coffee', icon: Coffee },
+        { id: 'BAKERY', label: 'Bakery', icon: Cake },
+      );
     }
-    return [
-      { id: 'BURGER', label: 'Burger', emoji: '🍔' },
-      { id: 'PIZZA', label: 'Pizza', emoji: '🍕' },
-      { id: 'CHICKEN', label: 'Chicken', emoji: '🍗' },
-      { id: 'FRIES', label: 'Fries', emoji: '🍟' },
-      { id: 'DRINKS', label: 'Drink', emoji: '🥤' },
-      { id: 'COFFEE', label: 'Coffee', emoji: '☕' },
-      { id: 'BAKERY', label: 'Bakery', emoji: '🍰' },
-    ];
-  }, [categories, allItems]);
+    return cards;
+  }, [categories, allItems, t]);
 
   const isFastingItem = (item: any) => {
     const text = `${item.name} ${item.description || ''} ${item.category?.name || ''}`.toLowerCase();
@@ -2309,226 +2339,163 @@ export function PosView() {
       )}
 
       {/* ========================================================= */}
-      {/* VIEW 2: PRODUCT CATALOG & ORDER CREATION (WHEN NEEDED)    */}
+      {/* VIEW 2: PRODUCT CATALOG & ORDER CREATION (WAITER-STYLE 3-COL) */}
       {/* ========================================================= */}
       {posTab === 'menu' && (
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row h-full overflow-hidden">
-          {/* Main Left: Menu Browse & Item Selection */}
-          <div className="flex-1 min-h-0 flex flex-col p-3.5 sm:p-6 overflow-y-auto pb-52 sm:pb-56 lg:pb-8 relative z-10 no-scrollbar">
-            {/* Top Back to Orders Banner */}
-            <div className="mb-3 flex items-center justify-between">
-              <button
-                onClick={() => setPosTab('orders')}
-                className="flex items-center gap-1.5 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white transition cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>{t('pos_back_orders', 'Back to Orders & Billing')}</span>
-              </button>
+        <div className="flex-1 min-h-0 flex flex-row h-full overflow-hidden relative">
+          {/* COLUMN 1: LEFT VERTICAL CATEGORY SIDEBAR (Matches Waiter layout across all screen sizes) */}
+          <aside className="flex w-16 sm:w-20 md:w-24 bg-[#F8F9FA] border-r border-stone-200/70 py-2 sm:py-3 px-1 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 z-10 flex-col pb-6">
+            {dynamicCategoryCards.map((cat) => {
+              const isActive = groupFilter === cat.id && !selectedCategory;
+              const Icon = cat.icon;
 
-              {editingSlipTarget ? (
-                <div className="bg-amber-500/20 text-amber-900 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                  <FileEdit className="w-3.5 h-3.5 text-amber-600" />
-                  <span>
-                    Editing Waiter Note {formatOrderNumber(editingSlipTarget.orderNumber)}
-                  </span>
-                  <button
-                    onClick={() => {
-                      clearCart();
-                      setEditingSlipTarget(null);
-                      loadData();
-                    }}
-                    className="ml-1 text-red-600 hover:underline cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : appendOrderTarget ? (
-                <div className="bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>
-                    Appending to {formatOrderNumber(appendOrderTarget.orderNumber)}
-                  </span>
-                  <button
-                    onClick={() => setAppendOrderTarget(null)}
-                    className="ml-1 text-red-600 hover:underline"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : null}
-            </div>
+              const catCount =
+                cat.id === 'ALL'
+                  ? cart.reduce((s, c) => s + c.quantity, 0)
+                  : cart
+                      .filter((cItem) => {
+                        const m = allItems.find((it) => it.id === cItem.menuItemId);
+                        return m?.categoryId === cat.id || m?.category?.id === cat.id || m?.category?.name === cat.label;
+                      })
+                      .reduce((sum, cItem) => sum + cItem.quantity, 0);
 
-            {/* UNIFIED POS ACTION BAR */}
-            <div className="bg-white/90 dark:bg-[#161311]/90 backdrop-blur-xl border border-stone-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 mb-2.5 shadow-xs transition-colors">
-              <div className="flex flex-col gap-2">
-                {/* Fulfillment Mode (Dine-In vs Takeaway) & Table Picker */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {/* Segmented Mode Switcher */}
-                  <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200/80 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setOrderType('DINE_IN')}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
-                        orderType === 'DINE_IN'
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setGroupFilter(cat.id as any);
+                    setSelectedCategory('');
+                  }}
+                  className={`w-full flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 rounded-2xl transition text-center gap-1 group cursor-pointer relative ${
+                    isActive
+                      ? 'bg-white shadow-xs border border-emerald-500/40 text-emerald-800 font-black'
+                      : 'text-stone-500 hover:text-stone-900 hover:bg-stone-200/50'
+                  }`}
+                >
+                  <div className="relative">
+                    <div
+                      className={`w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center transition ${
+                        isActive
                           ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
+                          : 'bg-white text-stone-600 shadow-2xs border border-stone-200/70 group-hover:border-stone-300'
                       }`}
-                      title="Dine-In Table Order"
                     >
-                      <Utensils className="w-3.5 h-3.5" />
-                      <span>Dine-In</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOrderType('TAKEAWAY')}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
-                        orderType === 'TAKEAWAY'
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                      title="Takeaway Order"
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Takeaway</span>
-                    </button>
-                  </div>
-
-                  {/* Takeaway: Quick Customer Name */}
-                  {orderType === 'TAKEAWAY' && (
-                    <input
-                      type="text"
-                      placeholder="Customer name..."
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="flex-1 sm:w-48 bg-stone-100 border border-stone-200/80 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
-                  )}
-                </div>
-
-                {/* Search Input (Full Width across all devices) */}
-                <div className="flex items-center gap-2 w-full min-w-0">
-                  <div className="flex items-center bg-stone-100 border border-stone-200/80 focus-within:border-emerald-500 rounded-xl px-3 py-1.5 w-full min-w-0 transition relative">
-                    <Search className="w-3.5 h-3.5 text-stone-400 mr-2 flex-shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Search dishes, burgers, pizza..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-transparent text-xs font-semibold text-stone-900 focus:outline-none placeholder-stone-400 pr-5"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        className="p-0.5 text-stone-400 hover:text-stone-900 transition absolute right-2"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <Icon className="w-4 h-4 md:w-5 md:h-5" />
+                    </div>
+                    {catCount > 0 && (
+                      <span className="absolute -top-1 -right-1.5 bg-emerald-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white shadow-xs">
+                        {catCount}
+                      </span>
                     )}
                   </div>
+                  <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold tracking-tight leading-tight truncate max-w-full px-0.5">
+                    {cat.label}
+                  </span>
+                </button>
+              );
+            })}
+          </aside>
+
+          {/* COLUMN 2: CENTER MENU BROWSE & FOOD CARDS GRID */}
+          <div className="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 md:p-5 overflow-y-auto pb-48 sm:pb-56 lg:pb-8 relative z-10 no-scrollbar">
+            {/* Top Back to Orders + Search Bar */}
+            <div className="mb-3 flex-shrink-0 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <button
+                  onClick={() => setPosTab('orders')}
+                  className="flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-stone-900 transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{t('pos_back_orders', 'Back to Orders & Billing')}</span>
+                </button>
+
+                {editingSlipTarget ? (
+                  <div className="bg-amber-500/20 text-amber-900 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                    <FileEdit className="w-3.5 h-3.5 text-amber-600" />
+                    <span>
+                      Editing Waiter Note {formatOrderNumber(editingSlipTarget.orderNumber)}
+                    </span>
+                    <button
+                      onClick={() => {
+                        clearCart();
+                        setEditingSlipTarget(null);
+                        loadData();
+                      }}
+                      className="ml-1 text-red-600 hover:underline cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : appendOrderTarget ? (
+                  <div className="bg-amber-500/20 text-amber-800 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>
+                      Appending to {formatOrderNumber(appendOrderTarget.orderNumber)}
+                    </span>
+                    <button
+                      onClick={() => setAppendOrderTarget(null)}
+                      className="ml-1 text-red-600 hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex-1 relative flex items-center">
+                  <Search className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder={t('pos_search_menu', 'Search menu...')}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-white hover:border-stone-300 focus:border-emerald-500 border border-stone-200/90 rounded-2xl pl-10 pr-9 py-2.5 text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none transition shadow-2xs font-sans"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 p-0.5 text-stone-400 hover:text-stone-900 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Category Navigation Pills */}
-            <div ref={categoryTabsRef} className="flex items-center gap-1.5 overflow-x-auto py-1 mb-3 no-scrollbar flex-shrink-0">
+            {/* Active Category Title & Count + Cart Indicator */}
+            <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200 gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold text-stone-900">
+                  {dynamicCategoryCards.find((c) => c.id === groupFilter)?.label || t('common_all', 'All Menu')}
+                </h2>
+                <span className="text-xs bg-stone-200 text-stone-700 px-2 py-0.5 rounded-full font-bold">
+                  {filteredItems.length} {t('waiter_items', 'items')}
+                </span>
+              </div>
+
               <button
                 type="button"
-                data-active={groupFilter === 'ALL' && !selectedCategory ? 'true' : 'false'}
-                onClick={() => {
-                  setGroupFilter('ALL');
-                  setSelectedCategory('');
-                }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-black transition cursor-pointer border ${
-                  groupFilter === 'ALL' && !selectedCategory
-                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-400'
-                    : 'bg-white border-stone-200/90 text-stone-700 hover:text-stone-950 hover:bg-stone-50'
+                onClick={() => setMobileCartOpen(true)}
+                className={`lg:hidden flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-black shadow-xs transition cursor-pointer active:scale-95 ${
+                  cart.length > 0
+                    ? 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800'
+                    : 'bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-500'
                 }`}
               >
-                <span>🍽️</span>
-                <span>{t('common_all', 'All Items')}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                  groupFilter === 'ALL' && !selectedCategory ? 'bg-emerald-800 text-white' : 'bg-stone-100 text-stone-600'
-                }`}>
-                  {allItems.length}
+                <ShoppingBag className={`w-3.5 h-3.5 ${cart.length > 0 ? 'text-emerald-700' : 'text-stone-400'}`} />
+                <span>
+                  {cart.reduce((s, c) => s + c.quantity, 0)} {t('waiter_items', 'items')}
                 </span>
+                {cart.length > 0 && (
+                  <span className="text-emerald-950 font-extrabold">
+                    • {total.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}
+                  </span>
+                )}
               </button>
-
-              {dynamicCategoryCards.map((cat) => {
-                const isActive = groupFilter === cat.id;
-                const count = allItems.filter((i) => {
-                  const name = `${i.name} ${i.category?.name || ''}`.toLowerCase();
-                  if (cat.id === 'BURGER') return name.includes('burger');
-                  if (cat.id === 'PIZZA') return name.includes('pizza');
-                  if (cat.id === 'CHICKEN') return name.includes('chicken');
-                  if (cat.id === 'FRIES') return name.includes('fries') || name.includes('chips');
-                  if (cat.id === 'DRINKS') return name.includes('drink') || name.includes('coke') || name.includes('water') || name.includes('juice');
-                  if (cat.id === 'COFFEE') return name.includes('coffee') || name.includes('espresso') || name.includes('latte') || name.includes('macchiato');
-                  if (cat.id === 'BAKERY') return name.includes('cake') || name.includes('pastry') || name.includes('croissant') || name.includes('bread');
-                  if (cat.id === 'FASTING') return isFastingItem(i);
-                  return false;
-                }).length;
-
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    data-active={isActive ? 'true' : 'false'}
-                    onClick={() => {
-                      setGroupFilter(isActive ? 'ALL' : (cat.id as any));
-                      setSelectedCategory('');
-                    }}
-                    className={`flex-shrink-0 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-bold transition cursor-pointer border ${
-                      isActive
-                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-400 font-black'
-                        : 'bg-white border-stone-200/90 text-stone-700 hover:text-stone-950 hover:bg-stone-50'
-                    }`}
-                  >
-                    <span className="text-sm">{cat.emoji}</span>
-                    <span>{cat.label}</span>
-                    {count > 0 && (
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                        isActive ? 'bg-emerald-800 text-white font-black' : 'bg-stone-100 text-stone-600'
-                      }`}>
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-
-              {/* Custom categories created by owner (e.g. Add-ons) */}
-              {categories
-                .filter((c) => !['burger', 'pizza', 'chicken', 'fries', 'drink', 'beverage', 'coffee', 'dessert', 'bakery'].some(k => c.name.toLowerCase().includes(k)))
-                .map((c) => {
-                  const isSelected = selectedCategory === c.id;
-                  const count = allItems.filter((i) => i.categoryId === c.id || i.category?.id === c.id).length;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      data-active={isSelected ? 'true' : 'false'}
-                      onClick={() => {
-                        setSelectedCategory(isSelected ? '' : c.id);
-                        setGroupFilter('ALL' as any);
-                      }}
-                      className={`flex-shrink-0 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-bold transition cursor-pointer border ${
-                        isSelected
-                          ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-400 font-black'
-                          : 'bg-white border-stone-200/90 text-stone-700 hover:text-stone-950 hover:bg-stone-50'
-                      }`}
-                    >
-                      <span>✨</span>
-                      <span>{c.name}</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                        isSelected ? 'bg-emerald-800 text-white font-black' : 'bg-stone-100 text-stone-600'
-                      }`}>
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
             </div>
 
             {/* Food Items Grid (Using shared MenuItemCard) */}
@@ -2536,10 +2503,10 @@ export function PosView() {
               <CardGridSkeleton
                 variant="menu"
                 count={8}
-                gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4"
+                gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"
               />
             ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
               {filteredItems.map((item) => {
                 const inCart = cart.find((c) => c.menuItemId === item.id);
                 const qty = inCart ? inCart.quantity : 0;
@@ -2577,7 +2544,7 @@ export function PosView() {
 
       {/* MOBILE FLOATING BILL SUMMARY BAR (<lg) */}
       {cart.length > 0 && posTab === 'menu' && (
-        <div className="lg:hidden fixed bottom-[5.25rem] sm:bottom-24 left-3 right-3 z-40 animate-in slide-in-from-bottom duration-300">
+        <div className="lg:hidden fixed bottom-[5.25rem] sm:bottom-24 left-[4.5rem] right-2.5 sm:left-[5.75rem] sm:right-4 md:left-[6.5rem] md:right-6 z-40 animate-in slide-in-from-bottom duration-300">
           <div
             onClick={() => setMobileCartOpen(true)}
             className="bg-white/95 backdrop-blur-xl border border-stone-200/90 p-2.5 sm:p-3 rounded-2xl shadow-xl flex items-center justify-between cursor-pointer hover:border-emerald-400 transition text-stone-900"
