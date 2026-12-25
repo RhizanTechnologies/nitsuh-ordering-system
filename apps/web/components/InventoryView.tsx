@@ -2771,14 +2771,14 @@ export function InventoryView() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-3">
               <div>
                 <h3 className="text-base font-bold text-stone-900 font-heading">
-                  Record Wastage &amp; Spoilage
+                  {t('waste_title', 'Record Wastage & Spoilage')}
                 </h3>
                 <p className="text-[11px] text-stone-500 mt-0.5">
                   {currentUser?.role === 'OWNER'
-                    ? 'Owner submissions update stock immediately.'
+                    ? t('waste_owner_note', 'Owner submissions update stock immediately.')
                     : currentUser?.role === 'MANAGER'
-                      ? 'Manager submissions require Owner confirmation.'
-                      : 'Submissions require Manager confirmation before stock is deducted.'}
+                      ? t('waste_manager_note', 'Manager submissions require Owner confirmation.')
+                      : t('waste_staff_note', 'Submissions require Manager confirmation before stock is deducted.')}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -2796,7 +2796,7 @@ export function InventoryView() {
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
-                      Kitchen Store
+                      {t('waste_kitchen_store', 'Kitchen Store')}
                     </button>
                     <button
                       type="button"
@@ -2810,23 +2810,23 @@ export function InventoryView() {
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
-                      Main Store
+                      {t('waste_main_store', 'Main Store')}
                     </button>
                   </div>
                 ) : (
                   <span className="px-3 py-1 rounded-xl bg-stone-100 border border-stone-200 text-xs font-bold text-stone-700">
-                    {effectiveWasteLocation === 'MAIN_STORE' ? 'Main Store' : 'Kitchen Store'}
+                    {effectiveWasteLocation === 'MAIN_STORE' ? t('waste_main_store', 'Main Store') : t('waste_kitchen_store', 'Kitchen Store')}
                   </span>
                 )}
                 <div className="text-xs text-stone-500">
-                  {Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0).length} selected
+                  {Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0).length} {t('waste_selected', 'selected')}
                 </div>
               </div>
             </div>
 
             {wasteSuccess && (
               <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 p-3 rounded-2xl text-xs font-bold text-emerald-800 dark:text-emerald-400">
-                Wastage recorded successfully in the audit ledger!
+                {t('waste_success', 'Wastage recorded successfully in the audit ledger!')}
               </div>
             )}
 
@@ -2836,7 +2836,7 @@ export function InventoryView() {
                 <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-400" />
                 <input
                   type="text"
-                  placeholder="Filter kitchen ingredients..."
+                  placeholder={t('waste_filter_ph', 'Filter ingredients...')}
                   value={wasteSearch}
                   onChange={(e) => setWasteSearch(e.target.value)}
                   className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -2874,7 +2874,7 @@ export function InventoryView() {
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500 dark:text-zinc-400 mt-0.5">
-                            Kitchen Stock:{' '}
+                            {t('waste_stock_label', 'Stock')}:{' '}
                             <span className="font-bold text-stone-800 dark:text-zinc-200">
                               {Number(b.quantity).toLocaleString()} {unitSymbol}
                             </span>
@@ -2888,7 +2888,7 @@ export function InventoryView() {
                               step="any"
                               min="0"
                               max={b.quantity}
-                              placeholder="Qty wasted"
+                              placeholder={t('waste_qty_ph', 'Qty wasted')}
                               value={qtyVal}
                               onChange={(e) =>
                                 setWasteQuantities((prev) => ({
@@ -2933,30 +2933,30 @@ export function InventoryView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-200 dark:border-white/10">
                 <div>
                   <label className="block text-xs font-bold text-stone-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                    Reason for Wastage
+                    {t('waste_reason_label', 'Reason for Wastage')}
                   </label>
                   <select
                     value={wasteReason}
                     onChange={(e) => setWasteReason(e.target.value)}
                     className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                   >
-                    <option value="Overcooked / Burnt dish" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Overcooked / Burnt dish</option>
-                    <option value="Accidental Spillage" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Accidental Spillage</option>
-                    <option value="Expired / Past fresh date" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Expired / Past fresh date</option>
-                    <option value="Quality check failure" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Quality check failure</option>
-                    <option value="Customer Return" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Customer Return</option>
-                    <option value="Other" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">Other (Specify below)</option>
+                    <option value="Overcooked / Burnt dish" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_overcooked', 'Overcooked / Burnt dish')}</option>
+                    <option value="Accidental Spillage" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_spillage', 'Accidental Spillage')}</option>
+                    <option value="Expired / Past fresh date" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_expired', 'Expired / Past fresh date')}</option>
+                    <option value="Quality check failure" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_quality', 'Quality check failure')}</option>
+                    <option value="Customer Return" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_return', 'Customer Return')}</option>
+                    <option value="Other" className="bg-white dark:bg-[#1C1815] text-stone-900 dark:text-white">{t('waste_reason_other', 'Other (Specify below)')}</option>
                   </select>
                 </div>
 
                 {wasteReason === 'Other' ? (
                   <div>
                     <label className="block text-xs font-bold text-stone-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                      Specify Reason
+                      {t('waste_specify_reason', 'Specify Reason')}
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Broken storage jar, power outage thawing..."
+                      placeholder={t('waste_specify_ph', 'e.g. Broken storage jar, power outage thawing...')}
                       value={customWasteReason}
                       onChange={(e) => setCustomWasteReason(e.target.value)}
                       required
@@ -2966,7 +2966,7 @@ export function InventoryView() {
                 ) : (
                   <div className="flex items-end">
                     <span className="text-[11px] text-stone-400 dark:text-zinc-500 pb-2">
-                      Selected items will be deducted from kitchen inventory with audit logs.
+                      {t('waste_audit_note', 'Selected items will be deducted from inventory with audit logs.')}
                     </span>
                   </div>
                 )}
@@ -2979,7 +2979,7 @@ export function InventoryView() {
                     onClick={() => setWasteQuantities({})}
                     className="text-xs font-bold text-stone-500 hover:text-stone-800 dark:text-zinc-400 dark:hover:text-white cursor-pointer"
                   >
-                    Clear All
+                    {t('waste_clear_all', 'Clear All')}
                   </button>
                 )}
                 <button
@@ -2991,10 +2991,10 @@ export function InventoryView() {
                   className="ml-auto px-6 py-2.5 bg-[#C11221] hover:bg-[#A30F1C] text-white font-extrabold text-xs rounded-2xl shadow-xs transition cursor-pointer disabled:opacity-40"
                 >
                   {wasteSubmitting
-                    ? 'Recording...'
-                    : `Commit Wastage to Ledger (${
+                    ? t('waste_recording', 'Recording...')
+                    : `${t('waste_commit_btn', 'Commit Wastage to Ledger')} (${
                         Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0).length
-                      } items)`}
+                      })`}
                 </button>
               </div>
             </form>

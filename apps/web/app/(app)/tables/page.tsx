@@ -329,19 +329,19 @@ export default function TablesPage() {
           <div className="p-5 bg-white rounded-3xl border border-stone-200/90 shadow-xs animate-in fade-in slide-in-from-top-2">
             <h3 className="text-sm font-black text-stone-900 mb-3 flex items-center gap-2">
               <Plus className="w-4 h-4 text-emerald-600" />
-              <span>Add New Dining Table</span>
+              <span>{t('table_add_title', 'Add New Dining Table')}</span>
             </h3>
 
             <form onSubmit={handleSaveAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Table Name / Number *
+                  {t('table_name_label', 'Table Name / Number *')}
                 </label>
                 <input
                   type="text"
                   value={tableNumber}
                   onChange={(e) => setTableNumber(e.target.value)}
-                  placeholder="e.g. T07 - Balcony"
+                  placeholder={t('table_name_ph', 'e.g. T07 - Balcony')}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-stone-50 text-stone-900 placeholder-stone-400 font-bold"
                   required
                   autoFocus
@@ -350,32 +350,32 @@ export default function TablesPage() {
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Guest Capacity
+                  {t('table_capacity_label', 'Guest Capacity')}
                 </label>
                 <select
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:border-emerald-600 bg-stone-50 text-stone-900 cursor-pointer"
                 >
-                  <option value="2">2 Guests (Couples)</option>
-                  <option value="4">4 Guests (Standard)</option>
-                  <option value="6">6 Guests (Family)</option>
-                  <option value="8">8 Guests (Large Group)</option>
-                  <option value="12">12+ Guests (VIP Hall)</option>
+                  <option value="2">{t('table_cap_2', '2 Guests (Couples)')}</option>
+                  <option value="4">{t('table_cap_4', '4 Guests (Standard)')}</option>
+                  <option value="6">{t('table_cap_6', '6 Guests (Family)')}</option>
+                  <option value="8">{t('table_cap_8', '8 Guests (Large Group)')}</option>
+                  <option value="12">{t('table_cap_12', '12+ Guests (VIP Hall)')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Initial Status
+                  {t('table_initial_status', 'Initial Status')}
                 </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as any)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:border-emerald-600 bg-stone-50 text-stone-900 cursor-pointer"
                 >
-                  <option value="AVAILABLE">Available</option>
-                  <option value="RESERVED">Reserved</option>
+                  <option value="AVAILABLE">{t('tables_available', 'Available')}</option>
+                  <option value="RESERVED">{t('tables_reserved', 'Reserved')}</option>
                 </select>
               </div>
 
@@ -386,14 +386,14 @@ export default function TablesPage() {
                   className="flex-1 py-2 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>{formLoading ? 'Creating...' : 'Create Table'}</span>
+                  <span>{formLoading ? t('table_creating_btn', 'Creating...') : t('table_create_btn', 'Create Table')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
                   className="py-2 px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  Cancel
+                  {t('table_cancel_btn', 'Cancel')}
                 </button>
               </div>
             </form>

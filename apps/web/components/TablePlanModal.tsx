@@ -270,7 +270,7 @@ export function TablePlanModal({
             className="mb-5 p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-3"
           >
             <div className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center justify-between">
-              <span>{editingTableId ? 'Edit Dining Table' : 'Add New Dining Table'}</span>
+              <span>{editingTableId ? t('table_edit_title', 'Edit Dining Table') : t('table_add_title', 'Add New Dining Table')}</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -284,11 +284,11 @@ export function TablePlanModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Table Number / Zone
+                  {t('table_name_label', 'Table Number / Zone')}
                 </label>
                 <Input
                   type="text"
-                  placeholder="e.g. T05 - Balcony"
+                  placeholder={t('table_name_ph', 'e.g. T05 - Balcony')}
                   value={tableNumber}
                   onChange={(e) => setTableNumber(e.target.value)}
                   required
@@ -297,7 +297,7 @@ export function TablePlanModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Seating Capacity
+                  {t('table_capacity_label', 'Seating Capacity')}
                 </label>
                 <Input
                   type="number"
@@ -311,15 +311,15 @@ export function TablePlanModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Initial Status
+                  {t('table_initial_status', 'Initial Status')}
                 </label>
                 <select
                   value={status}
                   onChange={(e: any) => setStatus(e.target.value)}
                   className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
                 >
-                  <option value="AVAILABLE" className="bg-white text-stone-900">Available</option>
-                  <option value="RESERVED" className="bg-white text-stone-900">Reserved</option>
+                  <option value="AVAILABLE" className="bg-white text-stone-900">{t('tables_available', 'Available')}</option>
+                  <option value="RESERVED" className="bg-white text-stone-900">{t('tables_reserved', 'Reserved')}</option>
                 </select>
               </div>
             </div>
@@ -331,7 +331,7 @@ export function TablePlanModal({
                 size="sm"
                 onClick={handleCancelForm}
               >
-                Cancel
+                {t('table_cancel_btn', 'Cancel')}
               </Button>
               <Button
                 type="submit"
@@ -340,7 +340,7 @@ export function TablePlanModal({
                 disabled={loading}
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{loading ? 'Saving...' : editingTableId ? 'Update Table' : 'Create Table'}</span>
+                <span>{loading ? t('table_saving_btn', 'Saving...') : editingTableId ? t('table_update_btn', 'Update Table') : t('table_create_btn', 'Create Table')}</span>
               </Button>
             </div>
           </form>
