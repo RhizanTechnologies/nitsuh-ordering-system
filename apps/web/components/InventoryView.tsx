@@ -3705,7 +3705,7 @@ export function InventoryView() {
 
               <input
                 type="text"
-                placeholder="Delivery Notes / Instructions (e.g. Morning kitchen prep batch)..."
+                placeholder={t('inv_batch_notes_ph', 'Delivery Notes / Instructions (e.g. Morning kitchen prep batch)...')}
                 value={sendNotes}
                 onChange={(e) => setSendNotes(e.target.value)}
                 className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -3717,7 +3717,7 @@ export function InventoryView() {
                   onClick={() => setSendDirectModalOpen(false)}
                   className="px-4 py-2 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
                 >
-                  Cancel
+                  {t('common_cancel', 'Cancel')}
                 </button>
                 {(() => {
                   const hasAnyBatchExceeded = Object.entries(batchQuantities).some(([ingId, q]) => {
@@ -3737,10 +3737,10 @@ export function InventoryView() {
                       <Send className="w-3.5 h-3.5 stroke-[3]" />
                       <span>
                         {sendSubmitting
-                          ? 'Dispatching Batch...'
+                          ? t('inv_batch_dispatching', 'Dispatching Batch...')
                           : hasAnyBatchExceeded
-                          ? 'Exceeds Stock Balance'
-                          : `Deliver Batch to Kitchen (${validCount} items)`}
+                          ? t('inv_batch_exceeds', 'Exceeds Stock Balance')
+                          : `${t('inv_batch_deliver', 'Deliver Batch to Kitchen')} (${validCount} ${t('inv_items_unit', 'items')})`}
                       </span>
                     </button>
                   );
@@ -3777,7 +3777,7 @@ export function InventoryView() {
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-400" />
               <input
                 type="text"
-                placeholder="Search ingredients to set alert cutoffs..."
+                placeholder={t('inv_cutoffs_search', 'Search ingredients to set alert cutoffs...')}
                 value={thresholdSearch}
                 onChange={(e) => setThresholdSearch(e.target.value)}
                 className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -3813,7 +3813,7 @@ export function InventoryView() {
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-stone-900 dark:text-white">{ing.name}</div>
-                        <div className="text-[10px] text-stone-500 dark:text-zinc-400">{ing.category} • Base Unit: {unitSymbol}</div>
+                        <div className="text-[10px] text-stone-500 dark:text-zinc-400">{ing.category} • {t('inv_base_unit_short', 'Base Unit')}: {unitSymbol}</div>
                       </div>
 
                       <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
@@ -4006,9 +4006,9 @@ export function InventoryView() {
           <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div>
-                <h3 className="text-base font-black text-stone-900">Chef Portion / Chicken Stock Request</h3>
+                <h3 className="text-base font-black text-stone-900">{t('inv_chef_req_title', 'Chef Portion / Chicken Stock Request')}</h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Classify chicken parts (wings, legs, breast) or kitchen portions to request Owner approval
+                  {t('inv_chef_req_desc', 'Classify chicken parts (wings, legs, breast) or kitchen portions to request Owner approval')}
                 </p>
               </div>
               <button
@@ -4026,7 +4026,7 @@ export function InventoryView() {
                 type="text"
                 value={chefAddSearch}
                 onChange={(e) => setChefAddSearch(e.target.value)}
-                placeholder="Search chicken, wings, legs, or stock items..."
+                placeholder={t('inv_chef_req_search', 'Search chicken, wings, legs, or stock items...')}
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
               />
             </div>
@@ -4065,7 +4065,7 @@ export function InventoryView() {
               type="text"
               value={chefAddNotes}
               onChange={(e) => setChefAddNotes(e.target.value)}
-              placeholder="Notes (e.g. Classified from 10 whole chickens)..."
+              placeholder={t('inv_chef_req_notes', 'Notes (e.g. Classified from 10 whole chickens)...')}
               className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 flex-shrink-0"
             />
 
@@ -4076,7 +4076,7 @@ export function InventoryView() {
                 onClick={() => setChefAddModalOpen(false)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -4110,7 +4110,7 @@ export function InventoryView() {
                 }}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
               >
-                {chefAddSubmitting ? 'Sending...' : 'Send Request to Owner'}
+                {chefAddSubmitting ? t('waiter_sending', 'Sending...') : t('inv_chef_req_send', 'Send Request to Owner')}
               </button>
             </div>
           </div>
@@ -4122,9 +4122,9 @@ export function InventoryView() {
           <div className="bg-white border border-stone-200 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
-                <h3 className="text-base font-black text-stone-900">Give to Kitchen</h3>
+                <h3 className="text-base font-black text-stone-900">{t('inv_give_kitchen_title', 'Give to Kitchen')}</h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Log quantity &amp; date given for non-countable stock
+                  {t('inv_give_kitchen_desc', 'Log quantity & date given for non-countable stock')}
                 </p>
               </div>
               <button
@@ -4139,14 +4139,14 @@ export function InventoryView() {
             <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl">
               <div className="text-sm font-black text-stone-900">{giveKitchenTarget.name}</div>
               <div className="text-[11px] text-stone-500 mt-0.5">
-                Unit: {giveKitchenTarget.baseUnit?.name || giveKitchenTarget.baseUnit?.symbol || 'unit'}
+                {t('inv_unit_label', 'Unit')}: {giveKitchenTarget.baseUnit?.name || giveKitchenTarget.baseUnit?.symbol || 'unit'}
               </div>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                  Quantity Given ({giveKitchenTarget.baseUnit?.symbol || 'unit'}) *
+                  {t('inv_give_kitchen_qty', 'Quantity Given')} ({giveKitchenTarget.baseUnit?.symbol || 'unit'}) *
                 </label>
                 <input
                   type="number"
@@ -4161,13 +4161,13 @@ export function InventoryView() {
 
               <div>
                 <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                  Notes (Optional)
+                  {t('inv_give_kitchen_notes', 'Notes (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={giveKitchenNotes}
                   onChange={(e) => setGiveKitchenNotes(e.target.value)}
-                  placeholder="e.g. Fresh bag given to morning shift"
+                  placeholder={t('inv_give_kitchen_notes_ph', 'e.g. Fresh bag given to morning shift')}
                   className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
                 />
               </div>
@@ -4180,7 +4180,7 @@ export function InventoryView() {
                 onClick={() => setGiveKitchenTarget(null)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {t('common_cancel', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -4207,7 +4207,7 @@ export function InventoryView() {
                 }}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
               >
-                {giveKitchenSubmitting ? 'Saving...' : 'Save & Log Date'}
+                {giveKitchenSubmitting ? t('inv_saving', 'Saving...') : t('inv_give_kitchen_save', 'Save & Log Date')}
               </button>
             </div>
           </div>
