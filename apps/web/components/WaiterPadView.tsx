@@ -74,19 +74,19 @@ export function WaiterPadView() {
     clearWaiterCart,
   } = useAppStore();
 
-  const [activeTab, setActiveTabState] = useState<'menu' | 'tracker'>('menu');
-  const setActiveTab = (tab: 'menu' | 'tracker') => {
-    setActiveTabState(tab);
-    if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
-      window.location.hash = tab;
+  const [activeTab, setActiveTabState] = useState<'menu' | 'tracker'>('tracker');
+  const setActiveTab = (_tab: 'menu' | 'tracker') => {
+    setActiveTabState('tracker');
+    if (typeof window !== 'undefined' && window.location.hash !== '#tracker') {
+      window.location.hash = 'tracker';
     }
   };
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncHash = () => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash === 'menu' || hash === 'tracker') {
-        setActiveTabState(hash);
+      setActiveTabState('tracker');
+      if (window.location.hash !== '#tracker') {
+        window.location.hash = 'tracker';
       }
     };
     syncHash();
@@ -1043,14 +1043,14 @@ export function WaiterPadView() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2.5 sm:gap-3 mb-3.5 flex-shrink-0">
-              <button
-                onClick={() => setActiveTab('menu')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition cursor-pointer active:scale-95"
-              >
-                <Utensils className="w-4 h-4" />
-                <span>{t('waiter_back_to_menu', 'Back to Food Menu')}</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-3.5 flex-shrink-0">
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs">
+                <Clock className="w-4 h-4 text-emerald-600" />
+                <span>{t('waiter_kitchen_status', 'Kitchen Tracker')}</span>
+                <span className="text-[11px] font-medium text-stone-500 hidden sm:inline">
+                  • {t('waiter_cashier_orders_only', 'New orders are placed at Cashier (POS)')}
+                </span>
+              </div>
               <div className="flex items-center gap-2 text-xs font-bold text-stone-600 bg-white border border-stone-200 px-3 py-2 rounded-2xl shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>
@@ -1459,30 +1459,6 @@ export function WaiterPadView() {
                             </span>
 
                             <div className="flex items-center gap-2">
-                              {isDraft && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleLoadDraftForEditing(order)}
-                                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 flex items-center gap-1.5 transition cursor-pointer"
-                                  title="Edit note items before cashier fires to kitchen"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5 text-amber-700" />
-                                  <span>{t('waiter_edit_note', 'Edit Note')}</span>
-                                </button>
-                              )}
-
-                              {!isDraft && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleStartAppendToOrder(order)}
-                                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 flex items-center gap-1.5 transition cursor-pointer"
-                                  title="Add more items to this active kitchen ticket"
-                                >
-                                  <Plus className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>{t('waiter_add_items', '+ Add Items')}</span>
-                                </button>
-                              )}
-
                               {isReady && (
                                 <Button
                                   variant="success"
@@ -1505,8 +1481,8 @@ export function WaiterPadView() {
           )}
         </main>
 
-        {/* COLUMN 3: RIGHT ORDER DETAILS / SLIP SIDEBAR (Desktop 1024px+; on tablet/mobile accessible via Floating Dock) */}
-        <aside className="hidden lg:flex w-80 xl:w-96 bg-white border-l border-stone-200/90 flex-col h-full shadow-xs flex-shrink-0 z-10 text-stone-900">
+        {/* COLUMN 3: RIGHT ORDER DETAILS / SLIP SIDEBAR (Hidden - ordering disabled for Waiters) */}
+        <aside className="hidden w-80 xl:w-96 bg-white border-l border-stone-200/90 flex-col h-full shadow-xs flex-shrink-0 z-10 text-stone-900">
           {/* Top Controls: Dine-In vs Takeaway Toggle & Table Selection */}
           <div className="p-4 border-b border-stone-200/90 space-y-3">
             <div className="flex p-1 bg-stone-100 rounded-xl border border-stone-200/80">
@@ -1824,9 +1800,9 @@ export function WaiterPadView() {
         </aside>
       </div>
 
-      {/* MOBILE / TABLET FLOATING DOCK (Visible on < lg screens; stays to the right of left category sidebar on menu tab) */}
+      {/* MOBILE / TABLET FLOATING DOCK (Hidden - ordering disabled for Waiters) */}
       <div
-        className={`lg:hidden fixed bottom-3 z-40 bg-white/95 backdrop-blur-md border border-stone-200 rounded-2xl p-1.5 sm:p-2 px-1 sm:px-4 shadow-xl flex items-center justify-around gap-0.5 transition-all duration-200 ${
+        className={`hidden fixed bottom-3 z-40 bg-white/95 backdrop-blur-md border border-stone-200 rounded-2xl p-1.5 sm:p-2 px-1 sm:px-4 shadow-xl items-center justify-around gap-0.5 transition-all duration-200 ${
           activeTab === 'menu'
             ? 'left-[4.5rem] right-2.5 sm:left-[5.75rem] sm:right-4 md:left-[6.5rem] md:right-6'
             : 'left-3 right-3 sm:left-6 sm:right-6'
