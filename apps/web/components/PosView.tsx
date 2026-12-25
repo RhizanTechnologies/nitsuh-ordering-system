@@ -193,10 +193,14 @@ export function PosView() {
         fetchApi('/users/staff-directory')
           .then((usersData) => {
             if (Array.isArray(usersData)) {
-              const active = usersData.filter((u: any) => u.isActive !== false);
-              setStaffList(active);
-              if (!selectedOrderStaffId && currentUser?.id) {
-                setSelectedOrderStaffId(currentUser.id);
+              const filtered = usersData.filter(
+                (u: any) =>
+                  u.isActive !== false &&
+                  (u.role === 'WAITER' || u.role === 'CASHIER' || (currentUser?.id && u.id === currentUser.id))
+              );
+              setStaffList(filtered);
+              if (currentUser?.id) {
+                setSelectedOrderStaffId((prev) => prev || currentUser.id);
               }
             }
           })
