@@ -124,11 +124,11 @@ export function NotificationCenter() {
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-stone-950/20 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-none"
+            className="fixed inset-0 z-[80] bg-stone-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-none"
             onClick={() => setIsOpen(false)}
           />
 
-          <div className="fixed left-3 right-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[calc(100dvh-5.5rem)] flex flex-col bg-white rounded-3xl shadow-2xl border border-stone-200 p-4 z-50 text-stone-900 animate-in fade-in zoom-in-95 duration-150 font-sans">
+          <div className="fixed inset-x-3 top-16 sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[75dvh] sm:max-h-[calc(100dvh-6rem)] flex flex-col bg-white rounded-3xl shadow-2xl border border-stone-200 p-3.5 sm:p-4 z-[90] text-stone-900 animate-in fade-in zoom-in-95 duration-150 font-sans overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ export function NotificationCenter() {
             )}
 
             {/* Notifications List */}
-            <div className="mt-3 space-y-2 flex-1 min-h-0 max-h-80 overflow-y-auto no-scrollbar pr-0.5">
+            <div className="mt-3 space-y-2 flex-1 min-h-0 overflow-y-auto no-scrollbar pr-0.5">
               {notifications.length === 0 ? (
                 <div className="py-8 text-center text-stone-400">
                   <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />

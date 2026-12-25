@@ -110,7 +110,7 @@ export function NotificationToastContainer() {
   };
 
   return (
-    <div className="fixed top-4 right-3 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm sm:max-w-md w-full pointer-events-none">
+    <div className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-6 z-[95] flex flex-col gap-2.5 sm:w-full sm:max-w-md pointer-events-none">
       {toasts.map((toast) => {
         const style = getStyle(toast.type);
         const Icon = style.icon;
