@@ -52,6 +52,10 @@ export function AnalyticsView() {
   const [beuOrders, setBeuOrders] = useState<any[]>([]);
   const [beuPage, setBeuPage] = useState(1);
   const [beuExpandedId, setBeuExpandedId] = useState<string | null>(null);
+  const [beuDiscountPercent, setBeuDiscountPercent] = useState<number>(14);
+  const [editingBeuDiscount, setEditingBeuDiscount] = useState(false);
+  const [beuDiscountInput, setBeuDiscountInput] = useState('14');
+  const [savingBeuDiscount, setSavingBeuDiscount] = useState(false);
   const BEU_PAGE_SIZE = 6;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +85,14 @@ export function AnalyticsView() {
       setBeuOrders(Array.isArray(b) ? b : []);
       setBeuPage(1);
     }).catch(() => {});
+    fetchApi('/orders/beu-settings')
+      .then((s) => {
+        if (s && typeof s.discountPercent === 'number') {
+          setBeuDiscountPercent(s.discountPercent);
+          setBeuDiscountInput(String(s.discountPercent));
+        }
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -488,9 +500,9 @@ export function AnalyticsView() {
             {/* Top Waiters & Two-Way Food Timing */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
-                <h3 className="text-sm font-bold text-stone-900">Top Waiters (Orders &amp; Sales)</h3>
+                <h3 className="text-sm font-bold text-stone-900">{t('dash_top_waiters', 'Top Waiters (Orders & Sales)')}</h3>
                 {topWaiters.length === 0 ? (
-                  <div className="text-xs text-stone-500 py-4 text-center">No waiter orders recorded yet</div>
+                  <div className="text-xs text-stone-500 py-4 text-center">{t('dash_no_waiter_orders', 'No waiter orders recorded yet')}</div>
                 ) : (
                   <div className="divide-y divide-stone-100">
                     {topWaiters.map((w: any, idx: number) => (
@@ -500,7 +512,7 @@ export function AnalyticsView() {
                           <span className="font-bold text-stone-900 truncate">{w.name}</span>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3 tabular-nums shrink-0">
-                          <span className="font-black text-emerald-700">{w.orderCount} orders</span>
+                          <span className="font-black text-emerald-700">{w.orderCount} {t('dash_orders_unit', 'orders')}</span>
                           <span className="font-semibold text-stone-600">{Number(w.totalRevenue || 0).toFixed(2)} ETB</span>
                         </div>
                       </div>
@@ -510,16 +522,16 @@ export function AnalyticsView() {
               </div>
 
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
-                <h3 className="text-sm font-bold text-stone-900">Food Preparation Timing (Two-Way)</h3>
+                <h3 className="text-sm font-bold text-stone-900">{t('dash_food_timing', 'Food Preparation Timing (Two-Way)')}</h3>
                 <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl min-w-0">
-                    <div className="text-[10px] font-bold text-stone-500 uppercase">Before Firing (Avg)</div>
+                    <div className="text-[10px] font-bold text-stone-500 uppercase">{t('dash_before_firing', 'Before Firing (Avg)')}</div>
                     <div className="text-base font-black text-stone-900 mt-0.5 tabular-nums">
                       {Math.floor((foodTiming?.avgPreFireSeconds || 0) / 60)}m {(foodTiming?.avgPreFireSeconds || 0) % 60}s
                     </div>
                   </div>
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl min-w-0">
-                    <div className="text-[10px] font-bold text-emerald-800 uppercase">After Firing (Avg)</div>
+                    <div className="text-[10px] font-bold text-emerald-800 uppercase">{t('dash_after_firing', 'After Firing (Avg)')}</div>
                     <div className="text-base font-black text-emerald-800 mt-0.5 tabular-nums">
                       {Math.floor((foodTiming?.avgPrepSeconds || 0) / 60)}m {(foodTiming?.avgPrepSeconds || 0) % 60}s
                     </div>
@@ -540,8 +552,8 @@ export function AnalyticsView() {
               </div>
             </div>
 
-            {/* beU Delivery Orders (Owner Visibility) */}
-            {beuOrders.length > 0 && (() => {
+            {/* beU Delivery Orders (Owner Visibility & Configurable Discount) */}
+            {(beuOrders.length > 0 || currentUser?.role === 'OWNER') && (() => {
               const totalBeuPages = Math.max(1, Math.ceil(beuOrders.length / BEU_PAGE_SIZE));
               const safeBeuPage = Math.min(beuPage, totalBeuPages);
               const pagedBeuOrders = beuOrders.slice(
@@ -553,17 +565,81 @@ export function AnalyticsView() {
               return (
                 <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-6 shadow-xs space-y-3 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-stone-900">beU Delivery Orders</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-stone-900">{t('dash_beu_orders', 'beU Delivery Orders')}</h3>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        -{beuDiscountPercent}% {t('dash_beu_fee', 'beU Discount')}
+                      </span>
+                      {currentUser?.role === 'OWNER' && !editingBeuDiscount && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBeuDiscountInput(String(beuDiscountPercent));
+                            setEditingBeuDiscount(true);
+                          }}
+                          className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer transition"
+                        >
+                          {t('common_edit', 'Edit')} %
+                        </button>
+                      )}
+                      {currentUser?.role === 'OWNER' && editingBeuDiscount && (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.5"
+                            value={beuDiscountInput}
+                            onChange={(e) => setBeuDiscountInput(e.target.value)}
+                            className="w-16 bg-stone-50 border border-stone-300 rounded-lg px-2 py-0.5 text-xs font-bold text-stone-900"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingBeuDiscount}
+                            onClick={async () => {
+                              const val = Number(beuDiscountInput);
+                              if (!Number.isFinite(val) || val < 0 || val > 100) return;
+                              setSavingBeuDiscount(true);
+                              try {
+                                const res = await fetchApi('/orders/beu-settings', {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ discountPercent: val, userId: currentUser?.id }),
+                                });
+                                setBeuDiscountPercent(res.discountPercent);
+                                setEditingBeuDiscount(false);
+                              } catch {}
+                              setSavingBeuDiscount(false);
+                            }}
+                            className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {savingBeuDiscount ? t('common_loading', 'Saving...') : t('common_save', 'Save')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingBeuDiscount(false)}
+                            className="px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600 text-[11px] font-bold cursor-pointer"
+                          >
+                            {t('common_cancel', 'Cancel')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-emerald-700 tabular-nums">
                         {beuTotalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
                       </span>
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {beuOrders.length} orders
+                        {beuOrders.length} {t('dash_orders_unit', 'orders')}
                       </span>
                     </div>
                   </div>
 
+                  {beuOrders.length === 0 ? (
+                    <div className="text-xs text-stone-500 py-4 text-center">
+                      {t('dash_beu_empty', 'No beU delivery orders for this timeframe.')}
+                    </div>
+                  ) : (
+                    <>
                   {/* Mobile: Compact Expandable Rows */}
                   <div className="sm:hidden divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden bg-stone-50/50">
                     {pagedBeuOrders.map((bo: any) => {
@@ -583,7 +659,7 @@ export function AnalyticsView() {
                                 </span>
                               </div>
                               <div className="text-[11px] text-stone-600 truncate mt-0.5">
-                                {bo.customerName || 'beU Delivery'} • {(bo.items || []).length} item(s)
+                                {bo.customerName || 'beU Delivery'} • {(bo.items || []).length} {t('waiter_items', 'item(s)')}
                               </div>
                             </div>
                             <span className="font-black text-emerald-700 tabular-nums shrink-0">
@@ -600,6 +676,12 @@ export function AnalyticsView() {
                                   </span>
                                 </div>
                               ))}
+                              {Number(bo.discount || 0) > 0 && (
+                                <div className="pt-1 border-t border-stone-200 flex items-center justify-between text-rose-600 font-bold">
+                                  <span>{t('dash_beu_fee', 'beU Discount')}</span>
+                                  <span>-{Number(bo.discount).toFixed(2)} ETB</span>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -621,18 +703,26 @@ export function AnalyticsView() {
                         <div className="text-[11px] text-stone-500 truncate">
                           {(bo.items || []).map((i: any) => `${i.quantity}x ${i.menuItem?.name || 'Item'}`).join(', ')}
                         </div>
+                        {Number(bo.discount || 0) > 0 && (
+                          <div className="flex items-center justify-between text-[11px] text-rose-600 font-semibold tabular-nums">
+                            <span>{t('waiter_subtotal', 'Subtotal')}: {Number(bo.subtotal || 0).toFixed(2)}</span>
+                            <span>-{Number(bo.discount).toFixed(2)} ETB</span>
+                          </div>
+                        )}
                         <div className="pt-1.5 border-t border-stone-200 flex items-center justify-between font-black text-emerald-700 tabular-nums">
-                          <span>beU Settled</span>
+                          <span>{t('dash_beu_settled', 'beU Settled')}</span>
                           <span>{Number(bo.totalAmount || 0).toFixed(2)} ETB</span>
                         </div>
                       </div>
                     ))}
                   </div>
+                    </>
+                  )}
 
                   {totalBeuPages > 1 && (
                     <div className="flex items-center justify-between pt-2 border-t border-stone-100 text-xs">
                       <span className="text-stone-500 font-semibold">
-                        Showing {(safeBeuPage - 1) * BEU_PAGE_SIZE + 1}–{Math.min(safeBeuPage * BEU_PAGE_SIZE, beuOrders.length)} of {beuOrders.length}
+                        {t('inv_showing', 'Showing')} {(safeBeuPage - 1) * BEU_PAGE_SIZE + 1}–{Math.min(safeBeuPage * BEU_PAGE_SIZE, beuOrders.length)} {t('inv_of', 'of')} {beuOrders.length}
                       </span>
                       <div className="flex items-center gap-2">
                         <button
@@ -641,7 +731,7 @@ export function AnalyticsView() {
                           onClick={() => setBeuPage((p) => Math.max(1, p - 1))}
                           className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                         >
-                          Prev
+                          {t('inv_prev', 'Prev')}
                         </button>
                         <span className="font-black text-stone-900 tabular-nums">
                           {safeBeuPage} / {totalBeuPages}
@@ -652,7 +742,7 @@ export function AnalyticsView() {
                           onClick={() => setBeuPage((p) => Math.min(totalBeuPages, p + 1))}
                           className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                         >
-                          Next
+                          {t('inv_next', 'Next')}
                         </button>
                       </div>
                     </div>

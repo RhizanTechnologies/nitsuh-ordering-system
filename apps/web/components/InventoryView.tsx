@@ -1389,7 +1389,7 @@ export function InventoryView() {
                         title="Head Chef: classify chicken/portions and request stock addition"
                       >
                         <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Chef Stock Request</span>
+                        <span>{t('inv_chef_stock_req', 'Chef Stock Request')}</span>
                       </button>
                     )}
                     {isMainStorekeeper && (
@@ -1525,7 +1525,7 @@ export function InventoryView() {
                               : 'text-stone-600 hover:text-stone-900'
                           }`}
                         >
-                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
+                          {mode === 'ALL' ? t('inv_all_types', 'All Types') : mode === 'COUNTABLE' ? t('inv_countable', 'Countable') : t('inv_non_countable', 'Non-Countable')}
                         </button>
                       ))}
                     </div>
@@ -1769,7 +1769,7 @@ export function InventoryView() {
                         title="Head Chef: classify chicken/portions and request stock addition"
                       >
                         <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Chef Stock Request</span>
+                        <span>{t('inv_chef_stock_req', 'Chef Stock Request')}</span>
                       </button>
                     )}
                     {isMainStorekeeper && (
@@ -1865,7 +1865,7 @@ export function InventoryView() {
                               : 'text-stone-600 hover:text-stone-900'
                           }`}
                         >
-                          {mode === 'ALL' ? 'All Types' : mode === 'COUNTABLE' ? 'Countable' : 'Non-Countable'}
+                          {mode === 'ALL' ? t('inv_all_types', 'All Types') : mode === 'COUNTABLE' ? t('inv_countable', 'Countable') : t('inv_non_countable', 'Non-Countable')}
                         </button>
                       ))}
                     </div>
@@ -1987,7 +1987,7 @@ export function InventoryView() {
                       : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
                   }`}
                 >
-                  All Days
+                  {t('inv_all_days', 'All Days')}
                 </button>
                 <button
                   type="button"
@@ -2001,7 +2001,7 @@ export function InventoryView() {
                       : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
                   }`}
                 >
-                  Today
+                  {t('inv_today', 'Today')}
                 </button>
                 <input
                   type="date"
@@ -2204,7 +2204,7 @@ export function InventoryView() {
                       onClick={handleSyncCatalog}
                       className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
                     >
-                      {syncingCatalog ? 'Syncing Recipes...' : 'Sync Recipes'}
+                      {syncingCatalog ? t('inv_syncing_recipes', 'Syncing Recipes...') : t('inv_sync_recipes', 'Sync Recipes')}
                     </button>
                   )}
                   <div className="flex items-center gap-2.5 bg-stone-50 border border-stone-200 px-3.5 py-2 rounded-2xl text-xs tabular-nums">
@@ -3056,7 +3056,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
                       }`}
                     >
-                      All Days
+                      {t('inv_all_days', 'All Days')}
                     </button>
                     <button
                       type="button"
@@ -3072,7 +3072,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
                       }`}
                     >
-                      Today
+                      {t('inv_today', 'Today')}
                     </button>
                     <input
                       type="date"

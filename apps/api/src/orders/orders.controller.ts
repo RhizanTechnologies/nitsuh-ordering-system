@@ -41,6 +41,18 @@ export class OrdersController {
     return this.ordersService.getBeuOrders(timeframe);
   }
 
+  @Get('beu-settings')
+  async getBeuSettings() {
+    return this.ordersService.getBeuSettings();
+  }
+
+  @Patch('beu-settings')
+  async updateBeuSettings(
+    @Body() body: { discountPercent: number; userId?: string },
+  ) {
+    return this.ordersService.updateBeuSettings(body.discountPercent, body.userId);
+  }
+
   @Get('waiter-slips')
   async getWaiterSlips() {
     return this.ordersService.getWaiterDraftSlips();

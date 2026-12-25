@@ -1296,10 +1296,10 @@ export function WaiterPadView() {
                       const kitchenItems = activeItems.filter((i: any) => i.menuItem?.prepSection !== 'BAR_COFFEE');
                       const baristaItems = activeItems.filter((i: any) => i.menuItem?.prepSection === 'BAR_COFFEE');
                       const getStationLabel = (items: any[]) => {
-                        if (items.every((i: any) => i.status === 'SERVED')) return 'Served';
-                        if (items.every((i: any) => i.status === 'READY' || i.status === 'SERVED')) return 'Ready';
-                        if (items.some((i: any) => i.status === 'PREPARING' || i.status === 'READY')) return 'Preparing';
-                        return 'Pending';
+                        if (items.every((i: any) => i.status === 'SERVED')) return t('waiter_status_served', 'Served');
+                        if (items.every((i: any) => i.status === 'READY' || i.status === 'SERVED')) return t('waiter_status_ready', 'Ready');
+                        if (items.some((i: any) => i.status === 'PREPARING' || i.status === 'READY')) return t('waiter_status_preparing', 'Preparing');
+                        return t('waiter_status_pending', 'Pending');
                       };
                       const allStationsReady = activeItems.length > 0 && activeItems.every((i: any) => i.status === 'READY' || i.status === 'SERVED');
 
@@ -1392,13 +1392,13 @@ export function WaiterPadView() {
                                     const kLabel = getStationLabel(kitchenItems);
                                     return (
                                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                        kLabel === 'Ready' || kLabel === 'Served'
+                                        kLabel === t('waiter_status_ready', 'Ready') || kLabel === t('waiter_status_served', 'Served')
                                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : kLabel === 'Preparing'
+                                          : kLabel === t('waiter_status_preparing', 'Preparing')
                                           ? 'bg-amber-50 text-amber-800 border-amber-200'
                                           : 'bg-stone-100 text-stone-600 border-stone-200'
                                       }`}>
-                                        🍳 Kitchen: {kLabel}
+                                        🍳 {t('waiter_kitchen_label', 'Kitchen')}: {kLabel}
                                       </span>
                                     );
                                   })()}
@@ -1406,13 +1406,13 @@ export function WaiterPadView() {
                                     const bLabel = getStationLabel(baristaItems);
                                     return (
                                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                        bLabel === 'Ready' || bLabel === 'Served'
+                                        bLabel === t('waiter_status_ready', 'Ready') || bLabel === t('waiter_status_served', 'Served')
                                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : bLabel === 'Preparing'
+                                          : bLabel === t('waiter_status_preparing', 'Preparing')
                                           ? 'bg-amber-50 text-amber-800 border-amber-200'
                                           : 'bg-stone-100 text-stone-600 border-stone-200'
                                       }`}>
-                                        ☕ Barista: {bLabel}
+                                        ☕ {t('waiter_barista_label', 'Barista')}: {bLabel}
                                       </span>
                                     );
                                   })()}

@@ -793,7 +793,7 @@ export function KitchenDisplayView() {
                 ))}
               </div>
               <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl tabular-nums">
-                Total Orders: {filteredHistoryOrders.length}
+                {t('kds_total_orders', 'Total Orders')}: {filteredHistoryOrders.length}
               </div>
             </div>
           </div>
@@ -859,7 +859,7 @@ export function KitchenDisplayView() {
                 {totalHistoryPages > 1 && (
                   <div className="flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
                     <span className="text-stone-500 font-semibold">
-                      Showing {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(safeHistoryPage * HISTORY_PAGE_SIZE, filteredHistoryOrders.length)} of {filteredHistoryOrders.length}
+                      {t('inv_showing', 'Showing')} {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(safeHistoryPage * HISTORY_PAGE_SIZE, filteredHistoryOrders.length)} {t('inv_of', 'of')} {filteredHistoryOrders.length}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -868,7 +868,7 @@ export function KitchenDisplayView() {
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                         className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                       >
-                        Prev
+                        {t('inv_prev', 'Prev')}
                       </button>
                       <span className="font-black text-stone-900 tabular-nums">
                         {safeHistoryPage} / {totalHistoryPages}
@@ -879,7 +879,7 @@ export function KitchenDisplayView() {
                         onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
                         className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                       >
-                        Next
+                        {t('inv_next', 'Next')}
                       </button>
                     </div>
                   </div>
@@ -1025,10 +1025,10 @@ export function KitchenDisplayView() {
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div>
                 <h3 className="text-base font-black text-stone-900">
-                  Overcooked / Remove (#{cookingWasteTarget.order.orderNumber})
+                  {t('kds_overcooked_remove', 'Overcooked / Remove')} (#{cookingWasteTarget.order.orderNumber})
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Removes item from Cooking &amp; reduces countable ingredients from Kitchen Stock
+                  {t('kds_overcooked_desc', 'Removes item from Cooking & reduces countable ingredients from Kitchen Stock')}
                 </p>
               </div>
               <button
@@ -1071,7 +1071,7 @@ export function KitchenDisplayView() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-shrink-0">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                      Qty (max {maxQty})
+                      {t('kds_qty_label', 'Qty')} (max {maxQty})
                     </label>
                     <input
                       type="number"
@@ -1087,7 +1087,7 @@ export function KitchenDisplayView() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Reason</label>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">{t('kds_reason_label', 'Reason')}</label>
                     <input
                       type="text"
                       value={dishWasteReason}
@@ -1158,7 +1158,7 @@ export function KitchenDisplayView() {
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
               >
                 {dishWasteSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{dishWasteSubmitting ? 'Removing...' : 'Remove & Reduce Stock'}</span>
+                <span>{dishWasteSubmitting ? t('kds_removing', 'Removing...') : t('kds_remove_reduce_stock', 'Remove & Reduce Stock')}</span>
               </button>
             </div>
           </div>
@@ -1170,9 +1170,9 @@ export function KitchenDisplayView() {
           <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div>
-                <h3 className="text-base font-black text-stone-900">Record beU Delivery Order</h3>
+                <h3 className="text-base font-black text-stone-900">{t('kds_beu_title', 'Record beU Delivery Order')}</h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Goes directly to Kitchen &amp; Owner report (skips Cashier)
+                  {t('kds_beu_desc', 'Goes directly to Kitchen & Owner report (skips Cashier)')}
                 </p>
               </div>
               <button
@@ -1189,14 +1189,14 @@ export function KitchenDisplayView() {
                 type="text"
                 value={beuCustomer}
                 onChange={(e) => setBeuCustomer(e.target.value)}
-                placeholder="Customer / Rider name (optional)"
+                placeholder={t('kds_beu_customer_ph', 'Customer / Rider name (optional)')}
                 className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
               />
               <input
                 type="text"
                 value={beuRef}
                 onChange={(e) => setBeuRef(e.target.value)}
-                placeholder="beU Order Ref # (optional)"
+                placeholder={t('kds_beu_ref_ph', 'beU Order Ref # (optional)')}
                 className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
               />
             </div>
@@ -1207,7 +1207,7 @@ export function KitchenDisplayView() {
                 type="text"
                 value={beuSearch}
                 onChange={(e) => setBeuSearch(e.target.value)}
-                placeholder="Search menu items..."
+                placeholder={t('kds_search_menu_ph', 'Search menu items...')}
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
               />
             </div>
@@ -1216,11 +1216,11 @@ export function KitchenDisplayView() {
               {beuMenuLoading ? (
                 <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-500">
                   <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-                  <span>Loading menu items...</span>
+                  <span>{t('kds_loading_menu', 'Loading menu items...')}</span>
                 </div>
               ) : beuMenuItems.length === 0 ? (
                 <div className="py-10 text-center text-xs text-stone-500">
-                  No menu items found.
+                  {t('kds_no_menu_items', 'No menu items found.')}
                 </div>
               ) : (
                 beuMenuItems
@@ -1305,7 +1305,7 @@ export function KitchenDisplayView() {
                 }}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
               >
-                {beuSubmitting ? 'Sending...' : 'Send beU Order to Kitchen'}
+                {beuSubmitting ? t('waiter_sending', 'Sending...') : t('kds_beu_send', 'Send beU Order to Kitchen')}
               </button>
             </div>
           </div>

@@ -133,11 +133,11 @@ export function NotificationCenter() {
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <h3 className="font-heading font-black text-sm text-stone-900">
-                  {lang === 'am' ? 'ማሳወቂያዎች' : 'Notifications'}
+                  {t('notif_title', 'Notifications')}
                 </h3>
                 {unreadCount > 0 && (
                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                    {unreadCount} {lang === 'am' ? 'አዲስ' : 'new'}
+                    {unreadCount} {t('notif_new', 'new')}
                   </span>
                 )}
               </div>
@@ -154,7 +154,7 @@ export function NotificationCenter() {
                     title="Mark all as read"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{lang === 'am' ? 'ሁሉንም አንብብ' : 'Read all'}</span>
+                    <span className="hidden sm:inline">{t('notif_read_all', 'Read all')}</span>
                   </button>
                 )}
                 {notifications.length > 0 && (

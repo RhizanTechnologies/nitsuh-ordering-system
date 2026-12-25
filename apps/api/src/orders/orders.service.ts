@@ -2299,6 +2299,11 @@ export class OrdersService {
       throw new BadRequestException('No active staff user found to record order');
     }
 
+    const { discountPercent } = await this.getBeuSettings();
+    const subtotal = Number(totalAmount.toFixed(2));
+    const discount = Number(((subtotal * discountPercent) / 100).toFixed(2));
+    const netTotal = Number((subtotal - discount).toFixed(2));
+
     const orderNumber = `BEU-${Date.now().toString().slice(-5)}`;
     const beuTag = `[beU Delivery${dto.externalRef ? ` Ref:${dto.externalRef}` : ''}]`;
 
@@ -2312,8 +2317,9 @@ export class OrdersService {
         cashier: { connect: { id: actor.id } },
         customerName: dto.customerName || 'beU Delivery',
         notes: `${beuTag} ${dto.notes || ''}`.trim(),
-        subtotal: totalAmount,
-        totalAmount,
+        subtotal,
+        discount,
+        totalAmount: netTotal,
         items: { create: itemsData },
       },
       include: {
@@ -2604,6 +2610,41 @@ export class OrdersService {
       deductedCount: deductions.length,
       orderCancelled,
     };
+  }
+
+  async getBeuSettings(): Promise<{ discountPercent: number }> {
+    const existing = await this.prisma.auditLog.findFirst({
+      where: { entityName: 'SYSTEM_CONFIG', entityId: 'BEU_DISCOUNT' },
+      orderBy: { createdAt: 'desc' },
+    }).catch(() => null);
+    const val = (existing?.newValue as { discountPercent?: number }) || {};
+    const pct = Number(val.discountPercent);
+    return {
+      discountPercent: Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : 14,
+    };
+  }
+
+  async updateBeuSettings(discountPercent: number, userId?: string) {
+    const pct = Number(discountPercent);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      throw new BadRequestException('Discount percent must be between 0 and 100');
+    }
+    const actor =
+      (userId ? await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }) : null) ||
+      (await this.prisma.user.findFirst({ where: { isActive: true }, select: { id: true } }));
+    if (!actor) throw new BadRequestException('No active user found');
+
+    await this.prisma.auditLog.create({
+      data: {
+        userId: actor.id,
+        action: 'UPDATE_BEU_DISCOUNT',
+        entityName: 'SYSTEM_CONFIG',
+        entityId: 'BEU_DISCOUNT',
+        reason: `beU delivery commission/discount updated to ${pct}%`,
+        newValue: { discountPercent: pct },
+      },
+    });
+    return { discountPercent: pct };
   }
 
   // 9. Get beU Delivery Orders for Owner visibility (filtered by timeframe matching dashboard)

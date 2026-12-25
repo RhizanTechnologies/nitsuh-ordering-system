@@ -121,6 +121,8 @@ export function PosView() {
   const [groupFilter, setGroupFilter] = useState<'ALL' | 'BURGER' | 'PIZZA' | 'CHICKEN' | 'FRIES' | 'DRINKS' | 'COFFEE' | 'BAKERY' | 'FASTING'>('ALL');
   const categoryTabsRef = useCenterActiveTab(`${groupFilter}:${selectedCategory}`);
   const [tables, setTables] = useState<any[]>([]);
+  const [staffList, setStaffList] = useState<any[]>([]);
+  const [selectedOrderStaffId, setSelectedOrderStaffId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Live Orders & Slips State
@@ -179,6 +181,17 @@ export function PosView() {
       await Promise.all([
         fetchApi('/menu/categories').then(setCategories).catch(() => {}),
         fetchApi('/menu/items').then(setAllItems).catch(() => {}),
+        fetchApi('/users')
+          .then((usersData) => {
+            if (Array.isArray(usersData)) {
+              const active = usersData.filter((u: any) => u.isActive !== false);
+              setStaffList(active);
+              if (!selectedOrderStaffId && currentUser?.id) {
+                setSelectedOrderStaffId(currentUser.id);
+              }
+            }
+          })
+          .catch(() => {}),
         fetchApi('/menu/tables')
           .then((tablesData) => {
             setTables(tablesData);
@@ -757,6 +770,7 @@ export function PosView() {
         method: 'POST',
         body: JSON.stringify({
           cashierId: currentUser.id || 'c01-cashier',
+          waiterId: selectedOrderStaffId || currentUser?.id || 'c01-cashier',
           confirm: fireToKitchen,
           tableId: selectedTableObj ? selectedTableObj.id : null,
           customerName: isTakeaway ? (customerName.trim() || 'Takeaway Customer') : (customerName || 'Guest'),
@@ -938,6 +952,7 @@ export function PosView() {
         method: 'POST',
         body: JSON.stringify({
           cashierId: currentUser.id || 'c01-cashier',
+          waiterId: selectedOrderStaffId || currentUser?.id || 'c01-cashier',
           tableId: selectedTableObj ? selectedTableObj.id : null,
           customerName: isTakeaway ? (customerName.trim() || 'Takeaway Customer') : (customerName || 'Guest'),
           orderType,
@@ -1164,8 +1179,26 @@ export function PosView() {
         </div>
       </div>
 
-      {/* Customer & Destination Pickers */}
+      {/* Customer, Ordered By (Staff / Owner) & Destination Pickers */}
       <div className={`p-3.5 sm:p-4 grid ${isTakeaway ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5 sm:gap-3 border-b border-stone-200/90 dark:border-white/10 flex-shrink-0`}>
+        {staffList.length > 0 && (
+          <div className={isTakeaway ? 'col-span-2' : ''}>
+            <label className="block text-[10px] sm:text-[11px] font-bold text-stone-500 dark:text-zinc-400 uppercase mb-1">
+              {t('pos_ordered_by', 'Ordered By (Staff / Owner)')}
+            </label>
+            <select
+              value={selectedOrderStaffId || currentUser?.id || ''}
+              onChange={(e) => setSelectedOrderStaffId(e.target.value)}
+              className="w-full bg-stone-100 dark:bg-white/[0.04] border border-stone-200/90 dark:border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-bold text-stone-900 dark:text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+            >
+              {staffList.map((u: any) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({t(`role_${String(u.role || '').toLowerCase()}`, u.role)})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {isTakeaway && (
           <div>
             <label className="block text-[10px] sm:text-[11px] font-bold text-stone-500 dark:text-zinc-400 uppercase mb-1">
