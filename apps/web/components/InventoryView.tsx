@@ -2018,7 +2018,7 @@ export function InventoryView() {
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5 text-white" />
-                    <span>Direct Send to Kitchen</span>
+                    <span>{t('inv_direct_send_kitchen', 'Direct Send to Kitchen')}</span>
                   </button>
                 )}
               </div>

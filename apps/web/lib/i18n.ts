@@ -650,6 +650,7 @@ export const translations: Record<Language, Record<string, string>> = {
     inv_next: 'Next',
     inv_showing: 'Showing',
     inv_of: 'of',
+    inv_direct_send_kitchen: 'Direct Send to Kitchen',
 
     // Waiter Station Breakdown
     waiter_kitchen_label: 'Kitchen',
@@ -1375,6 +1376,7 @@ export const translations: Record<Language, Record<string, string>> = {
     inv_batch_dispatching: 'በመላክ ላይ...',
     inv_batch_exceeds: 'ካለው ክምችት በላይ ነው',
     inv_batch_deliver: 'ጥቅል ወደ ኩሽና ላክ',
+    inv_direct_send_kitchen: 'በቀጥታ ወደ ኩሽና ላክ',
     inv_items_unit: 'እቃዎች',
   },
 };
