@@ -197,18 +197,34 @@ export class AnalyticsService {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // 10. Stock Valuations
-    const balances = await this.prisma.inventoryBalance.findMany({
-      include: {
-        location: true,
-        ingredient: true,
-      },
-    });
+    // 10. Stock Valuations (Countable items only — non-countable items have no unit qty/price valuation)
+    const [balances, metaLogs] = await Promise.all([
+      this.prisma.inventoryBalance.findMany({
+        include: {
+          location: true,
+          ingredient: true,
+        },
+      }),
+      this.prisma.auditLog.findMany({
+        where: { entityName: 'INGREDIENT_META' },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const nonCountableIds = new Set<string>();
+    for (const m of metaLogs) {
+      const val: any = m.newValue;
+      if (val && typeof val === 'object') {
+        if (val.isCountable === false) nonCountableIds.add(m.entityId);
+        else if (val.isCountable === true) nonCountableIds.delete(m.entityId);
+      }
+    }
 
     let mainStoreValuation = 0;
     let kitchenStoreValuation = 0;
 
     for (const b of balances) {
+      if (nonCountableIds.has(b.ingredientId)) continue;
       const val = Number(b.quantity || 0) * Number(b.ingredient?.currentCostPerBaseUnit || 0);
       if (b.location?.type === 'MAIN_STORE') {
         mainStoreValuation += val;

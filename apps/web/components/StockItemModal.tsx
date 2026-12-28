@@ -126,8 +126,8 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
       setError('Please enter a stock item name');
       return;
     }
-    const costNum = parseFloat(costPerUnit);
-    if (isNaN(costNum) || costNum < 0) {
+    const costNum = isCountable ? parseFloat(costPerUnit) : 0;
+    if (isCountable && (isNaN(costNum) || costNum < 0)) {
       setError('Please enter a valid cost per base unit');
       return;
     }
@@ -151,9 +151,9 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
             sku: sku.trim() || undefined,
             category: finalCategory,
             baseUnitId,
-            currentCostPerBaseUnit: costNum,
-            reorderThresholdMain: parseFloat(reorderThresholdMain) || 0,
-            reorderThresholdKitchen: parseFloat(reorderThresholdKitchen) || 0,
+            currentCostPerBaseUnit: isCountable ? costNum : 0,
+            reorderThresholdMain: isCountable ? (parseFloat(reorderThresholdMain) || 0) : 0,
+            reorderThresholdKitchen: isCountable ? (parseFloat(reorderThresholdKitchen) || 0) : 0,
           }),
         });
       } else {
@@ -164,11 +164,11 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
             sku: sku.trim() || undefined,
             category: finalCategory,
             baseUnitId,
-            currentCostPerBaseUnit: costNum,
-            reorderThresholdMain: parseFloat(reorderThresholdMain) || 0,
-            reorderThresholdKitchen: parseFloat(reorderThresholdKitchen) || 0,
-            initialMainStock: parseFloat(initialMainStock) || 0,
-            initialKitchenStock: parseFloat(initialKitchenStock) || 0,
+            currentCostPerBaseUnit: isCountable ? costNum : 0,
+            reorderThresholdMain: isCountable ? (parseFloat(reorderThresholdMain) || 0) : 0,
+            reorderThresholdKitchen: isCountable ? (parseFloat(reorderThresholdKitchen) || 0) : 0,
+            initialMainStock: isCountable ? (parseFloat(initialMainStock) || 0) : 0,
+            initialKitchenStock: isCountable ? (parseFloat(initialKitchenStock) || 0) : 0,
           }),
         });
         savedId = created?.id;
@@ -445,77 +445,81 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
             </div>
           </div>
 
-          {/* Unit Cost Valuation */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <DollarSign className="w-3 h-3 text-emerald-600" />
-                <span>{t('stock_cost_unit', 'Cost per Base Unit (ETB)')}</span>
-                <span className="text-emerald-600">*</span>
-              </span>
-              <span className="text-[10px] text-emerald-700 font-bold lowercase">
-                per {selectedUnit?.symbol || 'unit'}
-              </span>
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                step="any"
-                required
-                placeholder="0.00"
-                value={costPerUnit}
-                onChange={(e) => setCostPerUnit(e.target.value)}
-                className="w-full bg-white border border-stone-300 rounded-2xl pl-4 pr-16 py-2.5 text-xs font-black text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
-              />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
-                {lang === 'am' ? 'ብር' : 'ETB'} / {selectedUnit?.symbol || 'unit'}
-              </span>
-            </div>
-          </div>
-
-          {/* Reorder Threshold Alerts */}
-          <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-stone-900">
-              <Sliders className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{t('stock_alert_cutoffs', 'Low-Stock Alert Cutoffs')}</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[10px] text-stone-600 uppercase font-bold">
-                  {t('stock_main_alert', 'Main Warehouse Alert (≤)')}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    step="any"
-                    value={reorderThresholdMain}
-                    onChange={(e) => setReorderThresholdMain(e.target.value)}
-                    className="w-full bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
-                  />
-                  <span className="text-xs font-bold text-stone-500">{selectedUnit?.symbol}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] text-stone-600 uppercase font-bold">
-                  {t('stock_kitchen_alert', 'Kitchen Store Alert (≤)')}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    step="any"
-                    value={reorderThresholdKitchen}
-                    onChange={(e) => setReorderThresholdKitchen(e.target.value)}
-                    className="w-full bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
-                  />
-                  <span className="text-xs font-bold text-stone-500">{selectedUnit?.symbol}</span>
-                </div>
+          {/* Unit Cost Valuation (Countable items only) */}
+          {isCountable && (
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <DollarSign className="w-3 h-3 text-emerald-600" />
+                  <span>{t('stock_cost_unit', 'Cost per Base Unit (ETB)')}</span>
+                  <span className="text-emerald-600">*</span>
+                </span>
+                <span className="text-[10px] text-emerald-700 font-bold lowercase">
+                  per {selectedUnit?.symbol || 'unit'}
+                </span>
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  placeholder="0.00"
+                  value={costPerUnit}
+                  onChange={(e) => setCostPerUnit(e.target.value)}
+                  className="w-full bg-white border border-stone-300 rounded-2xl pl-4 pr-16 py-2.5 text-xs font-black text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
+                  {lang === 'am' ? 'ብር' : 'ETB'} / {selectedUnit?.symbol || 'unit'}
+                </span>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Initial Opening Stock (Create mode only) */}
-          {!isEditing && (
+          {/* Reorder Threshold Alerts (Countable items only) */}
+          {isCountable && (
+            <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-stone-900">
+                <Sliders className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{t('stock_alert_cutoffs', 'Low-Stock Alert Cutoffs')}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[10px] text-stone-600 uppercase font-bold">
+                    {t('stock_main_alert', 'Main Warehouse Alert (≤)')}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      value={reorderThresholdMain}
+                      onChange={(e) => setReorderThresholdMain(e.target.value)}
+                      className="w-full bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <span className="text-xs font-bold text-stone-500">{selectedUnit?.symbol}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] text-stone-600 uppercase font-bold">
+                    {t('stock_kitchen_alert', 'Kitchen Store Alert (≤)')}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      value={reorderThresholdKitchen}
+                      onChange={(e) => setReorderThresholdKitchen(e.target.value)}
+                      className="w-full bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <span className="text-xs font-bold text-stone-500">{selectedUnit?.symbol}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Initial Opening Stock (Create mode, Countable items only) */}
+          {!isEditing && isCountable && (
             <div className="p-3.5 bg-emerald-50/50 border border-emerald-200/70 rounded-2xl space-y-3">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">

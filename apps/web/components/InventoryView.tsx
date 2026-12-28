@@ -823,7 +823,7 @@ export function InventoryView() {
                 </strong>
               </span>
             </div>
-            {!isHeadChefOnly && (
+            {!isHeadChefOnly && !isNonCountable && (
               <div className="text-right">
                 <div className="text-xs sm:text-sm font-black text-amber-800">
                   {unitCost.toFixed(4)} ETB
@@ -1213,8 +1213,9 @@ export function InventoryView() {
             return matchesSearch && matchesCategory && matchesCountability;
           });
 
-          // Compute store-aware KPI totals
+          // Compute store-aware KPI totals (Countable items only)
           const totalValuation = rawIngredients.reduce((sum, item) => {
+            if (ingredientMeta[item.id]?.isCountable === false) return sum;
             const cost = Number(item.currentCostPerBaseUnit || 0);
             const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
             const kitQty = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity || 0);
@@ -4300,6 +4301,7 @@ export function InventoryView() {
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
               {kpiDetailModal === 'valuation' && (() => {
                 const ranked = rawIngredients
+                  .filter((item) => ingredientMeta[item.id]?.isCountable !== false)
                   .map((item) => {
                     const cost = Number(item.currentCostPerBaseUnit || 0);
                     const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
@@ -4365,12 +4367,15 @@ export function InventoryView() {
                   const cat = item.category || 'General';
                   const entry = catMap.get(cat) || { count: 0, countable: 0, nonCountable: 0, worth: 0 };
                   entry.count += 1;
-                  if (item.trackExactQuantity === false) entry.nonCountable += 1;
+                  const isNonCount = ingredientMeta[item.id]?.isCountable === false;
+                  if (isNonCount) entry.nonCountable += 1;
                   else entry.countable += 1;
-                  const cost = Number(item.currentCostPerBaseUnit || 0);
-                  const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
-                  const kitQty = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity || 0);
-                  entry.worth += (mainQty + kitQty) * cost;
+                  if (!isNonCount) {
+                    const cost = Number(item.currentCostPerBaseUnit || 0);
+                    const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
+                    const kitQty = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity || 0);
+                    entry.worth += (mainQty + kitQty) * cost;
+                  }
                   catMap.set(cat, entry);
                 }
                 const list = Array.from(catMap.entries()).sort((a, b) => b[1].count - a[1].count);
@@ -4405,8 +4410,8 @@ export function InventoryView() {
               })()}
 
               {kpiDetailModal === 'items' && (() => {
-                const countableCount = rawIngredients.filter((i) => i.trackExactQuantity !== false).length;
-                const nonCountableCount = rawIngredients.filter((i) => i.trackExactQuantity === false).length;
+                const countableCount = rawIngredients.filter((i) => ingredientMeta[i.id]?.isCountable !== false).length;
+                const nonCountableCount = rawIngredients.filter((i) => ingredientMeta[i.id]?.isCountable === false).length;
                 const groups: Array<{ label: string; count: number; filter: 'ALL' | 'COUNTABLE' | 'NON_COUNTABLE'; badge: string }> = [
                   { label: t('inv_all_types', 'All Types'), count: rawIngredients.length, filter: 'ALL', badge: 'bg-stone-100 text-stone-800 border-stone-300' },
                   { label: t('inv_countable', 'Countable'), count: countableCount, filter: 'COUNTABLE', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
