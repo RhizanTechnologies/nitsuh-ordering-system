@@ -171,6 +171,7 @@ export function InventoryView() {
   const [lowStockPage, setLowStockPage] = useState(1);
   const [transferPage, setTransferPage] = useState(1);
   const [transferDateFilter, setTransferDateFilter] = useState('');
+  const [kpiDetailModal, setKpiDetailModal] = useState<'items' | 'categories' | 'valuation' | null>(null);
   const STOCK_PAGE_SIZE = 15;
   const TRANSFER_PAGE_SIZE = 10;
 
@@ -1414,40 +1415,86 @@ export function InventoryView() {
                   </div>
                 </div>
 
-                {/* KPI Overview Strip */}
+                {/* KPI Overview Strip (All cards clearly clickable with breakdown modals) */}
                 <div className={`grid gap-3 ${isHeadChefOnly ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
-                  <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
-                    <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">Total Stock Items</div>
+                  <button
+                    type="button"
+                    onClick={() => setKpiDetailModal('items')}
+                    className="group text-left p-3.5 bg-stone-50 hover:bg-white border border-stone-200/80 hover:border-stone-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                        {t('inv_kpi_total_items', 'Total Stock Items')}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 bg-white group-hover:bg-stone-100 border border-stone-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                        <span>{t('inv_kpi_tap_view', 'View')}</span>
+                        <ArrowRight className="w-2.5 h-2.5" />
+                      </span>
+                    </div>
                     <div className="text-xl font-black text-stone-900 mt-1">{rawIngredients.length}</div>
-                  </div>
-                  <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
-                    <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">Categories</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setKpiDetailModal('categories')}
+                    className="group text-left p-3.5 bg-stone-50 hover:bg-amber-50/40 border border-stone-200/80 hover:border-amber-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                        {t('inv_kpi_categories', 'Categories')}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 group-hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                        <span>{t('inv_kpi_tap_view', 'View')}</span>
+                        <ArrowRight className="w-2.5 h-2.5" />
+                      </span>
+                    </div>
                     <div className="text-xl font-black text-amber-800 mt-1">{categories.length - 1}</div>
-                  </div>
+                  </button>
+
                   {!isHeadChefOnly && (
-                    <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl">
-                      <div className="text-xs font-bold text-stone-500 uppercase tracking-wider">
-                        {effectiveStoreFilter === 'MAIN'
-                          ? 'Main Store Worth'
-                          : effectiveStoreFilter === 'KITCHEN'
-                          ? 'Kitchen Store Worth'
-                          : 'Total Asset Worth'}
+                    <button
+                      type="button"
+                      onClick={() => setKpiDetailModal('valuation')}
+                      className="group text-left p-3.5 bg-stone-50 hover:bg-emerald-50/40 border border-stone-200/80 hover:border-emerald-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                          {effectiveStoreFilter === 'MAIN'
+                            ? t('inv_kpi_main_worth', 'Main Store Worth')
+                            : effectiveStoreFilter === 'KITCHEN'
+                            ? t('inv_kpi_kitchen_worth', 'Kitchen Store Worth')
+                            : t('inv_kpi_total_worth', 'Total Asset Worth')}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                          <span>{t('inv_kpi_tap_breakdown', 'Breakdown')}</span>
+                          <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
                       </div>
                       <div className="text-xl font-black text-emerald-700 mt-1">
                         {totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
                         <span className="text-xs">ETB</span>
                       </div>
-                    </div>
+                    </button>
                   )}
-                  <div
+
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('low_stock')}
-                    className="p-3.5 bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-2xl cursor-pointer transition"
+                    className="group text-left p-3.5 bg-rose-50/70 hover:bg-rose-50 border border-rose-200 hover:border-rose-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
                   >
-                    <div className="text-xs font-bold text-rose-700 uppercase tracking-wider">Low-Stock Warnings</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-rose-700 uppercase tracking-wider truncate">
+                        {t('inv_kpi_low_stock', 'Low-Stock Warnings')}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 bg-white group-hover:bg-rose-100 border border-rose-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                        <span>{t('inv_kpi_tap_view', 'View')}</span>
+                        <ArrowRight className="w-2.5 h-2.5" />
+                      </span>
+                    </div>
                     <div className={`text-xl font-black mt-1 ${lowStockCount > 0 ? 'text-rose-700' : 'text-stone-700'}`}>
                       {lowStockCount}
                     </div>
-                  </div>
+                  </button>
                 </div>
 
                 {/* Full-Width Search Bar + Store Filter & Category Dropdown */}
@@ -4209,6 +4256,183 @@ export function InventoryView() {
               >
                 {giveKitchenSubmitting ? t('inv_saving', 'Saving...') : t('inv_give_kitchen_save', 'Save & Log Date')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* KPI DETAIL MODAL: TOP COSTING ITEMS / CATEGORIES / STOCK OVERVIEW */}
+      {kpiDetailModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in"
+          onClick={() => setKpiDetailModal(null)}
+        >
+          <div
+            className="bg-white border border-stone-200 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 sm:p-5 border-b border-stone-200 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-stone-900">
+                  {kpiDetailModal === 'valuation'
+                    ? t('inv_modal_valuation_title', 'Top Costing Stock Items')
+                    : kpiDetailModal === 'categories'
+                    ? t('inv_modal_categories_title', 'Stock Categories')
+                    : t('inv_modal_items_title', 'Stock Items Overview')}
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  {kpiDetailModal === 'valuation'
+                    ? t('inv_modal_valuation_desc', 'Ranked by total asset value (Quantity × Cost per Base Unit). Tap Edit to fix unit or quantity mismatches.')
+                    : kpiDetailModal === 'categories'
+                    ? t('inv_modal_categories_desc', 'Tap any category to filter the stock catalog.')
+                    : t('inv_modal_items_desc', 'Tap a group below to filter the catalog.')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKpiDetailModal(null)}
+                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+              {kpiDetailModal === 'valuation' && (() => {
+                const ranked = rawIngredients
+                  .map((item) => {
+                    const cost = Number(item.currentCostPerBaseUnit || 0);
+                    const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
+                    const kitQty = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity || 0);
+                    const qty = catalogStoreFilter === 'MAIN' ? mainQty : catalogStoreFilter === 'KITCHEN' ? kitQty : mainQty + kitQty;
+                    return { item, cost, mainQty, kitQty, qty, worth: qty * cost };
+                  })
+                  .sort((a, b) => b.worth - a.worth);
+
+                return ranked.map(({ item, cost, mainQty, kitQty, worth }, idx) => (
+                  <div
+                    key={item.id}
+                    className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                      idx === 0 && worth > 100000
+                        ? 'bg-amber-50/70 border-amber-300'
+                        : 'bg-stone-50/70 border-stone-200'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-700">
+                          #{idx + 1}
+                        </span>
+                        <span className="text-xs font-black text-stone-900 truncate">{item.name}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-600">
+                          {item.category || 'General'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-stone-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                        <span>Main: <b>{mainQty.toLocaleString()} {item.baseUnit?.symbol || ''}</b></span>
+                        <span>Kitchen: <b>{kitQty.toLocaleString()} {item.baseUnit?.symbol || ''}</b></span>
+                        <span>{t('inv_unit_cost', 'Unit Cost')}: <b>{cost.toLocaleString()} ETB/{item.baseUnit?.symbol || 'unit'}</b></span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        <div className="text-xs sm:text-sm font-black text-emerald-700">
+                          {worth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                        </div>
+                        <div className="text-[10px] text-stone-400 font-semibold">{t('inv_total_worth', 'Total Worth')}</div>
+                      </div>
+                      {isOwnerOrManager && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKpiDetailModal(null);
+                            handleOpenEditStockItem(item);
+                          }}
+                          className="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 cursor-pointer"
+                          title="Edit stock item"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ));
+              })()}
+
+              {kpiDetailModal === 'categories' && (() => {
+                const catMap = new Map<string, { count: number; countable: number; nonCountable: number; worth: number }>();
+                for (const item of rawIngredients) {
+                  const cat = item.category || 'General';
+                  const entry = catMap.get(cat) || { count: 0, countable: 0, nonCountable: 0, worth: 0 };
+                  entry.count += 1;
+                  if (item.trackExactQuantity === false) entry.nonCountable += 1;
+                  else entry.countable += 1;
+                  const cost = Number(item.currentCostPerBaseUnit || 0);
+                  const mainQty = Number(item.balances?.find((b: any) => b.location?.type === 'MAIN_STORE')?.quantity || 0);
+                  const kitQty = Number(item.balances?.find((b: any) => b.location?.type === 'KITCHEN_STORE')?.quantity || 0);
+                  entry.worth += (mainQty + kitQty) * cost;
+                  catMap.set(cat, entry);
+                }
+                const list = Array.from(catMap.entries()).sort((a, b) => b[1].count - a[1].count);
+
+                return list.map(([cat, stats]) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setCatalogCategory(cat);
+                      setStockPage(1);
+                      setKpiDetailModal(null);
+                    }}
+                    className="w-full text-left p-3.5 rounded-2xl border border-stone-200 bg-stone-50/70 hover:bg-amber-50/50 hover:border-amber-300 flex items-center justify-between gap-3 transition cursor-pointer"
+                  >
+                    <div>
+                      <div className="text-xs font-black text-stone-900">{cat}</div>
+                      <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap gap-2">
+                        <span>{stats.count} {t('inv_items_unit', 'items')}</span>
+                        <span>• {stats.countable} {t('inv_countable', 'Countable')}</span>
+                        <span>• {stats.nonCountable} {t('inv_non_countable', 'Non-Countable')}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-black text-emerald-700">
+                        {stats.worth.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-stone-400" />
+                    </div>
+                  </button>
+                ));
+              })()}
+
+              {kpiDetailModal === 'items' && (() => {
+                const countableCount = rawIngredients.filter((i) => i.trackExactQuantity !== false).length;
+                const nonCountableCount = rawIngredients.filter((i) => i.trackExactQuantity === false).length;
+                const groups: Array<{ label: string; count: number; filter: 'ALL' | 'COUNTABLE' | 'NON_COUNTABLE'; badge: string }> = [
+                  { label: t('inv_all_types', 'All Types'), count: rawIngredients.length, filter: 'ALL', badge: 'bg-stone-100 text-stone-800 border-stone-300' },
+                  { label: t('inv_countable', 'Countable'), count: countableCount, filter: 'COUNTABLE', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+                  { label: t('inv_non_countable', 'Non-Countable'), count: nonCountableCount, filter: 'NON_COUNTABLE', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+                ];
+                return groups.map((g) => (
+                  <button
+                    key={g.filter}
+                    type="button"
+                    onClick={() => {
+                      setCountabilityFilter(g.filter);
+                      setCatalogCategory('ALL');
+                      setCatalogSearch('');
+                      setStockPage(1);
+                      setKpiDetailModal(null);
+                    }}
+                    className={`w-full text-left p-4 rounded-2xl border flex items-center justify-between transition cursor-pointer hover:shadow-xs ${g.badge}`}
+                  >
+                    <span className="text-xs font-black">{g.label}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base font-black">{g.count}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </div>
+                  </button>
+                ));
+              })()}
             </div>
           </div>
         </div>
