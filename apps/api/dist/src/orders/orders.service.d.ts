@@ -39,6 +39,7 @@ export declare class OrdersService {
         customerName?: string;
         waiterId?: string;
         cashierId?: string;
+        enteredAtPos?: 'draft' | 'fire';
         orderType?: OrderType;
         notes?: string;
         discount?: number;
@@ -60,35 +61,25 @@ export declare class OrdersService {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -98,6 +89,16 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
         payments: {
             id: string;
             createdAt: Date;
@@ -109,9 +110,11 @@ export declare class OrdersService {
         }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -122,45 +125,33 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     confirmOrder(orderId: string, cashierId: string): Promise<{
         waiter: {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -170,6 +161,16 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
         payments: {
             id: string;
             createdAt: Date;
@@ -181,9 +182,11 @@ export declare class OrdersService {
         }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -194,10 +197,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     updateAndConfirmDraftNote(orderId: string, data: {
         cashierId: string;
@@ -213,35 +214,25 @@ export declare class OrdersService {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -251,6 +242,16 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
         payments: {
             id: string;
             createdAt: Date;
@@ -262,9 +263,11 @@ export declare class OrdersService {
         }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -275,10 +278,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     createPosOrder(data: {
         cashierId: string;
@@ -299,35 +300,25 @@ export declare class OrdersService {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -337,6 +328,16 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
         payments: {
             id: string;
             createdAt: Date;
@@ -348,9 +349,11 @@ export declare class OrdersService {
         }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -361,45 +364,33 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     updateStationOrderStatus(orderId: string, station: 'KITCHEN' | 'BARISTA', itemStatus: ItemPrepStatus | 'PENDING' | 'PREPARING' | 'READY' | 'SERVED', actorUserId?: string): Promise<{
         waiter: {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -409,11 +400,23 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -424,10 +427,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     recordPayment(orderId: string, data: {
         amount: number;
@@ -448,35 +449,25 @@ export declare class OrdersService {
                 id: string;
                 name: string;
             };
-            table: {
-                id: string;
-                tableNumber: string;
-                capacity: number;
-                status: import("@prisma/client").$Enums.TableStatus;
-            };
-            cashier: {
-                id: string;
-                name: string;
-            };
             items: ({
                 menuItem: {
+                    description: string | null;
                     id: string;
                     name: string;
-                    price: Prisma.Decimal;
                     createdAt: Date;
                     updatedAt: Date;
                     categoryId: string;
-                    description: string | null;
+                    price: Prisma.Decimal;
                     isDirectSale: boolean;
+                    directIngredientId: string | null;
                     prepSection: string;
                     imageUrl: string | null;
                     isAvailable: boolean;
-                    directIngredientId: string | null;
                 };
             } & {
                 id: string;
-                status: import("@prisma/client").$Enums.ItemPrepStatus;
                 quantity: number;
+                status: import("@prisma/client").$Enums.ItemPrepStatus;
                 menuItemId: string;
                 subtotal: Prisma.Decimal;
                 tip: Prisma.Decimal;
@@ -486,6 +477,16 @@ export declare class OrdersService {
                 costAtSale: Prisma.Decimal | null;
                 selectedAddons: Prisma.JsonValue | null;
             })[];
+            table: {
+                id: string;
+                status: import("@prisma/client").$Enums.TableStatus;
+                tableNumber: string;
+                capacity: number;
+            };
+            cashier: {
+                id: string;
+                name: string;
+            };
             payments: {
                 id: string;
                 createdAt: Date;
@@ -497,9 +498,11 @@ export declare class OrdersService {
             }[];
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.OrderStatus;
             createdAt: Date;
             updatedAt: Date;
+            status: import("@prisma/client").$Enums.OrderStatus;
+            notes: string | null;
+            totalAmount: Prisma.Decimal;
             orderNumber: string;
             orderType: import("@prisma/client").$Enums.OrderType;
             tableId: string | null;
@@ -510,14 +513,13 @@ export declare class OrdersService {
             tip: Prisma.Decimal;
             tax: Prisma.Decimal;
             discount: Prisma.Decimal;
-            totalAmount: Prisma.Decimal;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
             cancellationReason: string | null;
-            notes: string | null;
         };
     }>;
     appendItemsToOrder(orderId: string, data: {
         cashierId: string;
+        fromPos?: boolean;
         notes?: string;
         clientRequestId?: string;
         items: OrderItemInput[];
@@ -534,35 +536,25 @@ export declare class OrdersService {
             id: string;
             name: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
-        cashier: {
-            id: string;
-            name: string;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -572,6 +564,16 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
+        cashier: {
+            id: string;
+            name: string;
+        };
         payments: {
             id: string;
             createdAt: Date;
@@ -582,9 +584,11 @@ export declare class OrdersService {
             transactionRef: string | null;
         }[];
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -595,10 +599,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }[]>;
     getWaiterDraftSlips(): Promise<({
         waiter: {
@@ -606,31 +608,25 @@ export declare class OrdersService {
             name: string;
             avatarUrl: string;
         };
-        table: {
-            id: string;
-            tableNumber: string;
-            capacity: number;
-            status: import("@prisma/client").$Enums.TableStatus;
-        };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -640,11 +636,19 @@ export declare class OrdersService {
             costAtSale: Prisma.Decimal | null;
             selectedAddons: Prisma.JsonValue | null;
         })[];
+        table: {
+            id: string;
+            status: import("@prisma/client").$Enums.TableStatus;
+            tableNumber: string;
+            capacity: number;
+        };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -655,10 +659,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     })[]>;
     createBeuOrder(dto: {
         userId: string;
@@ -678,23 +680,23 @@ export declare class OrdersService {
         };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -705,9 +707,11 @@ export declare class OrdersService {
             selectedAddons: Prisma.JsonValue | null;
         })[];
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -718,10 +722,8 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     }>;
     recordCookingStageWaste(orderId: string, dto: {
         userId?: string;
@@ -749,23 +751,23 @@ export declare class OrdersService {
         };
         items: ({
             menuItem: {
+                description: string | null;
                 id: string;
                 name: string;
-                price: Prisma.Decimal;
                 createdAt: Date;
                 updatedAt: Date;
                 categoryId: string;
-                description: string | null;
+                price: Prisma.Decimal;
                 isDirectSale: boolean;
+                directIngredientId: string | null;
                 prepSection: string;
                 imageUrl: string | null;
                 isAvailable: boolean;
-                directIngredientId: string | null;
             };
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.ItemPrepStatus;
             quantity: number;
+            status: import("@prisma/client").$Enums.ItemPrepStatus;
             menuItemId: string;
             subtotal: Prisma.Decimal;
             tip: Prisma.Decimal;
@@ -777,9 +779,11 @@ export declare class OrdersService {
         })[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.OrderStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        notes: string | null;
+        totalAmount: Prisma.Decimal;
         orderNumber: string;
         orderType: import("@prisma/client").$Enums.OrderType;
         tableId: string | null;
@@ -790,9 +794,7 @@ export declare class OrdersService {
         tip: Prisma.Decimal;
         tax: Prisma.Decimal;
         discount: Prisma.Decimal;
-        totalAmount: Prisma.Decimal;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
         cancellationReason: string | null;
-        notes: string | null;
     })[]>;
 }

@@ -23,32 +23,38 @@ export declare class InventoryService {
             } & {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
             };
         } & {
             id: string;
+            locationId: string;
+            ingredientId: string;
             quantity: Prisma.Decimal;
             reservedQuantity: Prisma.Decimal;
             lastUpdatedAt: Date;
-            locationId: string;
-            ingredientId: string;
         })[];
     } & {
         id: string;
         name: string;
-        createdAt: Date;
         type: import("@prisma/client").$Enums.LocationType;
+        createdAt: Date;
     })[]>;
     private checkAndEmitLowStockAlert;
     getLowStockAlerts(locationType?: LocationType): Promise<({
+        location: {
+            id: string;
+            name: string;
+            type: import("@prisma/client").$Enums.LocationType;
+            createdAt: Date;
+        };
         ingredient: {
             baseUnit: {
                 symbol: string;
@@ -60,29 +66,23 @@ export declare class InventoryService {
         } & {
             id: string;
             name: string;
-            isActive: boolean;
             createdAt: Date;
-            updatedAt: Date;
-            category: string;
             sku: string;
+            category: string;
             baseUnitId: string;
             currentCostPerBaseUnit: Prisma.Decimal;
             reorderThresholdMain: Prisma.Decimal;
             reorderThresholdKitchen: Prisma.Decimal;
-        };
-        location: {
-            id: string;
-            name: string;
-            createdAt: Date;
-            type: import("@prisma/client").$Enums.LocationType;
+            isActive: boolean;
+            updatedAt: Date;
         };
     } & {
         id: string;
+        locationId: string;
+        ingredientId: string;
         quantity: Prisma.Decimal;
         reservedQuantity: Prisma.Decimal;
         lastUpdatedAt: Date;
-        locationId: string;
-        ingredientId: string;
     })[]>;
     getStockCategories(): Promise<{
         name: string;
@@ -163,6 +163,19 @@ export declare class InventoryService {
         unitId: string;
     }[], notes?: string): Promise<{
         items: ({
+            ingredient: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                sku: string;
+                category: string;
+                baseUnitId: string;
+                currentCostPerBaseUnit: Prisma.Decimal;
+                reorderThresholdMain: Prisma.Decimal;
+                reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
             unit: {
                 symbol: string;
                 id: string;
@@ -170,26 +183,13 @@ export declare class InventoryService {
                 type: import("@prisma/client").$Enums.UnitType;
                 baseMultiplier: Prisma.Decimal;
             };
-            ingredient: {
-                id: string;
-                name: string;
-                isActive: boolean;
-                createdAt: Date;
-                updatedAt: Date;
-                category: string;
-                sku: string;
-                baseUnitId: string;
-                currentCostPerBaseUnit: Prisma.Decimal;
-                reorderThresholdMain: Prisma.Decimal;
-                reorderThresholdKitchen: Prisma.Decimal;
-            };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
@@ -198,14 +198,14 @@ export declare class InventoryService {
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -215,6 +215,19 @@ export declare class InventoryService {
         dispatchedQty: number;
     }[]): Promise<{
         items: ({
+            ingredient: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                sku: string;
+                category: string;
+                baseUnitId: string;
+                currentCostPerBaseUnit: Prisma.Decimal;
+                reorderThresholdMain: Prisma.Decimal;
+                reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
             unit: {
                 symbol: string;
                 id: string;
@@ -222,26 +235,13 @@ export declare class InventoryService {
                 type: import("@prisma/client").$Enums.UnitType;
                 baseMultiplier: Prisma.Decimal;
             };
-            ingredient: {
-                id: string;
-                name: string;
-                isActive: boolean;
-                createdAt: Date;
-                updatedAt: Date;
-                category: string;
-                sku: string;
-                baseUnitId: string;
-                currentCostPerBaseUnit: Prisma.Decimal;
-                reorderThresholdMain: Prisma.Decimal;
-                reorderThresholdKitchen: Prisma.Decimal;
-            };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
@@ -254,14 +254,14 @@ export declare class InventoryService {
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -272,6 +272,19 @@ export declare class InventoryService {
         receivedQty: number;
     }[]): Promise<{
         items: ({
+            ingredient: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                sku: string;
+                category: string;
+                baseUnitId: string;
+                currentCostPerBaseUnit: Prisma.Decimal;
+                reorderThresholdMain: Prisma.Decimal;
+                reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
             unit: {
                 symbol: string;
                 id: string;
@@ -279,26 +292,13 @@ export declare class InventoryService {
                 type: import("@prisma/client").$Enums.UnitType;
                 baseMultiplier: Prisma.Decimal;
             };
-            ingredient: {
-                id: string;
-                name: string;
-                isActive: boolean;
-                createdAt: Date;
-                updatedAt: Date;
-                category: string;
-                sku: string;
-                baseUnitId: string;
-                currentCostPerBaseUnit: Prisma.Decimal;
-                reorderThresholdMain: Prisma.Decimal;
-                reorderThresholdKitchen: Prisma.Decimal;
-            };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
@@ -311,20 +311,33 @@ export declare class InventoryService {
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
     }>;
     rejectTransfer(transferId: string, rejectedById?: string, reason?: string): Promise<{
         items: ({
+            ingredient: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                sku: string;
+                category: string;
+                baseUnitId: string;
+                currentCostPerBaseUnit: Prisma.Decimal;
+                reorderThresholdMain: Prisma.Decimal;
+                reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
             unit: {
                 symbol: string;
                 id: string;
@@ -332,26 +345,13 @@ export declare class InventoryService {
                 type: import("@prisma/client").$Enums.UnitType;
                 baseMultiplier: Prisma.Decimal;
             };
-            ingredient: {
-                id: string;
-                name: string;
-                isActive: boolean;
-                createdAt: Date;
-                updatedAt: Date;
-                category: string;
-                sku: string;
-                baseUnitId: string;
-                currentCostPerBaseUnit: Prisma.Decimal;
-                reorderThresholdMain: Prisma.Decimal;
-                reorderThresholdKitchen: Prisma.Decimal;
-            };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
@@ -364,14 +364,14 @@ export declare class InventoryService {
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -381,13 +381,6 @@ export declare class InventoryService {
         quantity: number;
     }[], notes?: string): Promise<{
         items: ({
-            unit: {
-                symbol: string;
-                id: string;
-                name: string;
-                type: import("@prisma/client").$Enums.UnitType;
-                baseMultiplier: Prisma.Decimal;
-            };
             ingredient: {
                 baseUnit: {
                     symbol: string;
@@ -399,36 +392,43 @@ export declare class InventoryService {
             } & {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
+            unit: {
+                symbol: string;
+                id: string;
+                name: string;
+                type: import("@prisma/client").$Enums.UnitType;
+                baseMultiplier: Prisma.Decimal;
             };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         sourceLocation: {
             id: string;
             name: string;
-            createdAt: Date;
             type: import("@prisma/client").$Enums.LocationType;
+            createdAt: Date;
         };
         destLocation: {
             id: string;
             name: string;
-            createdAt: Date;
             type: import("@prisma/client").$Enums.LocationType;
+            createdAt: Date;
         };
         requestedBy: {
             id: string;
@@ -440,14 +440,14 @@ export declare class InventoryService {
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -466,15 +466,15 @@ export declare class InventoryService {
     } & {
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
-        updatedAt: Date;
-        category: string;
         sku: string;
+        category: string;
         baseUnitId: string;
         currentCostPerBaseUnit: Prisma.Decimal;
         reorderThresholdMain: Prisma.Decimal;
         reorderThresholdKitchen: Prisma.Decimal;
+        isActive: boolean;
+        updatedAt: Date;
     }>;
     recordWastage(userId: string, ingredientId: string, quantity: number, reason: string, requestedLocationType?: LocationType): Promise<any>;
     recordDishWastage(userId: string, menuItemId: string, quantity: number, reason: string): Promise<{
@@ -507,17 +507,17 @@ export declare class InventoryService {
         status: string;
         transaction: {
             id: string;
-            quantity: Prisma.Decimal;
-            ingredientId: string;
             createdAt: Date;
-            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
+            ingredientId: string;
+            quantity: Prisma.Decimal;
+            userId: string;
+            reason: string | null;
             sourceLocationId: string | null;
             destLocationId: string | null;
+            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
             unitCost: Prisma.Decimal;
             totalCost: Prisma.Decimal;
             referenceId: string | null;
-            reason: string | null;
-            userId: string;
         };
     }>;
     rejectWastageRequest(requestId: string, approverUserId: string): Promise<{
@@ -526,13 +526,6 @@ export declare class InventoryService {
     private executeRecordWastage;
     getTransfers(): Promise<({
         items: ({
-            unit: {
-                symbol: string;
-                id: string;
-                name: string;
-                type: import("@prisma/client").$Enums.UnitType;
-                baseMultiplier: Prisma.Decimal;
-            };
             ingredient: {
                 baseUnit: {
                     symbol: string;
@@ -544,45 +537,52 @@ export declare class InventoryService {
             } & {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
+            unit: {
+                symbol: string;
+                id: string;
+                name: string;
+                type: import("@prisma/client").$Enums.UnitType;
+                baseMultiplier: Prisma.Decimal;
             };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
         };
         approvedBy: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -590,17 +590,17 @@ export declare class InventoryService {
     getLedger(limit?: number, page?: number, type?: string, search?: string, date?: string): Promise<{
         data: {
             id: string;
-            quantity: Prisma.Decimal;
-            ingredientId: string;
             createdAt: Date;
-            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
+            ingredientId: string;
+            quantity: Prisma.Decimal;
+            userId: string;
+            reason: string | null;
             sourceLocationId: string | null;
             destLocationId: string | null;
+            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
             unitCost: Prisma.Decimal;
             totalCost: Prisma.Decimal;
             referenceId: string | null;
-            reason: string | null;
-            userId: string;
         }[];
         total: number;
         page: number;
@@ -616,9 +616,9 @@ export declare class InventoryService {
         name: string;
         createdAt: Date;
         email: string | null;
-        address: string | null;
-        phone: string | null;
         contactPerson: string | null;
+        phone: string | null;
+        address: string | null;
     })[]>;
     createSupplier(data: {
         name: string;
@@ -631,9 +631,9 @@ export declare class InventoryService {
         name: string;
         createdAt: Date;
         email: string | null;
-        address: string | null;
-        phone: string | null;
         contactPerson: string | null;
+        phone: string | null;
+        address: string | null;
     }>;
     updateSupplier(id: string, data: {
         name?: string;
@@ -646,9 +646,9 @@ export declare class InventoryService {
         name: string;
         createdAt: Date;
         email: string | null;
-        address: string | null;
-        phone: string | null;
         contactPerson: string | null;
+        phone: string | null;
+        address: string | null;
     }>;
     deleteSupplier(id: string): Promise<{
         success: boolean;
@@ -671,20 +671,20 @@ export declare class InventoryService {
             ingredient: {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
             };
         } & {
             id: string;
-            quantity: Prisma.Decimal;
             ingredientId: string;
+            quantity: Prisma.Decimal;
             unitId: string;
             unitCost: Prisma.Decimal;
             totalCost: Prisma.Decimal;
@@ -695,20 +695,20 @@ export declare class InventoryService {
             name: string;
             createdAt: Date;
             email: string | null;
-            address: string | null;
-            phone: string | null;
             contactPerson: string | null;
+            phone: string | null;
+            address: string | null;
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.PurchaseStatus;
-        locationId: string;
         createdAt: Date;
-        totalAmount: Prisma.Decimal;
+        locationId: string;
+        status: import("@prisma/client").$Enums.PurchaseStatus;
         notes: string | null;
         receivedAt: Date;
         poNumber: string;
         invoiceNumber: string | null;
+        totalAmount: Prisma.Decimal;
         createdById: string;
         supplierId: string;
     }>;
@@ -717,28 +717,7 @@ export declare class InventoryService {
         quantity: number;
         unitId: string;
     }[]): Promise<{
-        menuItem: {
-            id: string;
-            name: string;
-            price: Prisma.Decimal;
-            createdAt: Date;
-            updatedAt: Date;
-            categoryId: string;
-            description: string | null;
-            isDirectSale: boolean;
-            prepSection: string;
-            imageUrl: string | null;
-            isAvailable: boolean;
-            directIngredientId: string | null;
-        };
         ingredients: ({
-            unit: {
-                symbol: string;
-                id: string;
-                name: string;
-                type: import("@prisma/client").$Enums.UnitType;
-                baseMultiplier: Prisma.Decimal;
-            };
             ingredient: {
                 baseUnit: {
                     symbol: string;
@@ -750,27 +729,48 @@ export declare class InventoryService {
             } & {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
+            unit: {
+                symbol: string;
+                id: string;
+                name: string;
+                type: import("@prisma/client").$Enums.UnitType;
+                baseMultiplier: Prisma.Decimal;
             };
         } & {
             id: string;
-            quantity: Prisma.Decimal;
             ingredientId: string;
+            quantity: Prisma.Decimal;
             unitId: string;
             recipeId: string;
         })[];
+        menuItem: {
+            description: string | null;
+            id: string;
+            name: string;
+            createdAt: Date;
+            updatedAt: Date;
+            categoryId: string;
+            price: Prisma.Decimal;
+            isDirectSale: boolean;
+            directIngredientId: string | null;
+            prepSection: string;
+            imageUrl: string | null;
+            isAvailable: boolean;
+        };
     } & {
         id: string;
-        isActive: boolean;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         menuItemId: string;
         yieldPortions: Prisma.Decimal;
@@ -793,25 +793,25 @@ export declare class InventoryService {
     } | {
         balance: {
             id: string;
+            locationId: string;
+            ingredientId: string;
             quantity: Prisma.Decimal;
             reservedQuantity: Prisma.Decimal;
             lastUpdatedAt: Date;
-            locationId: string;
-            ingredientId: string;
         };
         transaction: {
             id: string;
-            quantity: Prisma.Decimal;
-            ingredientId: string;
             createdAt: Date;
-            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
+            ingredientId: string;
+            quantity: Prisma.Decimal;
+            userId: string;
+            reason: string | null;
             sourceLocationId: string | null;
             destLocationId: string | null;
+            transactionType: import("@prisma/client").$Enums.InventoryTransactionType;
             unitCost: Prisma.Decimal;
             totalCost: Prisma.Decimal;
             referenceId: string | null;
-            reason: string | null;
-            userId: string;
         };
     }>;
     directDispatchTransfer(sentById: string, items: {
@@ -819,13 +819,6 @@ export declare class InventoryService {
         quantity: number;
     }[], notes?: string): Promise<{
         items: ({
-            unit: {
-                symbol: string;
-                id: string;
-                name: string;
-                type: import("@prisma/client").$Enums.UnitType;
-                baseMultiplier: Prisma.Decimal;
-            };
             ingredient: {
                 baseUnit: {
                     symbol: string;
@@ -837,45 +830,52 @@ export declare class InventoryService {
             } & {
                 id: string;
                 name: string;
-                isActive: boolean;
                 createdAt: Date;
-                updatedAt: Date;
-                category: string;
                 sku: string;
+                category: string;
                 baseUnitId: string;
                 currentCostPerBaseUnit: Prisma.Decimal;
                 reorderThresholdMain: Prisma.Decimal;
                 reorderThresholdKitchen: Prisma.Decimal;
+                isActive: boolean;
+                updatedAt: Date;
+            };
+            unit: {
+                symbol: string;
+                id: string;
+                name: string;
+                type: import("@prisma/client").$Enums.UnitType;
+                baseMultiplier: Prisma.Decimal;
             };
         } & {
             id: string;
             ingredientId: string;
-            unitId: string;
             requestedQty: Prisma.Decimal;
             dispatchedQty: Prisma.Decimal | null;
             receivedQty: Prisma.Decimal | null;
+            unitId: string;
             transferId: string;
         })[];
         requestedBy: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
         };
         approvedBy: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
         };
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.TransferStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.TransferStatus;
+        requestedById: string;
         notes: string | null;
+        transferNumber: string;
         sourceLocationId: string;
         destLocationId: string;
-        requestedById: string;
-        transferNumber: string;
         approvedById: string | null;
         dispatchedAt: Date | null;
         receivedAt: Date | null;
@@ -885,16 +885,16 @@ export declare class InventoryService {
             location: {
                 id: string;
                 name: string;
-                createdAt: Date;
                 type: import("@prisma/client").$Enums.LocationType;
+                createdAt: Date;
             };
         } & {
             id: string;
+            locationId: string;
+            ingredientId: string;
             quantity: Prisma.Decimal;
             reservedQuantity: Prisma.Decimal;
             lastUpdatedAt: Date;
-            locationId: string;
-            ingredientId: string;
         })[];
         baseUnit: {
             symbol: string;
@@ -906,15 +906,15 @@ export declare class InventoryService {
     } & {
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
-        updatedAt: Date;
-        category: string;
         sku: string;
+        category: string;
         baseUnitId: string;
         currentCostPerBaseUnit: Prisma.Decimal;
         reorderThresholdMain: Prisma.Decimal;
         reorderThresholdKitchen: Prisma.Decimal;
+        isActive: boolean;
+        updatedAt: Date;
     })[]>;
     getUnits(): Promise<{
         symbol: string;
@@ -944,15 +944,15 @@ export declare class InventoryService {
     } & {
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
-        updatedAt: Date;
-        category: string;
         sku: string;
+        category: string;
         baseUnitId: string;
         currentCostPerBaseUnit: Prisma.Decimal;
         reorderThresholdMain: Prisma.Decimal;
         reorderThresholdKitchen: Prisma.Decimal;
+        isActive: boolean;
+        updatedAt: Date;
     }>;
     updateIngredient(id: string, data: {
         name?: string;
@@ -968,16 +968,16 @@ export declare class InventoryService {
             location: {
                 id: string;
                 name: string;
-                createdAt: Date;
                 type: import("@prisma/client").$Enums.LocationType;
+                createdAt: Date;
             };
         } & {
             id: string;
+            locationId: string;
+            ingredientId: string;
             quantity: Prisma.Decimal;
             reservedQuantity: Prisma.Decimal;
             lastUpdatedAt: Date;
-            locationId: string;
-            ingredientId: string;
         })[];
         baseUnit: {
             symbol: string;
@@ -989,15 +989,15 @@ export declare class InventoryService {
     } & {
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
-        updatedAt: Date;
-        category: string;
         sku: string;
+        category: string;
         baseUnitId: string;
         currentCostPerBaseUnit: Prisma.Decimal;
         reorderThresholdMain: Prisma.Decimal;
         reorderThresholdKitchen: Prisma.Decimal;
+        isActive: boolean;
+        updatedAt: Date;
     }>;
     deleteIngredient(id: string): Promise<{
         success: boolean;

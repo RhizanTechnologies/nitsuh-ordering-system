@@ -26,8 +26,9 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // Broadcast waiter draft note to cashiers
-  broadcastWaiterNote(orderNote: any) {
-    this.server?.emit(SocketEvents.WAITER_NEW_ORDER_NOTE, orderNote);
+  // `fromCashier` lets screens update their lists without announcing a new waiter slip
+  broadcastWaiterNote(orderNote: any, fromCashier = false) {
+    this.server?.emit(SocketEvents.WAITER_NEW_ORDER_NOTE, { ...orderNote, fromCashier });
   }
 
   // Broadcast confirmed order to Kitchen Display System (KDS) & Waiter

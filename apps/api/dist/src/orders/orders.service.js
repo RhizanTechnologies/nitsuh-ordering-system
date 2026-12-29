@@ -468,6 +468,11 @@ let OrdersService = class OrdersService {
             return order;
         if (tableId)
             await this.broadcastTables();
+        if (data.enteredAtPos) {
+            if (data.enteredAtPos === 'draft')
+                this.eventsGateway.broadcastWaiterNote(order, true);
+            return order;
+        }
         this.eventsGateway.broadcastWaiterNote(order);
         const { orderNum, tbl } = this.formatOrderRef(order);
         await this.notificationsService.notifyRoles({
@@ -575,7 +580,7 @@ let OrdersService = class OrdersService {
     async updateAndConfirmDraftNote(orderId, data, access) {
         const updated = await this.replaceDraftContents(orderId, data, access);
         if (data.confirm === false) {
-            this.eventsGateway.broadcastWaiterNote(updated);
+            this.eventsGateway.broadcastWaiterNote(updated, true);
             this.eventsGateway.broadcastOrderUpdated(updated);
             return updated;
         }
@@ -587,6 +592,7 @@ let OrdersService = class OrdersService {
             customerName: data.customerName,
             waiterId: data.waiterId || data.cashierId,
             cashierId: data.cashierId,
+            enteredAtPos: data.confirm === false ? 'draft' : 'fire',
             orderType: data.orderType,
             discount: data.discount,
             discountPercent: data.discountPercent,
@@ -1357,7 +1363,7 @@ let OrdersService = class OrdersService {
             await this.broadcastTables();
         let resultOrder = order;
         if (order.status === shared_types_1.OrderStatus.DRAFT_NOTE) {
-            this.eventsGateway.broadcastWaiterNote(order);
+            this.eventsGateway.broadcastWaiterNote(order, data.fromPos);
         }
         else {
             resultOrder = { ...order, firedAt: await this.logFired(data.cashierId, order.id) };

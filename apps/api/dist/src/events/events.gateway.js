@@ -20,8 +20,8 @@ let EventsGateway = class EventsGateway {
     handleDisconnect(client) {
         console.log(`🔌 Client disconnected: ${client.id}`);
     }
-    broadcastWaiterNote(orderNote) {
-        this.server?.emit(shared_types_1.SocketEvents.WAITER_NEW_ORDER_NOTE, orderNote);
+    broadcastWaiterNote(orderNote, fromCashier = false) {
+        this.server?.emit(shared_types_1.SocketEvents.WAITER_NEW_ORDER_NOTE, { ...orderNote, fromCashier });
     }
     broadcastOrderConfirmed(order) {
         this.server?.emit(shared_types_1.SocketEvents.ORDER_CONFIRMED, order);

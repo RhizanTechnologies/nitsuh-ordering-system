@@ -141,7 +141,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
 
     const handleNewOrderNote = (orderNote: any) => {
-      if (!(isCashier || isManager)) return;
+      if (orderNote?.fromCashier || !(isCashier || isManager)) return;
       const orderNum = orderNote?.orderNumber ? `#${String(orderNote.orderNumber).replace(/^#+/, '')}` : 'Draft Note';
       const tbl = orderNote?.tableNumber ? `Table ${orderNote.tableNumber}` : 'Dining';
 

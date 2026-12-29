@@ -284,7 +284,7 @@ export function PosView() {
       if (!slip || !slip.id) return;
       setIncomingSlips((prev) => {
         const alreadyExists = prev.some((s) => s.id === slip.id);
-        if (!alreadyExists) {
+        if (!alreadyExists && !slip.fromCashier) {
           playSlipChime();
         }
         const next = [slip, ...prev.filter((s) => s.id !== slip.id)];
@@ -1399,7 +1399,7 @@ export function PosView() {
 
         {editingSlipTarget ? (
           <div className="flex flex-col gap-2 pt-1">
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2">
               <Button
                 variant="primary"
                 size="lg"
@@ -1408,7 +1408,7 @@ export function PosView() {
                   handlePlaceOrder(false); // Save Draft only, do NOT fire to kitchen
                   if (isMobile) setMobileCartOpen(false);
                 }}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                 title="Save modifications to draft note without sending to kitchen"
               >
                 <Check className="w-4 h-4 text-white" />
@@ -1423,7 +1423,7 @@ export function PosView() {
                   handlePlaceOrder(true); // Update & immediately fire to kitchen
                   if (isMobile) setMobileCartOpen(false);
                 }}
-                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-black"
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-black"
                 title="Save changes and immediately fire to kitchen display"
               >
                 <Flame className="w-4 h-4 text-white" />

@@ -23,35 +23,35 @@ export declare class UsersService {
     private readonly logger;
     constructor(prisma: PrismaService, eventsGateway: EventsGateway);
     getStaffDirectory(): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         isActive: boolean;
-        role: import("@prisma/client").$Enums.UserRole;
     }[]>;
     getAllUsers(requesterRole?: string): Promise<{
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        _count: {
+            ordersCreated: number;
+            ordersWaitered: number;
+            shifts: number;
+        };
+        isActive: boolean;
         updatedAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
         avatarUrl: string;
-        _count: {
-            ordersCreated: number;
-            ordersWaitered: number;
-            shifts: number;
-        };
     }[]>;
     getUserById(id: string, requesterRole?: string): Promise<{
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         employeeCode: string;
         email: string;
@@ -63,8 +63,8 @@ export declare class UsersService {
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        isActive: boolean;
         employeeCode: string;
         email: string;
         pinCode: string;
@@ -84,22 +84,22 @@ export declare class UsersService {
         avatarUrl: string;
     }>;
     resetPin(id: string, newPin: string, modifierId?: string, modifierRole?: string): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         updatedAt: Date;
         employeeCode: string;
         pinCode: string;
-        role: import("@prisma/client").$Enums.UserRole;
     }>;
     resetPassword(id: string, newPass: string, modifierId?: string): Promise<{
         message: string;
     }>;
     toggleStatus(id: string, requesterId: string, requesterRole?: string): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         isActive: boolean;
         employeeCode: string;
-        role: import("@prisma/client").$Enums.UserRole;
     }>;
     deleteUser(id: string, requesterId: string, requesterRole?: string): Promise<{
         message: string;
@@ -121,12 +121,12 @@ export declare class UsersService {
         id: string;
         userId: string;
         user: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
             isActive: boolean;
             employeeCode: string;
             pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
             avatarUrl: string;
         };
         status: any;
@@ -173,11 +173,11 @@ export declare class UsersService {
         success: boolean;
         message: string;
         user: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
             employeeCode: string;
             email: string;
-            role: import("@prisma/client").$Enums.UserRole;
             avatarUrl: string;
         };
     }>;

@@ -3,35 +3,35 @@ export declare class UsersController {
     private usersService;
     constructor(usersService: UsersService);
     getStaffDirectory(): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         isActive: boolean;
-        role: import("@prisma/client").$Enums.UserRole;
     }[]>;
     getAllUsers(req: any): Promise<{
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        _count: {
+            ordersCreated: number;
+            ordersWaitered: number;
+            shifts: number;
+        };
+        isActive: boolean;
         updatedAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
         avatarUrl: string;
-        _count: {
-            ordersCreated: number;
-            ordersWaitered: number;
-            shifts: number;
-        };
     }[]>;
     createUser(req: any, dto: CreateUserDto): Promise<{
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        isActive: boolean;
         employeeCode: string;
         email: string;
         pinCode: string;
@@ -50,12 +50,12 @@ export declare class UsersController {
         id: string;
         userId: string;
         user: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
             isActive: boolean;
             employeeCode: string;
             pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
             avatarUrl: string;
         };
         status: any;
@@ -104,11 +104,11 @@ export declare class UsersController {
         success: boolean;
         message: string;
         user: {
+            role: import("@prisma/client").$Enums.UserRole;
             id: string;
             name: string;
             employeeCode: string;
             email: string;
-            role: import("@prisma/client").$Enums.UserRole;
             avatarUrl: string;
         };
     }>;
@@ -116,8 +116,8 @@ export declare class UsersController {
         role: any;
         id: string;
         name: string;
-        isActive: boolean;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         employeeCode: string;
         email: string;
@@ -140,12 +140,12 @@ export declare class UsersController {
     resetPin(req: any, id: string, body: {
         pinCode: string;
     }): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         updatedAt: Date;
         employeeCode: string;
         pinCode: string;
-        role: import("@prisma/client").$Enums.UserRole;
     }>;
     resetPassword(req: any, id: string, body: {
         password: string;
@@ -153,11 +153,11 @@ export declare class UsersController {
         message: string;
     }>;
     toggleStatus(req: any, id: string): Promise<{
+        role: import("@prisma/client").$Enums.UserRole;
         id: string;
         name: string;
         isActive: boolean;
         employeeCode: string;
-        role: import("@prisma/client").$Enums.UserRole;
     }>;
     deleteUser(req: any, id: string): Promise<{
         message: string;

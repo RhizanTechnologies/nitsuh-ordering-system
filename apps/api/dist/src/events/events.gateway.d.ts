@@ -4,7 +4,7 @@ export declare class EventsGateway implements OnGatewayConnection, OnGatewayDisc
     server: Server;
     handleConnection(client: Socket): void;
     handleDisconnect(client: Socket): void;
-    broadcastWaiterNote(orderNote: any): void;
+    broadcastWaiterNote(orderNote: any, fromCashier?: boolean): void;
     broadcastOrderConfirmed(order: any): void;
     broadcastOrderStatus(order: any): void;
     broadcastStockAlert(alert: any): void;

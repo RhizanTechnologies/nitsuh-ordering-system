@@ -235,7 +235,11 @@ export class OrdersController {
       items: { menuItemId: string; quantity: number; specialInstructions?: string }[];
     },
   ) {
-    return this.ordersService.appendItemsToOrder(id, { ...body, cashierId: req.user.id });
+    return this.ordersService.appendItemsToOrder(id, {
+      ...body,
+      cashierId: req.user.id,
+      fromPos: req.access.hasPage('pos'),
+    });
   }
 
   @RequirePage('pos', 'kds', 'barista', 'waiter')

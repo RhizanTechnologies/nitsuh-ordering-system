@@ -107,7 +107,11 @@ let OrdersController = class OrdersController {
         }
     }
     async appendItems(req, id, body) {
-        return this.ordersService.appendItemsToOrder(id, { ...body, cashierId: req.user.id });
+        return this.ordersService.appendItemsToOrder(id, {
+            ...body,
+            cashierId: req.user.id,
+            fromPos: req.access.hasPage('pos'),
+        });
     }
     async updateStatus(req, id, body) {
         return this.ordersService.updateOrderStatus(id, body.status, req.user.id, req.access, body.reason);

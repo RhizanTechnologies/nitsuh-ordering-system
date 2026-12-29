@@ -416,6 +416,7 @@ export class OrdersService {
     customerName?: string;
     waiterId?: string;
     cashierId?: string;
+    enteredAtPos?: 'draft' | 'fire';
     orderType?: OrderType;
     notes?: string;
     discount?: number;
@@ -455,6 +456,7 @@ export class OrdersService {
     customerName?: string;
     waiterId?: string;
     cashierId?: string;
+    enteredAtPos?: 'draft' | 'fire';
     orderType?: OrderType;
     notes?: string;
     discount?: number;
@@ -563,6 +565,11 @@ export class OrdersService {
     if (isRepeat) return order;
 
     if (tableId) await this.broadcastTables();
+    // Orders typed in by the cashier are not waiter slips, so nobody needs to be told to review them
+    if (data.enteredAtPos) {
+      if (data.enteredAtPos === 'draft') this.eventsGateway.broadcastWaiterNote(order, true);
+      return order;
+    }
     this.eventsGateway.broadcastWaiterNote(order);
     const { orderNum, tbl } = this.formatOrderRef(order);
     await this.notificationsService.notifyRoles({
@@ -719,7 +726,7 @@ export class OrdersService {
   ) {
     const updated = await this.replaceDraftContents(orderId, data, access);
     if (data.confirm === false) {
-      this.eventsGateway.broadcastWaiterNote(updated);
+      this.eventsGateway.broadcastWaiterNote(updated, true);
       this.eventsGateway.broadcastOrderUpdated(updated);
       return updated;
     }
@@ -747,6 +754,7 @@ export class OrdersService {
       customerName: data.customerName,
       waiterId: data.waiterId || data.cashierId,
       cashierId: data.cashierId,
+      enteredAtPos: data.confirm === false ? 'draft' : 'fire',
       orderType: data.orderType,
       discount: data.discount,
       discountPercent: data.discountPercent,
@@ -1532,7 +1540,7 @@ export class OrdersService {
   // 5b. Append additional items to an existing open order (e.g. extra drinks/food rounds)
   async appendItemsToOrder(
     orderId: string,
-    data: { cashierId: string; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
+    data: { cashierId: string; fromPos?: boolean; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
   ) {
     const itemsKey = (Array.isArray(data.items) ? data.items : [])
       .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${[...(i.selectedAddonIds || [])].sort().join(',')}`)
@@ -1544,7 +1552,7 @@ export class OrdersService {
 
   private async executeAppendItemsToOrder(
     orderId: string,
-    data: { cashierId: string; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
+    data: { cashierId: string; fromPos?: boolean; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
   ) {
     const { lines, menuItems, subtotal: addedSubtotal, totalTip: addedTip } = await this.buildOrderItems(data.items);
 
@@ -1595,7 +1603,7 @@ export class OrdersService {
     if (order.tableId) await this.broadcastTables();
     let resultOrder: any = order;
     if (order.status === OrderStatus.DRAFT_NOTE) {
-      this.eventsGateway.broadcastWaiterNote(order);
+      this.eventsGateway.broadcastWaiterNote(order, data.fromPos);
     } else {
       resultOrder = { ...order, firedAt: await this.logFired(data.cashierId, order.id) };
       this.eventsGateway.broadcastOrderConfirmed(resultOrder);
