@@ -1490,7 +1490,7 @@ export function PosView() {
               >
                 <Flame className="w-4 h-4 text-white shrink-0" />
                 {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
-                <span>{loading ? t('waiter_sending', "Firing...") : t('pos_confirm_payment', "Fire to Kitchen")}</span>
+                <span>{loading ? t('waiter_sending', "Firing...") : t('pos_fire_kitchen', 'Fire to Kitchen')}</span>
               </Button>
 
               <Button
