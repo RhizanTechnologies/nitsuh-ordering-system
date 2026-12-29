@@ -1,8 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const client_1 = require("@prisma/client");
+const confirm_database_1 = require("./confirm-database");
 const prisma = new client_1.PrismaClient();
+const SETTINGS_ENTITIES = [
+    'SYSTEM_CONFIG',
+    'BusinessSettings',
+    'INGREDIENT_META',
+    'STOCK_CATEGORY',
+    'PUSH_SUBSCRIPTION',
+    'User',
+];
 async function cleanData() {
+    (0, confirm_database_1.confirmDatabase)('deletes every order, payment, expense and stock movement');
     console.log('🧹 Purging operational, transactional, and mock test data...');
     const deletedPayments = await prisma.payment.deleteMany({});
     console.log(`Deleted ${deletedPayments.count} payments`);
@@ -24,8 +34,10 @@ async function cleanData() {
     console.log(`Deleted ${deletedExpenses.count} expenses`);
     const deletedShifts = await prisma.cashierShift.deleteMany({});
     console.log(`Deleted ${deletedShifts.count} cashier shifts`);
-    const deletedAuditLogs = await prisma.auditLog.deleteMany({});
-    console.log(`Deleted ${deletedAuditLogs.count} audit logs`);
+    const deletedAuditLogs = await prisma.auditLog.deleteMany({
+        where: { entityName: { notIn: SETTINGS_ENTITIES } },
+    });
+    console.log(`Deleted ${deletedAuditLogs.count} audit logs (settings kept)`);
     const updatedTables = await prisma.diningTable.updateMany({
         data: {
             status: client_1.TableStatus.AVAILABLE

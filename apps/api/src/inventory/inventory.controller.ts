@@ -1,9 +1,11 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { AccessGuard, RequireCapability, RequirePage } from '../auth/access.guard';
 import { InventoryService } from './inventory.service';
 import { LocationType } from '@cafe/shared-types';
 
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), AccessGuard)
+@RequirePage('inventory')
 @Controller('inventory')
 export class InventoryController {
   constructor(private inventoryService: InventoryService) {}
@@ -17,52 +19,60 @@ export class InventoryController {
   }
 
   @Post('sync-catalog')
-  async syncCatalog() {
+  async syncCatalog(@Request() req: any) {
+    // Rewrites names, prices and recipes from the built-in catalog, so only the Owner may run it
+    if (req.user.role !== 'OWNER') {
+      throw new ForbiddenException('Only the Owner can restore the built-in menu catalog');
+    }
     await this.inventoryService.syncNitsuhCatalogSafely();
     return { success: true };
   }
 
+  @RequirePage('inventory', 'products')
   @Get('categories')
   async getStockCategories() {
     return this.inventoryService.getStockCategories();
   }
 
   @Post('categories')
-  async createStockCategory(@Body() body: { name: string; userId?: string }) {
-    return this.inventoryService.createStockCategory(body.name, body.userId);
+  async createStockCategory(@Request() req: any, @Body() body: { name: string; userId?: string }) {
+    return this.inventoryService.createStockCategory(body.name, req.user.id);
   }
 
   @Patch('categories')
-  async renameStockCategory(@Body() body: { oldName: string; newName: string; userId?: string }) {
-    return this.inventoryService.renameStockCategory(body.oldName, body.newName, body.userId);
+  async renameStockCategory(@Request() req: any, @Body() body: { oldName: string; newName: string; userId?: string }) {
+    return this.inventoryService.renameStockCategory(body.oldName, body.newName, req.user.id);
   }
 
   @Delete('categories')
-  async deleteStockCategory(@Body() body: { name: string; userId?: string }, @Query('name') queryName?: string) {
-    return this.inventoryService.deleteStockCategory(body?.name || queryName || '', body?.userId);
+  async deleteStockCategory(@Request() req: any, @Body() body: { name: string; userId?: string }, @Query('name') queryName?: string) {
+    return this.inventoryService.deleteStockCategory(body?.name || queryName || '', req.user.id);
   }
 
   @Post('ingredients/:id/flag-low-stock')
-  async flagLowStock(@Param('id') id: string, @Body() body: { userId?: string }) {
-    return this.inventoryService.flagIngredientLowStock(id, body?.userId);
+  async flagLowStock(@Request() req: any, @Param('id') id: string, @Body() body: { userId?: string }) {
+    return this.inventoryService.flagIngredientLowStock(id, req.user.id);
   }
 
   @Post('ingredients/:id/give-kitchen')
   async giveNonCountableToKitchen(
+    @Request() req: any,
     @Param('id') id: string,
     @Body() body: { quantity: number; userId?: string; notes?: string },
   ) {
-    return this.inventoryService.giveNonCountableToKitchen(id, body.quantity, body?.userId, body?.notes);
+    return this.inventoryService.giveNonCountableToKitchen(id, body.quantity, req.user.id, body?.notes);
   }
 
   @Patch('ingredients/:id/meta')
   async updateIngredientMeta(
+    @Request() req: any,
     @Param('id') id: string,
     @Body() body: { isCountable?: boolean; manualLowStockFlag?: boolean; userId?: string },
   ) {
-    return this.inventoryService.setIngredientMeta(id, body, body?.userId);
+    return this.inventoryService.setIngredientMeta(id, body, req.user.id);
   }
 
+  @RequirePage('inventory', 'products')
   @Get('ingredients/meta')
   async getIngredientsMeta() {
     const map = await this.inventoryService.getIngredientMetaMap();
@@ -74,21 +84,23 @@ export class InventoryController {
     return this.inventoryService.getStockAddRequests();
   }
 
+  @RequireCapability('adjust_stock')
   @Post('stock-add-requests')
   async createStockAddRequest(
+    @Request() req: any,
     @Body() body: { userId: string; items: { ingredientId: string; quantity: number; notes?: string }[]; notes?: string },
   ) {
-    return this.inventoryService.createStockAddRequest(body.userId, body.items, body.notes);
+    return this.inventoryService.createStockAddRequest(req.user.id, body.items, body.notes);
   }
 
   @Post('stock-add-requests/:id/approve')
-  async approveStockAddRequest(@Param('id') id: string, @Body() body: { userId: string }) {
-    return this.inventoryService.reviewStockAddRequest(id, body.userId, true);
+  async approveStockAddRequest(@Request() req: any, @Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.reviewStockAddRequest(id, req.user.id, true);
   }
 
   @Post('stock-add-requests/:id/reject')
-  async rejectStockAddRequest(@Param('id') id: string, @Body() body: { userId: string }) {
-    return this.inventoryService.reviewStockAddRequest(id, body.userId, false);
+  async rejectStockAddRequest(@Request() req: any, @Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.reviewStockAddRequest(id, req.user.id, false);
   }
 
   @Get('alerts')
@@ -106,6 +118,7 @@ export class InventoryController {
 
   @Post('transfers/request')
   async requestTransfer(
+    @Request() req: any,
     @Body()
     body: {
       requestedById: string;
@@ -113,11 +126,12 @@ export class InventoryController {
       notes?: string;
     },
   ) {
-    return this.inventoryService.requestTransfer(body.requestedById, body.items, body.notes);
+    return this.inventoryService.requestTransfer(req.user.id, body.items, body.notes);
   }
 
   @Post('transfers/:id/dispatch')
   async dispatchTransfer(
+    @Request() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -125,11 +139,12 @@ export class InventoryController {
       dispatchedItems: { itemId: string; dispatchedQty: number }[];
     },
   ) {
-    return this.inventoryService.dispatchTransfer(id, body.approvedById, body.dispatchedItems);
+    return this.inventoryService.dispatchTransfer(id, req.user.id, body.dispatchedItems);
   }
 
   @Post('transfers/dispatch-batch')
   async dispatchDirectBatch(
+    @Request() req: any,
     @Body()
     body: {
       senderId?: string;
@@ -138,12 +153,13 @@ export class InventoryController {
       notes?: string;
     },
   ) {
-    const sender = body.senderId || body.userId || '';
+    const sender = req.user.id;
     return this.inventoryService.dispatchDirectBatch(sender, body.items, body.notes);
   }
 
   @Post('transfers/:id/reject')
   async rejectTransfer(
+    @Request() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -152,7 +168,7 @@ export class InventoryController {
       reason?: string;
     },
   ) {
-    const rejector = body.rejectedById || body.userId || '';
+    const rejector = req.user.id;
     return this.inventoryService.rejectTransfer(id, rejector, body.reason);
   }
 
@@ -170,6 +186,7 @@ export class InventoryController {
 
   @Post('transfers/:id/receive')
   async receiveTransfer(
+    @Request() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -179,13 +196,14 @@ export class InventoryController {
       items?: { itemId?: string; ingredientId?: string; receivedQty: number }[];
     },
   ) {
-    const receiverId = body.receivedById || body.userId || '';
+    const receiverId = req.user.id;
     const items = body.receivedItems || body.items || [];
     return this.inventoryService.receiveTransfer(id, receiverId, items);
   }
 
   @Post('wastage')
   async recordWastage(
+    @Request() req: any,
     @Body()
     body: {
       userId: string;
@@ -196,7 +214,7 @@ export class InventoryController {
     },
   ) {
     return this.inventoryService.recordWastage(
-      body.userId,
+      req.user.id,
       body.ingredientId,
       body.quantity,
       body.reason,
@@ -206,6 +224,7 @@ export class InventoryController {
 
   @Post('wastage/dish')
   async recordDishWastage(
+    @Request() req: any,
     @Body()
     body: {
       userId: string;
@@ -215,7 +234,7 @@ export class InventoryController {
     },
   ) {
     return this.inventoryService.recordDishWastage(
-      body.userId,
+      req.user.id,
       body.menuItemId,
       body.quantity,
       body.reason,
@@ -228,13 +247,13 @@ export class InventoryController {
   }
 
   @Post('wastage/:id/confirm')
-  async confirmWastageRequest(@Param('id') id: string, @Body() body: { userId: string }) {
-    return this.inventoryService.confirmWastageRequest(id, body.userId);
+  async confirmWastageRequest(@Request() req: any, @Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.confirmWastageRequest(id, req.user.id);
   }
 
   @Post('wastage/:id/reject')
-  async rejectWastageRequest(@Param('id') id: string, @Body() body: { userId: string }) {
-    return this.inventoryService.rejectWastageRequest(id, body.userId);
+  async rejectWastageRequest(@Request() req: any, @Param('id') id: string, @Body() body: { userId: string }) {
+    return this.inventoryService.rejectWastageRequest(id, req.user.id);
   }
 
   @Get('ledger')
@@ -273,8 +292,10 @@ export class InventoryController {
     return this.inventoryService.deleteSupplier(id);
   }
 
+  @RequireCapability('adjust_stock')
   @Post('purchases')
   async recordPurchaseReceipt(
+    @Request() req: any,
     @Body()
     body: {
       supplierId: string;
@@ -285,9 +306,10 @@ export class InventoryController {
       items: { ingredientId: string; quantity: number; totalCost: number; unitId: string }[];
     },
   ) {
-    return this.inventoryService.recordPurchaseReceipt(body);
+    return this.inventoryService.recordPurchaseReceipt({ ...body, createdById: req.user.id });
   }
 
+  @RequirePage('inventory', 'products')
   @Post('recipes')
   async updateRecipe(
     @Body()
@@ -300,6 +322,7 @@ export class InventoryController {
     return this.inventoryService.updateRecipe(body.menuItemId, body.yieldPortions, body.ingredientsList);
   }
 
+  @RequireCapability('adjust_stock')
   @Post('adjust')
   async adjustStock(
     @Request() req: any,
@@ -313,7 +336,7 @@ export class InventoryController {
       reason: string;
     },
   ) {
-    const actorId = req.user?.id || body.userId || '';
+    const actorId = req.user.id;
     return this.inventoryService.adjustStock(
       actorId,
       body.locationType,
@@ -329,6 +352,7 @@ export class InventoryController {
 
   @Post('transfers/direct-dispatch')
   async directDispatch(
+    @Request() req: any,
     @Body()
     body: {
       sentById?: string;
@@ -339,21 +363,24 @@ export class InventoryController {
       notes?: string;
     },
   ) {
-    const senderId = body.sentById || body.userId || '';
+    const senderId = req.user.id;
     const items = body.items || (body.ingredientId && body.quantity ? [{ ingredientId: body.ingredientId, quantity: Number(body.quantity) }] : []);
     return this.inventoryService.directDispatchTransfer(senderId, items, body.notes);
   }
 
+  @RequirePage('inventory', 'products')
   @Get('ingredients')
   async getIngredients() {
     return this.inventoryService.getIngredients();
   }
 
+  @RequirePage('inventory', 'products')
   @Get('units')
   async getUnits() {
     return this.inventoryService.getUnits();
   }
 
+  @RequireCapability('adjust_stock')
   @Post('ingredients')
   async createIngredient(
     @Body()
@@ -372,6 +399,7 @@ export class InventoryController {
     return this.inventoryService.createIngredient(body);
   }
 
+  @RequireCapability('adjust_stock')
   @Patch('ingredients/:id')
   async updateIngredient(
     @Param('id') id: string,
@@ -390,6 +418,7 @@ export class InventoryController {
     return this.inventoryService.updateIngredient(id, body);
   }
 
+  @RequireCapability('adjust_stock')
   @Delete('ingredients/:id')
   async deleteIngredient(@Param('id') id: string) {
     return this.inventoryService.deleteIngredient(id);

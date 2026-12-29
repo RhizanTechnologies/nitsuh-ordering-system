@@ -388,7 +388,7 @@ export class MenuService {
       await this.prisma.order.updateMany({
         where: {
           tableId: id,
-          status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+          status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
         },
         data: {
           tableId: null,
@@ -416,7 +416,7 @@ export class MenuService {
       include: {
         orders: {
           where: {
-            status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+            status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
           },
         },
       },

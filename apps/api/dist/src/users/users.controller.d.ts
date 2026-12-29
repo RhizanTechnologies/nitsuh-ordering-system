@@ -2,34 +2,40 @@ import { UsersService, CreateUserDto, UpdateUserDto } from './users.service';
 export declare class UsersController {
     private usersService;
     constructor(usersService: UsersService);
+    getStaffDirectory(): Promise<{
+        id: string;
+        name: string;
+        isActive: boolean;
+        role: import("@prisma/client").$Enums.UserRole;
+    }[]>;
     getAllUsers(req: any): Promise<{
         role: any;
         id: string;
+        name: string;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
+        employeeCode: string;
+        email: string;
+        pinCode: string;
+        customRole: string;
+        avatarUrl: string;
         _count: {
             ordersCreated: number;
             ordersWaitered: number;
             shifts: number;
         };
-        name: string;
-        employeeCode: string;
-        email: string;
-        pinCode: string;
-        customRole: string;
-        isActive: boolean;
-        avatarUrl: string;
     }[]>;
     createUser(req: any, dto: CreateUserDto): Promise<{
         role: any;
         id: string;
-        createdAt: Date;
         name: string;
+        isActive: boolean;
+        createdAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     getRolePermissions(): Promise<string | number | true | import("@prisma/client/runtime/library").JsonObject | import("@prisma/client/runtime/library").JsonArray>;
@@ -46,10 +52,10 @@ export declare class UsersController {
         user: {
             id: string;
             name: string;
+            isActive: boolean;
             employeeCode: string;
             pinCode: string;
             role: import("@prisma/client").$Enums.UserRole;
-            isActive: boolean;
             avatarUrl: string;
         };
         status: any;
@@ -63,22 +69,6 @@ export declare class UsersController {
         generatedCredential: any;
         credentialType: any;
     }[]>;
-    terminalResetPin(body: {
-        managerCredential: string;
-        targetUserId: string;
-        newPin: string;
-    }): Promise<{
-        success: boolean;
-        message: string;
-        user: {
-            id: string;
-            name: string;
-            employeeCode: string;
-            pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
-        };
-        authorizedBy: string;
-    }>;
     createResetRequest(body: {
         userId?: string;
         identifier?: string;
@@ -125,34 +115,34 @@ export declare class UsersController {
     getUserById(req: any, id: string): Promise<{
         role: any;
         id: string;
+        name: string;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
-        name: string;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     updateUser(req: any, id: string, dto: UpdateUserDto): Promise<{
         role: any;
         id: string;
-        updatedAt: Date;
         name: string;
+        isActive: boolean;
+        updatedAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     resetPin(req: any, id: string, body: {
         pinCode: string;
     }): Promise<{
         id: string;
-        updatedAt: Date;
         name: string;
+        updatedAt: Date;
         employeeCode: string;
         pinCode: string;
         role: import("@prisma/client").$Enums.UserRole;
@@ -165,9 +155,9 @@ export declare class UsersController {
     toggleStatus(req: any, id: string): Promise<{
         id: string;
         name: string;
+        isActive: boolean;
         employeeCode: string;
         role: import("@prisma/client").$Enums.UserRole;
-        isActive: boolean;
     }>;
     deleteUser(req: any, id: string): Promise<{
         message: string;

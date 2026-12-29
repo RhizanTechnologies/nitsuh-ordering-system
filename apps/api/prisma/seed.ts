@@ -1,10 +1,12 @@
 import { PrismaClient, UserRole, LocationType, TableStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { confirmDatabase } from './confirm-database';
 import { seedRealMenu } from './seed-real-menu';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  confirmDatabase('creates demo accounts with known PINs and replaces the whole menu');
   console.log('🌱 Starting comprehensive seed with Nitsuh Foods & Cafe data...');
 
   // 1. Create Default Users (Owner, Manager, Cashier, Waiter, Kitchen, Storekeepers)

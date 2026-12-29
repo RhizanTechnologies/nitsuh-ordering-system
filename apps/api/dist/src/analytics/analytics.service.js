@@ -171,15 +171,33 @@ let AnalyticsService = class AnalyticsService {
         const topDishes = Array.from(itemSalesMap.values())
             .sort((a, b) => b.count - a.count)
             .slice(0, 5);
-        const balances = await this.prisma.inventoryBalance.findMany({
-            include: {
-                location: true,
-                ingredient: true,
-            },
-        });
+        const [balances, metaLogs] = await Promise.all([
+            this.prisma.inventoryBalance.findMany({
+                include: {
+                    location: true,
+                    ingredient: true,
+                },
+            }),
+            this.prisma.auditLog.findMany({
+                where: { entityName: 'INGREDIENT_META' },
+                orderBy: { createdAt: 'asc' },
+            }),
+        ]);
+        const nonCountableIds = new Set();
+        for (const m of metaLogs) {
+            const val = m.newValue;
+            if (val && typeof val === 'object') {
+                if (val.isCountable === false)
+                    nonCountableIds.add(m.entityId);
+                else if (val.isCountable === true)
+                    nonCountableIds.delete(m.entityId);
+            }
+        }
         let mainStoreValuation = 0;
         let kitchenStoreValuation = 0;
         for (const b of balances) {
+            if (nonCountableIds.has(b.ingredientId))
+                continue;
             const val = Number(b.quantity || 0) * Number(b.ingredient?.currentCostPerBaseUnit || 0);
             if (b.location?.type === 'MAIN_STORE') {
                 mainStoreValuation += val;
@@ -431,6 +449,74 @@ let AnalyticsService = class AnalyticsService {
                 totalCombined: Number((mainStoreValuation + kitchenStoreValuation).toFixed(2)),
             },
             topDishes,
+            topWaiters: (() => {
+                const waiterMap = new Map();
+                for (const o of completedOrders) {
+                    const wName = o.waiter?.name || 'POS / Direct';
+                    const cur = waiterMap.get(wName) || { name: wName, orderCount: 0, totalRevenue: 0 };
+                    cur.orderCount += 1;
+                    cur.totalRevenue += Number(o.totalAmount || 0);
+                    waiterMap.set(wName, cur);
+                }
+                return Array.from(waiterMap.values())
+                    .sort((a, b) => b.orderCount - a.orderCount || b.totalRevenue - a.totalRevenue)
+                    .slice(0, 6);
+            })(),
+            foodTiming: await (async () => {
+                const orderIds = completedOrders.map((o) => o.id);
+                const timingLogs = orderIds.length
+                    ? await this.prisma.auditLog.findMany({
+                        where: { entityName: 'ORDER_TIMING', entityId: { in: orderIds } },
+                    })
+                    : [];
+                const timingMap = new Map();
+                for (const l of timingLogs) {
+                    const val = l.newValue || {};
+                    const cur = timingMap.get(l.entityId) || {};
+                    if (l.action === 'FIRED' && val.firedAt)
+                        cur.firedAt = new Date(val.firedAt).getTime();
+                    if (l.action === 'READY' && val.readyAt)
+                        cur.readyAt = new Date(val.readyAt).getTime();
+                    timingMap.set(l.entityId, cur);
+                }
+                let preFireSum = 0;
+                let preFireCount = 0;
+                let prepSum = 0;
+                let prepCount = 0;
+                const itemTimingMap = new Map();
+                for (const o of completedOrders) {
+                    const t = timingMap.get(o.id);
+                    const createdMs = new Date(o.createdAt).getTime();
+                    const firedMs = t?.firedAt;
+                    const readyMs = t?.readyAt || new Date(o.updatedAt).getTime();
+                    if (firedMs && createdMs) {
+                        const sec = Math.max(0, (firedMs - createdMs) / 1000);
+                        preFireSum += sec;
+                        preFireCount += 1;
+                    }
+                    if (readyMs && (firedMs || createdMs)) {
+                        const startMs = firedMs || createdMs;
+                        const sec = Math.max(0, (readyMs - startMs) / 1000);
+                        prepSum += sec;
+                        prepCount += 1;
+                        for (const itm of o.items || []) {
+                            const name = itm.menuItem?.name || 'Item';
+                            const cur = itemTimingMap.get(name) || { name, totalPrepSec: 0, count: 0 };
+                            cur.totalPrepSec += sec;
+                            cur.count += 1;
+                            itemTimingMap.set(name, cur);
+                        }
+                    }
+                }
+                return {
+                    avgPreFireSeconds: preFireCount > 0 ? Math.round(preFireSum / preFireCount) : 0,
+                    avgPrepSeconds: prepCount > 0 ? Math.round(prepSum / prepCount) : 0,
+                    perItemTiming: Array.from(itemTimingMap.values())
+                        .map((i) => ({ name: i.name, avgPrepSeconds: Math.round(i.totalPrepSec / i.count), orders: i.count }))
+                        .sort((a, b) => b.orders - a.orders)
+                        .slice(0, 8),
+                };
+            })(),
             weeklyTrend,
             chartMeta: {
                 peakBadge,

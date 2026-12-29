@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import {
   LocationType,
@@ -10,7 +10,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
-export class InventoryService implements OnModuleInit {
+export class InventoryService {
   private recentWastageSubmissions = new Map<string, { timestamp: number; promise: Promise<any> }>();
 
   constructor(
@@ -19,13 +19,7 @@ export class InventoryService implements OnModuleInit {
     private notificationsService: NotificationsService,
   ) {}
 
-  async onModuleInit() {
-    // Run production-safe idempotent catalog & bilingual stock sync in background on startup
-    this.syncNitsuhCatalogSafely().catch((err) => {
-      console.error('Nitsuh catalog startup sync warning:', err?.message || err);
-    });
-  }
-
+  /** Restores the built-in catalog. Run only on request: at startup it undid the Owner's own changes. */
   async syncNitsuhCatalogSafely() {
     const [mainStore, kitchenStore, units] = await Promise.all([
       this.prisma.inventoryLocation.findUnique({ where: { type: LocationType.MAIN_STORE } }),

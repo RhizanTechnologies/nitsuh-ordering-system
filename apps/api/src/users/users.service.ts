@@ -3,6 +3,10 @@ import { PrismaService } from '../prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { UserRole, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
+import { clearAccessCache } from '../auth/access.guard';
+import { clearLoginAttempts } from '../auth/login-attempts';
+import { DEFAULT_PASSWORDS } from '../auth/auth.service';
 
 export interface CreateUserDto {
   name: string;
@@ -161,8 +165,15 @@ export class UsersService {
     // Internal system email generated from employee code
     const internalEmail = `${code.toLowerCase().replace(/[^a-z0-9]/g, '')}@nitsuh.local`;
 
-    // Hash password (default to nitsuh123 if not provided)
-    const rawPass = dto.password?.trim() || 'nitsuh123';
+    // PIN staff without a password get a random one nobody knows; they sign in with their PIN
+    const chosenPass = dto.password?.trim();
+    if (dto.role === UserRole.MANAGER && !chosenPass) {
+      throw new BadRequestException('A password is required for Manager accounts');
+    }
+    if (chosenPass && DEFAULT_PASSWORDS.includes(chosenPass)) {
+      throw new BadRequestException('This password is too well known. Please choose a different one.');
+    }
+    const rawPass = chosenPass || randomBytes(24).toString('hex');
     const passwordHash = await bcrypt.hash(rawPass, 10);
 
     const isCustomRole = !Object.values(UserRole).includes(dto.role as UserRole);
@@ -319,6 +330,7 @@ export class UsersService {
         updatedAt: true,
       },
     });
+    await clearLoginAttempts(this.prisma, id);
 
     if (modifierId) {
       await this.prisma.auditLog
@@ -343,6 +355,9 @@ export class UsersService {
     if (!trimmed || trimmed.length < 6) {
       throw new BadRequestException('Password must be at least 6 characters');
     }
+    if (DEFAULT_PASSWORDS.includes(trimmed)) {
+      throw new BadRequestException('This password is too well known. Please choose a different one.');
+    }
 
     const passwordHash = await bcrypt.hash(trimmed, 10);
     const updated = await this.prisma.user.update({
@@ -350,6 +365,7 @@ export class UsersService {
       data: { passwordHash },
       select: { id: true, name: true, employeeCode: true, role: true },
     });
+    await clearLoginAttempts(this.prisma, id);
 
     return { message: `Password successfully updated for ${updated.name}` };
   }
@@ -420,89 +436,6 @@ export class UsersService {
     // If completely fresh account with no linked records, delete completely
     await this.prisma.user.delete({ where: { id } });
     return { message: `Staff member ${user.name} was permanently removed.` };
-  }
-
-  // On-terminal forgotten PIN reset by authorized Shift Manager / Owner
-  async managerOverrideResetPin(managerCred: string, targetUserId: string, newPin: string) {
-    const trimmedPin = newPin?.trim();
-    if (!trimmedPin || !/^\d{4,6}$/.test(trimmedPin)) {
-      throw new BadRequestException('New PIN must be 4 to 6 numeric digits');
-    }
-
-    // Verify manager credentials (either their quick PIN or password)
-    const manager = await this.prisma.user.findFirst({
-      where: {
-        role: { in: [UserRole.OWNER, UserRole.MANAGER] },
-        isActive: true,
-        OR: [{ pinCode: managerCred.trim() }],
-      },
-    });
-
-    let authorizedManager = manager;
-
-    // If not found by PIN, check if manager used password
-    if (!authorizedManager) {
-      const managers = await this.prisma.user.findMany({
-        where: {
-          role: { in: [UserRole.OWNER, UserRole.MANAGER] },
-          isActive: true,
-        },
-      });
-
-      for (const m of managers) {
-        const matches = await bcrypt.compare(managerCred, m.passwordHash);
-        if (matches) {
-          authorizedManager = m;
-          break;
-        }
-      }
-    }
-
-    if (!authorizedManager) {
-      throw new UnauthorizedException('Manager authorization failed. Incorrect PIN or Password.');
-    }
-
-    // Check if new PIN conflicts with another active user
-    const conflict = await this.prisma.user.findFirst({
-      where: { pinCode: trimmedPin, isActive: true, NOT: { id: targetUserId } },
-    });
-    if (conflict) {
-      throw new BadRequestException(
-        `The chosen PIN is already used by "${conflict.name}". Please choose another PIN.`,
-      );
-    }
-
-    const updatedTarget = await this.prisma.user.update({
-      where: { id: targetUserId },
-      data: { pinCode: trimmedPin },
-      select: {
-        id: true,
-        name: true,
-        employeeCode: true,
-        role: true,
-        pinCode: true,
-      },
-    });
-
-    // Record audit log
-    await this.prisma.auditLog
-      .create({
-        data: {
-          userId: authorizedManager.id,
-          action: 'TERMINAL_OVERRIDE_PIN_RESET',
-          entityName: 'User',
-          entityId: targetUserId,
-          reason: `Shift Manager ${authorizedManager.name} authorized terminal PIN reset for ${updatedTarget.name}`,
-        },
-      })
-      .catch(() => {});
-
-    return {
-      success: true,
-      message: `PIN for ${updatedTarget.name} has been successfully reset!`,
-      user: updatedTarget,
-      authorizedBy: authorizedManager.name,
-    };
   }
 
   // Create reset request (called from Login Screen by employee who forgot PIN/password)
@@ -676,6 +609,7 @@ export class UsersService {
         where: { id: targetUser.id },
         data: { pinCode: genPin },
       });
+      await clearLoginAttempts(this.prisma, targetUser.id);
 
       await this.prisma.auditLog.update({
         where: { id: requestId },
@@ -706,6 +640,7 @@ export class UsersService {
         where: { id: targetUser.id },
         data: { passwordHash },
       });
+      await clearLoginAttempts(this.prisma, targetUser.id);
 
       await this.prisma.auditLog.update({
         where: { id: requestId },
@@ -754,6 +689,7 @@ export class UsersService {
       where: { id: userId },
       data: { pinCode: genPin },
     });
+    await clearLoginAttempts(this.prisma, userId);
 
     await this.prisma.auditLog.create({
       data: {
@@ -819,6 +755,9 @@ export class UsersService {
       const trimmedPass = dto.newPassword.trim();
       if (trimmedPass.length < 6) {
         throw new BadRequestException('New password must be at least 6 characters');
+      }
+      if (DEFAULT_PASSWORDS.includes(trimmedPass)) {
+        throw new BadRequestException('This password is too well known. Please choose a different one.');
       }
 
       if (!dto.currentPassword) {
@@ -904,6 +843,8 @@ export class UsersService {
         this.logger.warn?.('Unable to persist rolePermissions to DB:', err?.message);
       }
     }
+
+    clearAccessCache();
 
     // Broadcast in real-time to all connected devices and browsers
     this.eventsGateway.broadcastPermissionsUpdated(permissions);

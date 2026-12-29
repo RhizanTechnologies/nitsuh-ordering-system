@@ -42,17 +42,19 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AuthService = void 0;
+exports.AuthService = exports.DEFAULT_PASSWORDS = void 0;
 const common_1 = require("@nestjs/common");
 const jwt_1 = require("@nestjs/jwt");
 const prisma_service_1 = require("../prisma.service");
+const login_attempts_1 = require("./login-attempts");
 const bcrypt = __importStar(require("bcryptjs"));
+exports.DEFAULT_PASSWORDS = ['nitsuh123', 'password123'];
 let AuthService = class AuthService {
     constructor(prisma, jwtService) {
         this.prisma = prisma;
         this.jwtService = jwtService;
     }
-    async loginWithPassword(identifier, pass) {
+    async loginWithPassword(identifier, pass, ip) {
         const trimmed = identifier?.trim();
         if (!trimmed) {
             throw new common_1.UnauthorizedException('Please enter your Employee Code, Name, or Email');
@@ -72,10 +74,14 @@ let AuthService = class AuthService {
         if (!user.isActive) {
             throw new common_1.UnauthorizedException('This account has been disabled by the Owner. Please contact management.');
         }
-        const matches = await bcrypt.compare(pass, user.passwordHash);
+        await (0, login_attempts_1.registerLoginAttempt)(this.prisma, user.id, ip);
+        const isManagement = user.role === 'OWNER' || user.role === 'MANAGER';
+        const matches = (isManagement || !exports.DEFAULT_PASSWORDS.includes(pass)) &&
+            (await bcrypt.compare(String(pass || ''), user.passwordHash));
         if (!matches) {
             throw new common_1.UnauthorizedException('Invalid credentials');
         }
+        await (0, login_attempts_1.clearLoginAttempts)(this.prisma, user.id, ip);
         const effectiveRole = user.customRole || user.role;
         const payload = {
             sub: user.id,
@@ -96,32 +102,25 @@ let AuthService = class AuthService {
             },
         };
     }
-    async loginWithPin(pin, userId) {
-        if (userId) {
-            const targetUser = await this.prisma.user.findUnique({ where: { id: userId } });
-            if (targetUser && !targetUser.isActive) {
-                throw new common_1.UnauthorizedException('This staff account is currently disabled. Please contact the Owner.');
-            }
+    async loginWithPin(pin, userId, ip) {
+        if (!userId || typeof userId !== 'string' || typeof pin !== 'string') {
+            throw new common_1.UnauthorizedException('Please select your name first');
         }
-        const whereClause = { pinCode: pin, isActive: true };
-        if (userId) {
-            whereClause.id = userId;
-        }
-        const user = await this.prisma.user.findFirst({
-            where: whereClause,
-        });
+        const user = await this.prisma.user.findFirst({ where: { id: userId } });
         if (!user) {
-            const disabledWithPin = await this.prisma.user.findFirst({
-                where: { pinCode: pin, isActive: false },
-            });
-            if (disabledWithPin) {
-                throw new common_1.UnauthorizedException('This account has been disabled by the Owner. Please contact management.');
-            }
-            throw new common_1.UnauthorizedException(userId ? 'Incorrect PIN for the selected employee' : 'Invalid employee PIN');
+            throw new common_1.UnauthorizedException('Incorrect PIN for the selected employee');
+        }
+        if (!user.isActive) {
+            throw new common_1.UnauthorizedException('This staff account is currently disabled. Please contact the Owner.');
         }
         if (user.role === 'OWNER' || user.role === 'MANAGER') {
             throw new common_1.UnauthorizedException('Managers and Owners must sign in using code/email and password.');
         }
+        await (0, login_attempts_1.registerLoginAttempt)(this.prisma, user.id, ip);
+        if (user.pinCode !== pin) {
+            throw new common_1.UnauthorizedException('Incorrect PIN for the selected employee');
+        }
+        await (0, login_attempts_1.clearLoginAttempts)(this.prisma, user.id, ip);
         const effectiveRole = user.customRole || user.role;
         const payload = {
             sub: user.id,
@@ -152,7 +151,6 @@ let AuthService = class AuthService {
                 id: true,
                 name: true,
                 employeeCode: true,
-                email: true,
                 role: true,
                 customRole: true,
                 avatarUrl: true,

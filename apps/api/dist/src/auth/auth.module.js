@@ -13,6 +13,7 @@ const passport_1 = require("@nestjs/passport");
 const auth_service_1 = require("./auth.service");
 const auth_controller_1 = require("./auth.controller");
 const jwt_strategy_1 = require("./jwt.strategy");
+const jwt_secret_1 = require("./jwt-secret");
 const prisma_service_1 = require("../prisma.service");
 let AuthModule = class AuthModule {
 };
@@ -21,9 +22,11 @@ exports.AuthModule = AuthModule = __decorate([
     (0, common_1.Module)({
         imports: [
             passport_1.PassportModule,
-            jwt_1.JwtModule.register({
-                secret: process.env.JWT_SECRET || 'nitsuh_cafe_jwt_super_secret_key_2026_xyz',
-                signOptions: { expiresIn: '12h' },
+            jwt_1.JwtModule.registerAsync({
+                useFactory: () => ({
+                    secret: (0, jwt_secret_1.getJwtSecret)(),
+                    signOptions: { expiresIn: '30d' },
+                }),
             }),
         ],
         controllers: [auth_controller_1.AuthController],

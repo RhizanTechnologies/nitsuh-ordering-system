@@ -1,10 +1,11 @@
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma.service';
+export declare const DEFAULT_PASSWORDS: string[];
 export declare class AuthService {
     private prisma;
     private jwtService;
     constructor(prisma: PrismaService, jwtService: JwtService);
-    loginWithPassword(identifier: string, pass: string): Promise<{
+    loginWithPassword(identifier: string, pass: string, ip: string): Promise<{
         accessToken: string;
         user: {
             id: string;
@@ -15,7 +16,7 @@ export declare class AuthService {
             avatarUrl: string;
         };
     }>;
-    loginWithPin(pin: string, userId?: string): Promise<{
+    loginWithPin(pin: string, userId: string, ip: string): Promise<{
         accessToken: string;
         user: {
             id: string;
@@ -31,7 +32,6 @@ export declare class AuthService {
         id: string;
         name: string;
         employeeCode: string;
-        email: string;
         customRole: string;
         avatarUrl: string;
     }[]>;

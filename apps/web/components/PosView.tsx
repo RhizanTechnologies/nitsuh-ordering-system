@@ -7,6 +7,9 @@ import { playSlipChime } from '@/lib/audio';
 import { TablePlanModal } from '@/components/TablePlanModal';
 import { PaymentModal } from '@/components/PaymentModal';
 import { ReceiptModal } from '@/components/ReceiptModal';
+import { canRolePerformAction } from '@/lib/permissions';
+import { chooseTable } from '@/lib/table-choice';
+import { createRequestIds } from '@/lib/request-id';
 import { compareByOrderNumber } from '@/lib/utils';
 import { MenuImage } from '@/components/MenuImage';
 import { MenuItemCard } from '@/components/MenuItemCard';
@@ -68,6 +71,14 @@ const formatTableNumber = (tableNum?: string | null) => {
   const cleaned = s.replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim();
   return cleaned || s;
 };
+
+// What is still owed on a bill (a bill can be partly paid)
+const getAmountDue = (order: any) =>
+  Math.max(
+    0,
+    Number(order?.totalAmount || 0) -
+      (order?.payments || []).reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0),
+  );
 
 export function PosView() {
   const { t, lang } = useTranslation();
@@ -158,6 +169,20 @@ export function PosView() {
   const [appendOrderTarget, setAppendOrderTarget] = useState<any | null>(null);
   const [editingSlipTarget, setEditingSlipTarget] = useState<any | null>(null);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const requestIdsRef = useRef(createRequestIds());
+  // Once the cashier picks a table or starts an order, refreshes must not move it to another table
+  const tablePickedRef = useRef(false);
+  const hasTargetOrderRef = useRef(false);
+  hasTargetOrderRef.current = Boolean(appendOrderTarget || editingSlipTarget);
+  const canCancelOrders = canRolePerformAction(currentUser?.role, 'cancel_orders');
+  const canGiveDiscounts = canRolePerformAction(currentUser?.role, 'apply_discounts');
+
+  // Every cart starts clean: nothing from the previous guest may reach the next bill
+  const resetCart = () => {
+    clearCart();
+    tablePickedRef.current = false;
+    setDiscountPercent(0);
+  };
   const [dateFilter, setDateFilter] = useState<'today' | 'yesterday' | 'day_before' | '3_days' | 'all' | 'specific' | 'range'>('today');
   const [customSpecificDate, setCustomSpecificDate] = useState<string>(''); // YYYY-MM-DD
   const [customStartDate, setCustomStartDate] = useState<string>('');
@@ -184,6 +209,20 @@ export function PosView() {
       .catch(() => {});
   };
 
+  const applyTables = (data: any) => {
+    if (!Array.isArray(data)) return;
+    setTables(data);
+    const { cart: currentCart, selectedTable: current } = useAppStore.getState();
+    const keep = tablePickedRef.current || hasTargetOrderRef.current || currentCart.length > 0;
+    setSelectedTable(chooseTable(data, current, keep));
+  };
+
+  const refreshTables = () => {
+    return fetchApi('/menu/tables', { cache: 'no-store' })
+      .then(applyTables)
+      .catch(() => {});
+  };
+
   const loadData = async (silent = false) => {
     if (!silent) setIsRefreshing(true);
     try {
@@ -205,16 +244,7 @@ export function PosView() {
             }
           })
           .catch(() => {}),
-        fetchApi('/menu/tables')
-          .then((tablesData) => {
-            setTables(tablesData);
-            const current = tablesData.find((t: any) => t.tableNumber === selectedTable);
-            if (!current || current.status !== 'AVAILABLE') {
-              const firstAvail = tablesData.find((t: any) => t.status === 'AVAILABLE');
-              if (firstAvail) setSelectedTable(firstAvail.tableNumber);
-            }
-          })
-          .catch(() => {}),
+        refreshTables(),
         fetchApi('/orders/waiter-slips', { cache: 'no-store' })
           .then((data) => {
             const uniqueSlips = Array.isArray(data)
@@ -236,6 +266,7 @@ export function PosView() {
     loadData();
     const cashierRefreshInterval = setInterval(() => {
       loadActiveOrders();
+      refreshTables();
       fetchApi('/orders/waiter-slips', { cache: 'no-store' })
         .then((data) => {
           const uniqueSlips = Array.isArray(data)
@@ -263,7 +294,7 @@ export function PosView() {
     };
 
     const handleTablesUpdated = (updatedTables: any[]) => {
-      setTables(updatedTables);
+      applyTables(updatedTables);
     };
 
     const handleOrderConfirmed = (confirmedOrder?: any) => {
@@ -544,28 +575,8 @@ export function PosView() {
     });
   }, [activeOrders, dateFilter, customSpecificDate, customStartDate, customEndDate]);
 
-  // Waiter Slips scoped to selected day
-  const daySlips = useMemo(() => {
-    return incomingSlips.filter((s) => {
-      const key = getOrderDayKey(s.createdAt);
-      if (dateFilter === 'today') return key === 'today';
-      if (dateFilter === 'yesterday') return key === 'yesterday';
-      if (dateFilter === 'day_before') return key === 'day_before';
-      if (dateFilter === '3_days') return ['today', 'yesterday', 'day_before'].includes(key);
-      if (dateFilter === 'all') return true;
-      if (dateFilter === 'specific') {
-        if (!customSpecificDate) return true;
-        return getLocalDateStr(s.createdAt) === customSpecificDate;
-      }
-      if (dateFilter === 'range') {
-        const dStr = getLocalDateStr(s.createdAt);
-        if (customStartDate && dStr < customStartDate) return false;
-        if (customEndDate && dStr > customEndDate) return false;
-        return true;
-      }
-      return false;
-    });
-  }, [incomingSlips, dateFilter, customSpecificDate, customStartDate, customEndDate]);
+  // A waiting slip keeps its table occupied, so it stays visible until it is fired or rejected, whatever day it is from
+  const daySlips = incomingSlips;
 
   // Formatted date filter label for the collapsible trigger button
   const dateFilterLabel = useMemo(() => {
@@ -674,11 +685,18 @@ export function PosView() {
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const totalTip = cart.reduce((sum, item) => sum + (item.tip || 0) * item.quantity, 0);
-  const discountAmount = (subtotal * discountPercent) / 100;
+  // Items added to an existing bill keep that bill's own discount
+  const activeDiscountPercent = appendOrderTarget ? 0 : discountPercent;
+  const discountAmount = (subtotal * activeDiscountPercent) / 100;
   const taxableAmount = Math.max(0, subtotal - discountAmount);
   // Menu prices are inclusive of tax: no extra tax added on top
   const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
   const total = taxableAmount + totalTip;
+  const paymentTotal = orderToSettle
+    ? getAmountDue(orderToSettle)
+    : appendOrderTarget
+    ? getAmountDue(appendOrderTarget) + total
+    : total;
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   // Time formatter (day-aware)
@@ -704,6 +722,62 @@ export function PosView() {
     }
   };
 
+  const cartItemsPayload = () =>
+    cart.map((c) => ({
+      menuItemId: c.menuItemId,
+      quantity: c.quantity,
+      tip: c.tip || 0,
+      specialInstructions: c.specialInstructions,
+      selectedAddonIds: c.selectedAddonIds || [],
+      selectedAddons: c.selectedAddons || [],
+    }));
+
+  const submitAppendItems = async (target: any) => {
+    const payload = { items: cartItemsPayload() };
+    const res = await fetchApi(`/orders/${target.id}/append-items`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        clientRequestId: requestIdsRef.current.idFor({ append: target.id, ...payload }),
+      }),
+    });
+    requestIdsRef.current.done();
+    return res;
+  };
+
+  const submitNewOrder = async (confirm: boolean) => {
+    const isTakeaway = orderType === 'TAKEAWAY';
+    const table = isTakeaway ? null : tables.find((t) => t.tableNumber === selectedTable);
+    const payload = {
+      waiterId: selectedOrderStaffId || currentUser?.id,
+      tableId: table ? table.id : null,
+      customerName: isTakeaway ? customerName.trim() || 'Takeaway Customer' : customerName || 'Guest',
+      orderType,
+      discount: discountAmount,
+      discountPercent: activeDiscountPercent,
+      items: cartItemsPayload(),
+    };
+    const res = await fetchApi('/orders/pos', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, confirm, clientRequestId: requestIdsRef.current.idFor(payload) }),
+    });
+    requestIdsRef.current.done();
+    return res;
+  };
+
+  // Someone else took (or removed) the chosen table while this order was being prepared
+  const isTableTaken =
+    orderType !== 'TAKEAWAY' &&
+    !appendOrderTarget &&
+    editingSlipTarget?.table?.tableNumber !== selectedTable &&
+    Boolean(selectedTable) &&
+    tables.length > 0 &&
+    tables.find((tbl) => tbl.tableNumber === selectedTable)?.status !== 'AVAILABLE';
+  const showTableTaken = () =>
+    showError(
+      `${formatTableDisplay(selectedTable)}: ${t('table_taken_warning', 'This table has just been taken. Please choose another one.')}`,
+    );
+
   // Place POS Order / Append Items / Update Draft Note
   // fireToKitchen: true fires directly to kitchen display; false saves/updates as draft note in pending firing queue
   const handlePlaceOrder = async (fireToKitchen: boolean = true) => {
@@ -713,28 +787,16 @@ export function PosView() {
 
     try {
       if (appendOrderTarget) {
-        const res = await fetchApi(`/orders/${appendOrderTarget.id}/append-items`, {
-          method: 'POST',
-          body: JSON.stringify({
-            cashierId: currentUser.id || 'c01-cashier',
-            items: cart.map((c) => ({
-              menuItemId: c.menuItemId,
-              quantity: c.quantity,
-              tip: c.tip || 0,
-              specialInstructions: c.specialInstructions,
-              selectedAddonIds: c.selectedAddonIds || [],
-              selectedAddons: c.selectedAddons || [],
-            })),
-          }),
-        });
+        const res = await submitAppendItems(appendOrderTarget);
 
         setLastCompletedOrder(res);
         setSuccessOrder(`Appended to ${formatOrderNumber(res.orderNumber)}`);
-        clearCart();
+        resetCart();
         setAppendOrderTarget(null);
         setPosTab('orders');
         setTimeout(() => setSuccessOrder(null), 4000);
         loadActiveOrders();
+        refreshTables();
         return;
       }
 
@@ -754,15 +816,8 @@ export function PosView() {
             customerName: isTakeaway ? (customerName.trim() || 'Takeaway Customer') : (customerName || 'Guest'),
             orderType,
             discount: discountAmount,
-            discountPercent,
-            items: cart.map((c) => ({
-              menuItemId: c.menuItemId,
-              quantity: c.quantity,
-              tip: c.tip || 0,
-              specialInstructions: c.specialInstructions,
-              selectedAddonIds: c.selectedAddonIds || [],
-              selectedAddons: c.selectedAddons || [],
-            })),
+            discountPercent: activeDiscountPercent,
+            items: cartItemsPayload(),
           }),
         });
 
@@ -781,7 +836,7 @@ export function PosView() {
         } else {
           setSuccessOrder(`Draft note ${orderNum} saved (Pending Firing)`);
         }
-        clearCart();
+        resetCart();
         setEditingSlipTarget(null);
         setPosTab('orders');
         setTimeout(() => setSuccessOrder(null), 4000);
@@ -791,36 +846,12 @@ export function PosView() {
       }
 
       // New POS Order
-      const isTakeaway = orderType === 'TAKEAWAY';
-      const selectedTableObj = isTakeaway ? null : tables.find((t) => t.tableNumber === selectedTable);
-
-      if (!isTakeaway && selectedTableObj && selectedTableObj.status !== 'AVAILABLE') {
-        setErrorMessage(`Table "${selectedTable}" is already seated. Please select an open table.`);
-        setLoading(false);
+      if (isTableTaken) {
+        showTableTaken();
         return;
       }
 
-      const res = await fetchApi('/orders/pos', {
-        method: 'POST',
-        body: JSON.stringify({
-          cashierId: currentUser.id || 'c01-cashier',
-          waiterId: selectedOrderStaffId || currentUser?.id || 'c01-cashier',
-          confirm: fireToKitchen,
-          tableId: selectedTableObj ? selectedTableObj.id : null,
-          customerName: isTakeaway ? (customerName.trim() || 'Takeaway Customer') : (customerName || 'Guest'),
-          orderType,
-          discount: discountAmount,
-          discountPercent,
-          items: cart.map((c) => ({
-            menuItemId: c.menuItemId,
-            quantity: c.quantity,
-            tip: c.tip || 0,
-            specialInstructions: c.specialInstructions,
-            selectedAddonIds: c.selectedAddonIds || [],
-            selectedAddons: c.selectedAddons || [],
-          })),
-        }),
-      });
+      const res = await submitNewOrder(fireToKitchen);
 
       setLastCompletedOrder({
         ...res,
@@ -837,7 +868,7 @@ export function PosView() {
       } else {
         setSuccessOrder(`Draft note ${orderNum} saved (Pending Firing)`);
       }
-      clearCart();
+      resetCart();
       setPosTab('orders');
       setTimeout(() => setSuccessOrder(null), 4000);
       loadData();
@@ -854,7 +885,7 @@ export function PosView() {
 
   // Convert a Waiter's digital slip into the active POS cart and switch to Menu
   const handleReviewWaiterSlip = (slip: any) => {
-    clearCart();
+    resetCart();
     setAppendOrderTarget(null);
     setEditingSlipTarget(slip);
     setOrderType(slip.orderType || 'DINE_IN');
@@ -884,6 +915,10 @@ export function PosView() {
           selectedAddons: itemAddons,
         });
       }
+      if (Number(item.tip) > 0) setItemTip(item.menuItemId, Number(item.tip));
+    }
+    if (Number(slip.discount) > 0 && Number(slip.subtotal) > 0) {
+      setDiscountPercent((Number(slip.discount) / Number(slip.subtotal)) * 100);
     }
 
     setIncomingSlips((prev) => prev.filter((s) => s.id !== slip.id));
@@ -898,7 +933,7 @@ export function PosView() {
     try {
       const res = await fetchApi(`/orders/${slipId}/confirm`, {
         method: 'POST',
-        body: JSON.stringify({ cashierId: currentUser?.id || 'c01-cashier' }),
+        body: JSON.stringify({ cashierId: currentUser?.id }),
       });
       setSuccessOrder(res.orderNumber);
       setIncomingSlips((prev) => prev.filter((s) => s.id !== slipId));
@@ -966,63 +1001,48 @@ export function PosView() {
     }
   };
 
-  // Settle Bill payment
-  const handleConfirmPayment = async (paymentMethod: string, amount: number, transactionRef?: string) => {
-    if (orderToSettle) {
-      const payRes = await fetchApi(`/orders/${orderToSettle.id}/payment`, {
-        method: 'POST',
-        body: JSON.stringify({ amount, paymentMethod, transactionRef }),
-      });
-      setLastCompletedOrder(payRes.order);
-      setOrderToSettle(null);
-      loadActiveOrders();
+  const openCartPayment = () => {
+    // Nothing new in the cart: settle the open bill as it is
+    if (cart.length === 0 && appendOrderTarget) setOrderToSettle(appendOrderTarget);
+    else if (isTableTaken) {
+      showTableTaken();
       return;
     }
+    setPaymentModalOpen(true);
+  };
 
-    if (!lastCompletedOrder && cart.length > 0) {
-      const isTakeaway = orderType === 'TAKEAWAY';
-      const selectedTableObj = isTakeaway ? null : tables.find((t) => t.tableNumber === selectedTable);
-      const res = await fetchApi('/orders/pos', {
-        method: 'POST',
-        body: JSON.stringify({
-          cashierId: currentUser.id || 'c01-cashier',
-          waiterId: selectedOrderStaffId || currentUser?.id || 'c01-cashier',
-          tableId: selectedTableObj ? selectedTableObj.id : null,
-          customerName: isTakeaway ? (customerName.trim() || 'Takeaway Customer') : (customerName || 'Guest'),
-          orderType,
-          discount: discountAmount,
-          discountPercent,
-          items: cart.map((c) => ({
-            menuItemId: c.menuItemId,
-            quantity: c.quantity,
-            tip: c.tip || 0,
-            specialInstructions: c.specialInstructions,
-            selectedAddonIds: c.selectedAddonIds || [],
-            selectedAddons: c.selectedAddons || [],
-          })),
-        }),
-      });
+  // Settle Bill payment
+  const handleConfirmPayment = async (paymentMethod: string, amount: number, transactionRef?: string) => {
+    let order = orderToSettle;
+    if (!order) {
+      if (cart.length === 0) throw new Error('The cart is empty.');
+      const expectedTotal = paymentTotal;
+      order = appendOrderTarget ? await submitAppendItems(appendOrderTarget) : await submitNewOrder(true);
 
-      const payRes = await fetchApi(`/orders/${res.id}/payment`, {
-        method: 'POST',
-        body: JSON.stringify({ amount, paymentMethod, transactionRef }),
-      });
-
-      setLastCompletedOrder(payRes.order);
-      clearCart();
+      // The order is saved now. If the payment below fails, pressing Settle again only retries the payment.
+      setOrderToSettle(order);
+      resetCart();
+      setAppendOrderTarget(null);
       setPosTab('orders');
       loadActiveOrders();
-    } else if (lastCompletedOrder) {
-      const payRes = await fetchApi(`/orders/${lastCompletedOrder.id}/payment`, {
-        method: 'POST',
-        body: JSON.stringify({ amount, paymentMethod }),
-      });
-      setLastCompletedOrder(payRes.order);
-      loadActiveOrders();
+      const due = getAmountDue(order);
+      if (Math.abs(due - expectedTotal) > 0.01) {
+        throw new Error(`The total is now ${due.toFixed(2)} ETB. Please check it and confirm again.`);
+      }
     }
+
+    const payRes = await fetchApi(`/orders/${order.id}/payment`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, paymentMethod, transactionRef }),
+    });
+    setLastCompletedOrder(payRes.order);
+    setOrderToSettle(null);
+    loadActiveOrders();
+    refreshTables();
   };
 
   const handleSelectTable = (tableNumber: string) => {
+    tablePickedRef.current = true;
     setSelectedTable(tableNumber);
     const tableObj = tables.find((t) => t.tableNumber === tableNumber);
     if (tableObj && !editingSlipTarget) {
@@ -1054,43 +1074,6 @@ export function PosView() {
       if (order.table?.tableNumber) setSelectedTable(order.table.tableNumber);
       setCustomerName(order.customerName || 'Guest');
     }
-    setPosTab('menu');
-  };
-
-  // Start editing an active order (allows cashier to add, reduce, or remove items)
-  const handleStartEditOrder = (order: any) => {
-    clearCart();
-    setAppendOrderTarget(null);
-    setEditingSlipTarget(order);
-    setOrderType(order.orderType || 'DINE_IN');
-    if (order.orderType === 'TAKEAWAY') {
-      setCustomerName(order.customerName || 'Takeaway Customer');
-    } else {
-      setSelectedTable(order.table?.tableNumber || 'B12 - Indoor');
-      setCustomerName(order.customerName || 'Guest');
-    }
-
-    for (const item of order.items || []) {
-      for (let i = 0; i < item.quantity; i++) {
-        const itemAddons = Array.isArray((item as any).selectedAddons) ? (item as any).selectedAddons : [];
-        const itemAddonIds = itemAddons.map((a: any) => a.id).filter(Boolean);
-        const displayName = item.specialInstructions
-          ? `${item.menuItem?.name || item.name} (${item.specialInstructions})`
-          : (item.menuItem?.name || item.name);
-
-        addToCart({
-          id: item.menuItemId || item.menuItem?.id,
-          name: displayName,
-          price: Number(item.unitPrice || item.price),
-          imageUrl: item.menuItem?.imageUrl,
-          isDirectSale: item.menuItem?.isDirectSale,
-          specialInstructions: item.specialInstructions || undefined,
-          selectedAddonIds: itemAddonIds,
-          selectedAddons: itemAddons,
-        });
-      }
-    }
-
     setPosTab('menu');
   };
 
@@ -1127,7 +1110,7 @@ export function PosView() {
         </div>
         <button
           onClick={() => {
-            clearCart();
+            resetCart();
             setAppendOrderTarget(null);
             setEditingSlipTarget(null);
             loadData();
@@ -1153,7 +1136,7 @@ export function PosView() {
           </div>
           <button
             onClick={() => {
-              clearCart();
+              resetCart();
               setEditingSlipTarget(null);
               loadData();
             }}
@@ -1177,7 +1160,10 @@ export function PosView() {
             </div>
           </div>
           <button
-            onClick={() => setAppendOrderTarget(null)}
+            onClick={() => {
+              setAppendOrderTarget(null);
+              refreshTables();
+            }}
             className="text-[10px] font-bold text-emerald-800 hover:text-stone-900 bg-emerald-100 px-2 py-0.5 rounded-lg cursor-pointer"
           >
             {t('common_cancel', 'Cancel')}
@@ -1271,6 +1257,12 @@ export function PosView() {
               <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white dark:bg-white/10 text-stone-700 dark:text-stone-300">Plan</span>
             </button>
           )}
+          {isTableTaken && (
+            <p role="alert" className="mt-1.5 flex items-start gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700">
+              <AlertCircle className="w-3.5 h-3.5 mt-px flex-shrink-0" />
+              <span>{formatTableDisplay(selectedTable)}: {t('table_taken_warning', 'This table has just been taken. Please choose another one.')}</span>
+            </p>
+          )}
         </div>
       </div>
 
@@ -1357,24 +1349,26 @@ export function PosView() {
       {/* Totals & Settlement Footer */}
       <div className="p-3.5 sm:p-4 border-t border-stone-200/90 dark:border-white/10 bg-stone-50/70 dark:bg-white/[0.02] space-y-2.5 sm:space-y-3 flex-shrink-0">
         {/* Quick Discount Controls */}
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-stone-500 font-bold">% Discount:</span>
-          <div className="flex gap-1">
-            {[0, 5, 10, 15].map((d) => (
-              <button
-                key={d}
-                onClick={() => setDiscountPercent(d)}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                  discountPercent === d
-                    ? "bg-emerald-600 text-white border-emerald-500 font-black shadow-xs"
-                    : "bg-stone-100 text-stone-600 border-stone-200/90 hover:text-stone-950"
-                }`}
-              >
-                {d === 0 ? "None" : `${d}%`}
-              </button>
-            ))}
+        {canGiveDiscounts && !appendOrderTarget && (
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-stone-500 font-bold">% Discount:</span>
+            <div className="flex gap-1">
+              {[0, 5, 10, 15].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDiscountPercent(d)}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                    discountPercent === d
+                      ? "bg-emerald-600 text-white border-emerald-500 font-black shadow-xs"
+                      : "bg-stone-100 text-stone-600 border-stone-200/90 hover:text-stone-950"
+                  }`}
+                >
+                  {d === 0 ? "None" : `${d}%`}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="space-y-1 text-xs font-semibold text-stone-500 dark:text-zinc-400">
           <div className="flex justify-between">
@@ -1387,9 +1381,9 @@ export function PosView() {
               <span>+{totalTip.toFixed(2)} ETB</span>
             </div>
           )}
-          {discountPercent > 0 && (
+          {activeDiscountPercent > 0 && (
             <div className="flex justify-between text-red-600 dark:text-rose-500 font-bold">
-              <span>{t('pos_discount', 'Discount')} ({discountPercent}%)</span>
+              <span>{t('pos_discount', 'Discount')} ({Number(activeDiscountPercent.toFixed(2))}%)</span>
               <span>-{discountAmount.toFixed(2)} ETB</span>
             </div>
           )}
@@ -1440,7 +1434,7 @@ export function PosView() {
             <button
               type="button"
               onClick={() => {
-                clearCart();
+                resetCart();
                 setEditingSlipTarget(null);
                 loadData();
                 if (isMobile) setMobileCartOpen(false);
@@ -1468,9 +1462,9 @@ export function PosView() {
             <Button
               variant="primary"
               size="lg"
-              disabled={cart.length === 0 && !lastCompletedOrder}
+              disabled={loading}
               onClick={() => {
-                setPaymentModalOpen(true);
+                openCartPayment();
                 if (isMobile) setMobileCartOpen(false);
               }}
               className="w-full"
@@ -1502,9 +1496,9 @@ export function PosView() {
               <Button
                 variant="primary"
                 size="lg"
-                disabled={cart.length === 0 && !lastCompletedOrder}
+                disabled={cart.length === 0 || loading}
                 onClick={() => {
-                  setPaymentModalOpen(true);
+                  openCartPayment();
                   if (isMobile) setMobileCartOpen(false);
                 }}
                 className="w-full"
@@ -1556,7 +1550,7 @@ export function PosView() {
               </span>
               <button
                 onClick={() => {
-                  clearCart();
+                  resetCart();
                   setEditingSlipTarget(null);
                   setAppendOrderTarget(null);
                   setPosTab('orders');
@@ -2109,7 +2103,7 @@ export function PosView() {
                 </p>
                 <button
                   onClick={() => {
-                    clearCart();
+                    resetCart();
                     setAppendOrderTarget(null);
                     setEditingSlipTarget(null);
                     setPosTab('menu');
@@ -2257,19 +2251,6 @@ export function PosView() {
                         </span>
 
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {/* Edit / Modify Order Items (Add or Remove items) */}
-                          {!isPaid && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleStartEditOrder(order)}
-                              title="Edit order items (add or remove items)"
-                            >
-                              <FileEdit className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>{t('common_edit', 'Edit')}</span>
-                            </Button>
-                          )}
-
                           {/* Add Items */}
                           {!isPaid && (
                             <Button
@@ -2297,7 +2278,7 @@ export function PosView() {
                           </Button>
 
                           {/* Cancel Order Button */}
-                          {!isPaid && order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
+                          {canCancelOrders && !isPaid && order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -2422,7 +2403,7 @@ export function PosView() {
                     </span>
                     <button
                       onClick={() => {
-                        clearCart();
+                        resetCart();
                         setEditingSlipTarget(null);
                         loadData();
                       }}
@@ -2666,16 +2647,19 @@ export function PosView() {
         onTablesUpdated={setTables}
       />
 
-      <PaymentModal
-        isOpen={paymentModalOpen}
-        onClose={() => {
-          setPaymentModalOpen(false);
-          setOrderToSettle(null);
-        }}
-        orderTotal={orderToSettle ? Number(orderToSettle.totalAmount) : total}
-        onConfirmPayment={handleConfirmPayment}
-        onShowReceipt={() => setReceiptModalOpen(true)}
-      />
+      {/* Mounted only while open, so tip, cash and reference always start empty */}
+      {paymentModalOpen && (
+        <PaymentModal
+          isOpen
+          onClose={() => {
+            setPaymentModalOpen(false);
+            setOrderToSettle(null);
+          }}
+          orderTotal={paymentTotal}
+          onConfirmPayment={handleConfirmPayment}
+          onShowReceipt={() => setReceiptModalOpen(true)}
+        />
+      )}
 
       <ReceiptModal
         isOpen={receiptModalOpen}

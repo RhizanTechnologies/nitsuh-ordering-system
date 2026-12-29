@@ -20,6 +20,9 @@ let UsersController = class UsersController {
     constructor(usersService) {
         this.usersService = usersService;
     }
+    async getStaffDirectory() {
+        return this.usersService.getStaffDirectory();
+    }
     async getAllUsers(req) {
         if (req.user.role !== 'OWNER' && req.user.role !== 'MANAGER') {
             throw new common_1.ForbiddenException('Only Owner and General Manager can access User Management');
@@ -46,9 +49,6 @@ let UsersController = class UsersController {
             throw new common_1.ForbiddenException('Only Owner and General Manager can view reset requests');
         }
         return this.usersService.getResetRequests(req.user.role);
-    }
-    async terminalResetPin(body) {
-        return this.usersService.managerOverrideResetPin(body.managerCredential, body.targetUserId, body.newPin);
     }
     async createResetRequest(body) {
         return this.usersService.createResetRequest(body);
@@ -116,6 +116,13 @@ let UsersController = class UsersController {
 exports.UsersController = UsersController;
 __decorate([
     (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt')),
+    (0, common_1.Get)('staff-directory'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "getStaffDirectory", null);
+__decorate([
+    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt')),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -132,6 +139,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "createUser", null);
 __decorate([
+    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt')),
     (0, common_1.Get)('permissions'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
@@ -154,13 +162,6 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "getResetRequests", null);
-__decorate([
-    (0, common_1.Post)('terminal-reset-pin'),
-    __param(0, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
-    __metadata("design:returntype", Promise)
-], UsersController.prototype, "terminalResetPin", null);
 __decorate([
     (0, common_1.Post)('reset-request'),
     __param(0, (0, common_1.Body)()),

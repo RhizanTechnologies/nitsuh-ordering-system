@@ -25,6 +25,24 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
   const discount = Number(order.discount || 0);
   const total = Number(order.totalAmount || 0);
 
+  const payments: any[] = Array.isArray(order.payments) ? order.payments : [];
+  const amountPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  // A tip added while paying is part of the payment, not of the order total
+  const tipAtPayment = amountPaid - Number(order.totalAmount || 0);
+  const methodLabels: Record<string, string> = {
+    CASH: t('pay_cash', 'Cash'),
+    MOBILE_PAY: t('pay_telebirr', 'Telebirr'),
+    BANK_TRANSFER: t('pay_cbe', 'CBE'),
+    CARD: t('pay_card', 'Card'),
+  };
+  const methods = Array.from(new Set(payments.map((p) => methodLabels[p.paymentMethod] || p.paymentMethod))).join(' + ');
+  const isPaid = order.paymentStatus === 'PAID';
+  const paymentLabel = isPaid
+    ? [methods, `(${t('receipt_paid', 'PAID')})`].filter(Boolean).join(' ')
+    : order.paymentStatus === 'PARTIALLY_PAID'
+    ? `${methods} (${t('receipt_partly_paid', 'PARTLY PAID')})`
+    : t('receipt_not_paid', 'NOT PAID YET');
+
   return (
     <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white text-stone-900 rounded-3xl max-w-sm w-full p-5 shadow-2xl relative border border-stone-200">
@@ -72,7 +90,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
               {lang === 'am' ? '«ከጣፋጭ ምግቦች እስከ ልዩ መጠጦች - ሁሉንም እናዘጋጃለን!»' : '“From Savour Bites to Sweet Delights – We Cater It All!”'}
             </div>
             <div className="text-[10px] font-bold border-t border-b border-dashed border-gray-400 py-1 mt-2">
-              {t('receipt_official_title', 'ERCA OFFICIAL CASH RECEIPT / TAX INVOICE')}
+              {t('receipt_official_title', 'ORDER BILL - NOT A TAX INVOICE')}
             </div>
           </div>
 
@@ -110,9 +128,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
             )}
             <div className="flex justify-between">
               <span>{lang === 'am' ? 'የክፍያ ዘዴ:' : 'Payment Method:'}</span>
-              <span className="font-bold uppercase text-emerald-800">
-                {order.paymentMethod || 'CASH'} ({lang === 'am' ? 'ተከፍሏል' : 'PAID'})
-              </span>
+              <span className={`font-bold uppercase ${isPaid ? 'text-emerald-800' : 'text-black'}`}>{paymentLabel}</span>
             </div>
           </div>
 
@@ -172,12 +188,24 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
               <span>{t('receipt_total', 'TOTAL DUE:')}</span>
               <span>{total.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
             </div>
+            {tipAtPayment > 0.004 && (
+              <div className="flex justify-between text-xs">
+                <span>{t('receipt_tip', 'Tip:')}</span>
+                <span>+{tipAtPayment.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
+              </div>
+            )}
+            {amountPaid > 0 && (
+              <div className="flex justify-between font-bold">
+                <span>{t('receipt_amount_paid', 'Amount Paid:')}</span>
+                <span>{amountPaid.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
+              </div>
+            )}
           </div>
 
           {/* Footer Note */}
           <div className="text-center pt-3 border-t border-dashed border-gray-400 text-[10px] text-gray-600 space-y-1">
             <p className="font-bold">{t('receipt_thank_you', 'Thank you for dining with Nitsuh Foods!')}</p>
-            <p>{lang === 'am' ? 'እባክዎ ይህን ደረሰኝ ለይዞታዎ ያስቀምጡ።' : 'Please retain this receipt for your records.'}</p>
+            <p>{lang === 'am' ? 'እባክዎ ይህን ሂሳብ ለመረጃ ያስቀምጡ።' : 'Please keep this bill for your records.'}</p>
             <p className="text-[9px] text-gray-400 font-sans mt-2">
               System powered by Nitsuh POS &bull; www.nitsuh.et
             </p>

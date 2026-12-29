@@ -1,8 +1,10 @@
+import { confirmDatabase } from './confirm-database';
 import { PrismaClient, LocationType } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  confirmDatabase('overwrites stock items and recipes');
   console.log('🚀 Syncing Nitsuh Menu Categories, Items & Bilingual Stock (production-safe)...');
 
   const [mainStore, kitchenStore, units] = await Promise.all([

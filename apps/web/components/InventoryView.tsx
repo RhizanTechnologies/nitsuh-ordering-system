@@ -202,10 +202,16 @@ export function InventoryView() {
   const [ingredientMeta, setIngredientMeta] = useState<Record<string, any>>({});
   const [flaggingLowId, setFlaggingLowId] = useState<string | null>(null);
   const [syncingCatalog, setSyncingCatalog] = useState(false);
-  const autoSyncedRef = useRef(false);
 
   const handleSyncCatalog = async () => {
     if (syncingCatalog) return;
+    if (
+      !window.confirm(
+        'This restores the built-in menu catalog. It can bring back deleted items and undo changed names and categories. Continue?',
+      )
+    ) {
+      return;
+    }
     setSyncingCatalog(true);
     try {
       await fetchApi('/inventory/sync-catalog', { method: 'POST' });
@@ -2202,13 +2208,6 @@ export function InventoryView() {
           const itemsWithRecipe = recipeEligibleItems.filter((i) => i.recipe?.ingredients?.length > 0);
           const itemsWithoutRecipe = recipeEligibleItems.filter((i) => !i.recipe?.ingredients?.length);
 
-          if (!autoSyncedRef.current && recipeEligibleItems.length > 0 && itemsWithRecipe.length <= 5 && !syncingCatalog) {
-            autoSyncedRef.current = true;
-            setTimeout(() => {
-              handleSyncCatalog();
-            }, 50);
-          }
-
           const recipeCategories = Array.from(
             new Set(recipeEligibleItems.map((i) => i.category?.name || 'Uncategorized'))
           ).sort((a, b) => a.localeCompare(b));
@@ -2245,7 +2244,7 @@ export function InventoryView() {
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  {isOwnerOrManager && (
+                  {isOwner && (
                     <button
                       type="button"
                       disabled={syncingCatalog}

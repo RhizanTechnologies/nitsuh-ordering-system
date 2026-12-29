@@ -10,10 +10,10 @@ export declare class MenuController {
     } & {
         id: string;
         name: string;
+        isActive: boolean;
         displayOrder: number;
         iconName: string | null;
         badgeColor: string | null;
-        isActive: boolean;
     })[]>;
     createCategory(body: {
         name: string;
@@ -23,10 +23,10 @@ export declare class MenuController {
     }): Promise<{
         id: string;
         name: string;
+        isActive: boolean;
         displayOrder: number;
         iconName: string | null;
         badgeColor: string | null;
-        isActive: boolean;
     }>;
     updateCategory(id: string, body: {
         name: string;
@@ -41,18 +41,18 @@ export declare class MenuController {
     } & {
         id: string;
         name: string;
+        isActive: boolean;
         displayOrder: number;
         iconName: string | null;
         badgeColor: string | null;
-        isActive: boolean;
     }>;
     deleteCategory(id: string): Promise<{
         id: string;
         name: string;
+        isActive: boolean;
         displayOrder: number;
         iconName: string | null;
         badgeColor: string | null;
-        isActive: boolean;
     }>;
     getItems(categoryId?: string): Promise<any[]>;
     createMenuItem(body: {
@@ -67,24 +67,24 @@ export declare class MenuController {
         category: {
             id: string;
             name: string;
+            isActive: boolean;
             displayOrder: number;
             iconName: string | null;
             badgeColor: string | null;
-            isActive: boolean;
         };
     } & {
         id: string;
         name: string;
+        price: import("@prisma/client/runtime/library").Decimal;
+        createdAt: Date;
+        updatedAt: Date;
         categoryId: string;
         description: string | null;
-        price: import("@prisma/client/runtime/library").Decimal;
         isDirectSale: boolean;
-        directIngredientId: string | null;
         prepSection: string;
         imageUrl: string | null;
         isAvailable: boolean;
-        createdAt: Date;
-        updatedAt: Date;
+        directIngredientId: string | null;
     }>;
     updateMenuItem(id: string, body: {
         name?: string;
@@ -99,24 +99,24 @@ export declare class MenuController {
         category: {
             id: string;
             name: string;
+            isActive: boolean;
             displayOrder: number;
             iconName: string | null;
             badgeColor: string | null;
-            isActive: boolean;
         };
     } & {
         id: string;
         name: string;
+        price: import("@prisma/client/runtime/library").Decimal;
+        createdAt: Date;
+        updatedAt: Date;
         categoryId: string;
         description: string | null;
-        price: import("@prisma/client/runtime/library").Decimal;
         isDirectSale: boolean;
-        directIngredientId: string | null;
         prepSection: string;
         imageUrl: string | null;
         isAvailable: boolean;
-        createdAt: Date;
-        updatedAt: Date;
+        directIngredientId: string | null;
     }>;
     deleteMenuItem(id: string): Promise<{
         success: boolean;
@@ -136,19 +136,6 @@ export declare class MenuController {
         }[];
     }): Promise<{
         ingredients: ({
-            ingredient: {
-                category: string;
-                id: string;
-                name: string;
-                isActive: boolean;
-                createdAt: Date;
-                updatedAt: Date;
-                sku: string;
-                baseUnitId: string;
-                currentCostPerBaseUnit: import("@prisma/client/runtime/library").Decimal;
-                reorderThresholdMain: import("@prisma/client/runtime/library").Decimal;
-                reorderThresholdKitchen: import("@prisma/client/runtime/library").Decimal;
-            };
             unit: {
                 symbol: string;
                 id: string;
@@ -156,10 +143,23 @@ export declare class MenuController {
                 type: import("@prisma/client").$Enums.UnitType;
                 baseMultiplier: import("@prisma/client/runtime/library").Decimal;
             };
+            ingredient: {
+                id: string;
+                name: string;
+                isActive: boolean;
+                createdAt: Date;
+                updatedAt: Date;
+                category: string;
+                sku: string;
+                baseUnitId: string;
+                currentCostPerBaseUnit: import("@prisma/client/runtime/library").Decimal;
+                reorderThresholdMain: import("@prisma/client/runtime/library").Decimal;
+                reorderThresholdKitchen: import("@prisma/client/runtime/library").Decimal;
+            };
         } & {
             id: string;
-            ingredientId: string;
             quantity: import("@prisma/client/runtime/library").Decimal;
+            ingredientId: string;
             unitId: string;
             recipeId: string;
         })[];
@@ -220,24 +220,31 @@ export declare class MenuController {
         category: {
             id: string;
             name: string;
+            isActive: boolean;
             displayOrder: number;
             iconName: string | null;
             badgeColor: string | null;
-            isActive: boolean;
         };
         menuItem: {
             id: string;
             name: string;
+            price: import("@prisma/client/runtime/library").Decimal;
+            createdAt: Date;
+            updatedAt: Date;
             categoryId: string;
             description: string | null;
-            price: import("@prisma/client/runtime/library").Decimal;
             isDirectSale: boolean;
-            directIngredientId: string | null;
             prepSection: string;
             imageUrl: string | null;
             isAvailable: boolean;
-            createdAt: Date;
-            updatedAt: Date;
+            directIngredientId: string | null;
+        };
+        unit: {
+            symbol: string;
+            id: string;
+            name: string;
+            type: import("@prisma/client").$Enums.UnitType;
+            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
         };
         ingredient: {
             baseUnit: {
@@ -248,33 +255,26 @@ export declare class MenuController {
                 baseMultiplier: import("@prisma/client/runtime/library").Decimal;
             };
         } & {
-            category: string;
             id: string;
             name: string;
             isActive: boolean;
             createdAt: Date;
             updatedAt: Date;
+            category: string;
             sku: string;
             baseUnitId: string;
             currentCostPerBaseUnit: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdMain: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdKitchen: import("@prisma/client/runtime/library").Decimal;
         };
-        unit: {
-            symbol: string;
-            id: string;
-            name: string;
-            type: import("@prisma/client").$Enums.UnitType;
-            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
-        };
         id: string;
+        ingredientId: string | null;
         name: string;
         isActive: boolean;
-        categoryId: string | null;
         createdAt: Date;
         updatedAt: Date;
-        ingredientId: string | null;
         unitId: string | null;
+        categoryId: string | null;
         menuItemId: string | null;
     }[]>;
     createAddon(body: {
@@ -289,24 +289,31 @@ export declare class MenuController {
         category: {
             id: string;
             name: string;
+            isActive: boolean;
             displayOrder: number;
             iconName: string | null;
             badgeColor: string | null;
-            isActive: boolean;
         };
         menuItem: {
             id: string;
             name: string;
+            price: import("@prisma/client/runtime/library").Decimal;
+            createdAt: Date;
+            updatedAt: Date;
             categoryId: string;
             description: string | null;
-            price: import("@prisma/client/runtime/library").Decimal;
             isDirectSale: boolean;
-            directIngredientId: string | null;
             prepSection: string;
             imageUrl: string | null;
             isAvailable: boolean;
-            createdAt: Date;
-            updatedAt: Date;
+            directIngredientId: string | null;
+        };
+        unit: {
+            symbol: string;
+            id: string;
+            name: string;
+            type: import("@prisma/client").$Enums.UnitType;
+            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
         };
         ingredient: {
             baseUnit: {
@@ -317,36 +324,29 @@ export declare class MenuController {
                 baseMultiplier: import("@prisma/client/runtime/library").Decimal;
             };
         } & {
-            category: string;
             id: string;
             name: string;
             isActive: boolean;
             createdAt: Date;
             updatedAt: Date;
+            category: string;
             sku: string;
             baseUnitId: string;
             currentCostPerBaseUnit: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdMain: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdKitchen: import("@prisma/client/runtime/library").Decimal;
         };
-        unit: {
-            symbol: string;
-            id: string;
-            name: string;
-            type: import("@prisma/client").$Enums.UnitType;
-            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
-        };
     } & {
         id: string;
+        quantity: import("@prisma/client/runtime/library").Decimal;
+        ingredientId: string | null;
         name: string;
-        isActive: boolean;
-        categoryId: string | null;
         price: import("@prisma/client/runtime/library").Decimal;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
-        ingredientId: string | null;
-        quantity: import("@prisma/client/runtime/library").Decimal;
         unitId: string | null;
+        categoryId: string | null;
         menuItemId: string | null;
     }>;
     updateAddon(id: string, body: {
@@ -362,24 +362,31 @@ export declare class MenuController {
         category: {
             id: string;
             name: string;
+            isActive: boolean;
             displayOrder: number;
             iconName: string | null;
             badgeColor: string | null;
-            isActive: boolean;
         };
         menuItem: {
             id: string;
             name: string;
+            price: import("@prisma/client/runtime/library").Decimal;
+            createdAt: Date;
+            updatedAt: Date;
             categoryId: string;
             description: string | null;
-            price: import("@prisma/client/runtime/library").Decimal;
             isDirectSale: boolean;
-            directIngredientId: string | null;
             prepSection: string;
             imageUrl: string | null;
             isAvailable: boolean;
-            createdAt: Date;
-            updatedAt: Date;
+            directIngredientId: string | null;
+        };
+        unit: {
+            symbol: string;
+            id: string;
+            name: string;
+            type: import("@prisma/client").$Enums.UnitType;
+            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
         };
         ingredient: {
             baseUnit: {
@@ -390,36 +397,29 @@ export declare class MenuController {
                 baseMultiplier: import("@prisma/client/runtime/library").Decimal;
             };
         } & {
-            category: string;
             id: string;
             name: string;
             isActive: boolean;
             createdAt: Date;
             updatedAt: Date;
+            category: string;
             sku: string;
             baseUnitId: string;
             currentCostPerBaseUnit: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdMain: import("@prisma/client/runtime/library").Decimal;
             reorderThresholdKitchen: import("@prisma/client/runtime/library").Decimal;
         };
-        unit: {
-            symbol: string;
-            id: string;
-            name: string;
-            type: import("@prisma/client").$Enums.UnitType;
-            baseMultiplier: import("@prisma/client/runtime/library").Decimal;
-        };
     } & {
         id: string;
+        quantity: import("@prisma/client/runtime/library").Decimal;
+        ingredientId: string | null;
         name: string;
-        isActive: boolean;
-        categoryId: string | null;
         price: import("@prisma/client/runtime/library").Decimal;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
-        ingredientId: string | null;
-        quantity: import("@prisma/client/runtime/library").Decimal;
         unitId: string | null;
+        categoryId: string | null;
         menuItemId: string | null;
     }>;
     deleteAddon(id: string): Promise<{

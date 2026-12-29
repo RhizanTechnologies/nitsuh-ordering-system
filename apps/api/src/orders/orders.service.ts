@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -12,11 +12,42 @@ import {
   InventoryTransactionType,
 } from '@cafe/shared-types';
 import { Prisma, TableStatus } from '@prisma/client';
+import { UserAccess } from '../auth/access.guard';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isUuid(val?: string | null): boolean {
   return Boolean(val && UUID_REGEX.test(val));
 }
+
+export interface OrderItemInput {
+  menuItemId: string;
+  quantity: number;
+  tip?: number;
+  specialInstructions?: string;
+  selectedAddonIds?: string[];
+  selectedAddons?: any[];
+}
+
+const ORDER_INCLUDE = {
+  table: true,
+  waiter: { select: { id: true, name: true } },
+  cashier: { select: { id: true, name: true } },
+  items: { include: { menuItem: true } },
+  payments: true,
+};
+
+const OPEN_STATUSES = [
+  OrderStatus.DRAFT_NOTE,
+  OrderStatus.CONFIRMED,
+  OrderStatus.IN_PREPARATION,
+  OrderStatus.READY,
+  OrderStatus.SERVED,
+];
+
+// Discounts above this need the Owner or Manager (the POS buttons go up to 15%)
+const MAX_STAFF_DISCOUNT_PERCENT = 15;
+
+const TX_OPTIONS = { maxWait: 10000, timeout: 20000 };
 
 @Injectable()
 export class OrdersService {
@@ -88,6 +119,286 @@ export class OrdersService {
     }
   }
 
+  /** Validates the lines and builds priced order items. Prices always come from the menu, never the client. */
+  private async buildOrderItems(items: OrderItemInput[]) {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new BadRequestException('Add at least one item to the order.');
+    }
+    for (const item of items) {
+      if (!Number.isInteger(item?.quantity) || item.quantity < 1 || item.quantity > 999) {
+        throw new BadRequestException('Each item quantity must be a whole number of 1 or more.');
+      }
+      const tip = Number(item.tip || 0);
+      if (!Number.isFinite(tip) || tip < 0) {
+        throw new BadRequestException('Tips cannot be negative.');
+      }
+    }
+
+    const menuItems = await this.prisma.menuItem.findMany({
+      where: { id: { in: items.map((i) => i.menuItemId) } },
+      include: {
+        recipe: { include: { ingredients: { include: { ingredient: true } } } },
+        directIngredient: true,
+      },
+    });
+
+    const addonIdsOf = (item: OrderItemInput) =>
+      Array.from(
+        new Set([...(item.selectedAddonIds || []), ...(item.selectedAddons || []).map((a: any) => a?.id)].filter(Boolean)),
+      );
+    const allAddonIds = Array.from(new Set(items.flatMap(addonIdsOf)));
+    const dbAddons = allAddonIds.length
+      ? await this.prisma.menuItemAddon.findMany({
+          where: { id: { in: allAddonIds } },
+          include: { ingredient: { include: { baseUnit: true } }, unit: true },
+        })
+      : [];
+
+    let subtotal = 0;
+    let totalTip = 0;
+    const lines = items.map((cartItem) => {
+      const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
+      if (!mi) throw new NotFoundException('Item not found');
+
+      const selectedAddonsSnapshot: any[] = [];
+      let addonsPriceTotal = 0;
+      let addonsCostTotal = 0;
+      for (const addonId of addonIdsOf(cartItem)) {
+        const addon = dbAddons.find((a) => a.id === addonId);
+        if (!addon) continue;
+        const aPrice = Number(addon.price);
+        const aQty = Number(addon.quantity || 0);
+        const aCost = addon.ingredient ? Number(addon.ingredient.currentCostPerBaseUnit) * aQty : 0;
+        addonsPriceTotal += aPrice;
+        addonsCostTotal += aCost;
+        selectedAddonsSnapshot.push({
+          id: addon.id,
+          name: addon.name,
+          price: aPrice,
+          ingredientId: addon.ingredientId,
+          ingredientName: addon.ingredient?.name,
+          quantity: aQty,
+          unitSymbol: addon.ingredient?.baseUnit?.symbol || addon.unit?.symbol || 'g',
+          costAtSale: Number(aCost.toFixed(4)),
+        });
+      }
+
+      const unitPrice = Number(mi.price) + addonsPriceTotal;
+      const tipPerItem = Number(cartItem.tip || 0);
+      const lineSubtotal = unitPrice * cartItem.quantity;
+      subtotal += lineSubtotal;
+      totalTip += tipPerItem * cartItem.quantity;
+
+      // Cost at sale (base recipe + addon ingredients)
+      let costPerPortion = 0;
+      if (mi.isDirectSale && mi.directIngredient) {
+        costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
+      } else if (mi.recipe) {
+        for (const ri of mi.recipe.ingredients) {
+          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
+        }
+      }
+      costPerPortion += addonsCostTotal;
+
+      return {
+        menuItemId: mi.id,
+        quantity: cartItem.quantity,
+        unitPrice,
+        tip: tipPerItem,
+        subtotal: lineSubtotal,
+        specialInstructions: cartItem.specialInstructions,
+        status: ItemPrepStatus.PENDING,
+        costAtSale: Number(costPerPortion.toFixed(4)),
+        selectedAddons: selectedAddonsSnapshot.length > 0 ? selectedAddonsSnapshot : undefined,
+      };
+    });
+
+    return { lines, menuItems, subtotal, totalTip };
+  }
+
+  private resolveDiscount(
+    subtotal: number,
+    data: { discount?: number; discountPercent?: number },
+    access?: UserAccess,
+  ): number {
+    const raw = data.discount != null ? Number(data.discount) : (subtotal * Number(data.discountPercent || 0)) / 100;
+    if (!Number.isFinite(raw) || raw < 0 || raw > subtotal + 0.01) {
+      throw new BadRequestException('The discount must be between 0 and the order subtotal.');
+    }
+    if (raw < 0.005) return 0;
+    const isManagement = access?.role === 'OWNER' || access?.role === 'MANAGER';
+    if (!access?.can('apply_discounts')) {
+      throw new ForbiddenException('Your role is not allowed to give discounts.');
+    }
+    if (!isManagement && raw > (subtotal * MAX_STAFF_DISCOUNT_PERCENT) / 100 + 0.01) {
+      throw new ForbiddenException(`Discounts above ${MAX_STAFF_DISCOUNT_PERCENT}% need the Owner or Manager.`);
+    }
+    return Math.min(raw, subtotal);
+  }
+
+  /** Menu prices already include 15% VAT, so tax is extracted from the total, not added. */
+  private computeTotals(subtotal: number, discount: number, tip: number) {
+    const taxable = Math.max(0, subtotal - discount);
+    return {
+      tax: taxable > 0 ? Number(((taxable * 0.15) / 1.15).toFixed(2)) : 0,
+      totalAmount: taxable + tip,
+    };
+  }
+
+  /** Locks the order row so two terminals cannot pay, edit or cancel it at the same moment. */
+  private async lockOrder(tx: Prisma.TransactionClient, orderId: string) {
+    if (!isUuid(orderId)) throw new NotFoundException('Order not found');
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true, payments: true } });
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  /** Serialises everything that assigns tables or order numbers. Always taken before lockOrder. */
+  private async lockTables(tx: Prisma.TransactionClient) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(90421001)`;
+  }
+
+  private async assertTableIsFree(tx: Prisma.TransactionClient, tableId: string, exceptOrderId?: string) {
+    const table = await tx.diningTable.findUnique({ where: { id: tableId } });
+    if (!table) throw new BadRequestException('The selected table was not found.');
+    const activeOrder = await tx.order.findFirst({
+      where: {
+        tableId,
+        ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
+        status: { in: OPEN_STATUSES },
+        paymentStatus: { not: PaymentStatus.PAID },
+      },
+      select: { orderNumber: true },
+    });
+    if (activeOrder || table.status === TableStatus.OCCUPIED) {
+      throw new BadRequestException(
+        `Table "${table.tableNumber}" already has an open bill${activeOrder ? ` (${activeOrder.orderNumber})` : ''}. Add the items to that bill, or settle it first.`,
+      );
+    }
+  }
+
+  /** Frees the table unless another unpaid order (including a draft) is still on it. */
+  private async releaseTableIfFree(tx: Prisma.TransactionClient, tableId?: string | null) {
+    if (!tableId) return;
+    const stillOpen = await tx.order.findFirst({
+      where: { tableId, status: { in: OPEN_STATUSES }, paymentStatus: { not: PaymentStatus.PAID } },
+      select: { id: true },
+    });
+    if (!stillOpen) {
+      await tx.diningTable.updateMany({
+        where: { id: tableId, status: TableStatus.OCCUPIED },
+        data: { status: TableStatus.AVAILABLE },
+      });
+    }
+  }
+
+  private async resolveTableId(tableId?: string | null): Promise<string | null> {
+    if (!tableId) return null;
+    if (isUuid(tableId)) return tableId;
+    const table = await this.prisma.diningTable.findFirst({
+      where: { OR: [{ tableNumber: tableId }, { tableNumber: { startsWith: tableId } }] },
+    });
+    if (!table) throw new BadRequestException('The selected table was not found.');
+    return table.id;
+  }
+
+  private async broadcastTables() {
+    try {
+      const allTables = await this.prisma.diningTable.findMany({
+        orderBy: { tableNumber: 'asc' },
+        include: {
+          orders: {
+            where: { status: { in: OPEN_STATUSES }, paymentStatus: { not: PaymentStatus.PAID } },
+            select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
+          },
+        },
+      });
+      this.eventsGateway.broadcastTablesUpdated(allTables);
+    } catch (err) {
+      console.error('Failed to broadcast table status update:', err);
+    }
+  }
+
+  /** Each submission carries its own ID, so a retry returns the first result instead of repeating it. */
+  private async findOrderForRequest(tx: Prisma.TransactionClient, clientRequestId?: string) {
+    if (!clientRequestId) return null;
+    const log = await tx.auditLog.findFirst({
+      where: { entityName: 'ORDER_REQUEST', entityId: clientRequestId },
+      orderBy: { createdAt: 'desc' },
+    });
+    const orderId = (log?.newValue as any)?.orderId;
+    return orderId ? tx.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE }) : null;
+  }
+
+  private async rememberRequest(
+    tx: Prisma.TransactionClient,
+    clientRequestId: string | undefined,
+    orderId: string,
+    userId: string,
+  ) {
+    if (!clientRequestId) return;
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: 'ORDER_REQUEST',
+        entityName: 'ORDER_REQUEST',
+        entityId: clientRequestId,
+        newValue: { orderId },
+      },
+    });
+  }
+
+  /** Direct retail items (water, soda) leave the Kitchen Store as soon as the order is confirmed. */
+  private async deductDirectSaleItems(
+    tx: Prisma.TransactionClient,
+    orderNumber: string,
+    items: { quantity: number; menuItem: any }[],
+    userId: string,
+  ) {
+    const directItems = items.filter((i) => i.menuItem?.isDirectSale && i.menuItem?.directIngredientId);
+    if (directItems.length === 0) return;
+    const kitchenStore = await tx.inventoryLocation.findUnique({ where: { type: LocationType.KITCHEN_STORE } });
+    if (!kitchenStore) return;
+    for (const { quantity, menuItem } of directItems) {
+      const unitCost = menuItem.directIngredient?.currentCostPerBaseUnit || 0;
+      await tx.inventoryBalance.updateMany({
+        where: { locationId: kitchenStore.id, ingredientId: menuItem.directIngredientId },
+        data: { quantity: { decrement: quantity } },
+      });
+      await tx.inventoryTransaction.create({
+        data: {
+          transactionType: InventoryTransactionType.DIRECT_SALE_DEDUCT,
+          sourceLocationId: kitchenStore.id,
+          ingredientId: menuItem.directIngredientId,
+          quantity,
+          unitCost,
+          totalCost: new Prisma.Decimal(quantity).mul(unitCost),
+          referenceId: orderNumber,
+          reason: `Direct sale: ${menuItem.name} x${quantity}`,
+          userId,
+        },
+      });
+    }
+  }
+
+  private async logFired(userId: string, orderId: string) {
+    const firedAt = new Date().toISOString();
+    await this.prisma.auditLog
+      .create({
+        data: {
+          userId,
+          action: 'FIRED',
+          entityName: 'ORDER_TIMING',
+          entityId: orderId,
+          reason: 'Order fired to kitchen',
+          newValue: { firedAt },
+        },
+      })
+      .catch(() => {});
+    return firedAt;
+  }
+
   private cleanOldSubmissions() {
     const now = Date.now();
     if (this.recentOrderSubmissions.size > 50) {
@@ -104,381 +415,154 @@ export class OrdersService {
     tableId?: string;
     customerName?: string;
     waiterId?: string;
+    cashierId?: string;
     orderType?: OrderType;
     notes?: string;
     discount?: number;
     discountPercent?: number;
-    items: {
-      menuItemId: string;
-      quantity: number;
-      specialInstructions?: string;
-      selectedAddonIds?: string[];
-      selectedAddons?: any[];
-    }[];
+    clientRequestId?: string;
+    items: OrderItemInput[];
+    access?: UserAccess;
   }) {
-    if (data.orderType === OrderType.DINE_IN && !data.tableId) {
+    if ((data.orderType || OrderType.DINE_IN) === OrderType.DINE_IN && !data.tableId) {
       throw new BadRequestException('A dining table is required for Dine-In orders.');
     }
 
-    // Deduplication check: if identical items for same table/takeaway submitted within 4s, return the in-flight or completed order
-    const itemsKey = (data.items || [])
-      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+    // Without a request ID (older app version still open on a tablet) fall back to comparing the items for 4s
+    const itemsKey = (Array.isArray(data.items) ? data.items : [])
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${[...(i.selectedAddonIds || [])].sort().join(',')}`)
       .sort()
       .join('|');
-    const idempotencyKey = `draft_${data.waiterId || 'any'}_${data.tableId || 'takeaway'}_${data.orderType || 'DINE_IN'}_${itemsKey}`;
+    const key = data.clientRequestId
+      ? `request_${data.clientRequestId}`
+      : `draft_${data.waiterId || 'any'}_${data.tableId || 'takeaway'}_${data.orderType || 'DINE_IN'}_${itemsKey}`;
+    return this.runOnce(key, () => this.executeCreateWaiterDraftNote(data));
+  }
 
+  /** Shares one in-flight result between double taps; a failed attempt can be retried at once. */
+  private runOnce(key: string, run: () => Promise<any>): Promise<any> {
     this.cleanOldSubmissions();
-    const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
-    if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
-      return existingSubmission.promise;
-    }
-
-    const task = this.executeCreateWaiterDraftNote(data);
-    this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
-    return task;
+    const existing = this.recentOrderSubmissions.get(key);
+    if (existing && Date.now() - existing.timestamp < 4000) return existing.promise;
+    const promise = run();
+    this.recentOrderSubmissions.set(key, { timestamp: Date.now(), promise });
+    promise.catch(() => this.recentOrderSubmissions.delete(key));
+    return promise;
   }
 
   private async executeCreateWaiterDraftNote(data: {
     tableId?: string;
     customerName?: string;
     waiterId?: string;
+    cashierId?: string;
     orderType?: OrderType;
     notes?: string;
     discount?: number;
     discountPercent?: number;
-    items: {
-      menuItemId: string;
-      quantity: number;
-      specialInstructions?: string;
-      selectedAddonIds?: string[];
-      selectedAddons?: any[];
-    }[];
+    clientRequestId?: string;
+    items: OrderItemInput[];
+    access?: UserAccess;
   }) {
+    const orderType = data.orderType || OrderType.DINE_IN;
+    const tableId = orderType === OrderType.DINE_IN ? await this.resolveTableId(data.tableId) : null;
 
-    // Resolve table safely (support both UUID and tableNumber)
-    let resolvedTableId = isUuid(data.tableId) ? data.tableId : null;
-    if (data.tableId && !resolvedTableId) {
-      try {
-        const table = await this.prisma.diningTable.findFirst({
-          where: {
-            OR: [
-              { tableNumber: data.tableId },
-              { tableNumber: { startsWith: data.tableId } },
-            ],
-          },
-        });
-        resolvedTableId = table ? table.id : null;
-      } catch (_) {}
-    }
-
-    // Ensure valid user foreign keys safely (avoid querying non-UUIDs)
-    let waiter = null;
-    if (isUuid(data.waiterId)) {
-      try {
-        waiter = await this.prisma.user.findUnique({ where: { id: data.waiterId! } });
-      } catch (_) {}
-    }
+    let waiter = isUuid(data.waiterId)
+      ? await this.prisma.user.findUnique({ where: { id: data.waiterId } })
+      : null;
     if (!waiter) {
       waiter = await this.prisma.user.findFirst({ where: { role: 'WAITER', isActive: true } });
     }
-    let cashier = await this.prisma.user.findFirst({
-      where: { role: 'CASHIER', isActive: true },
-    });
-    if (!cashier) {
-      cashier = waiter || (await this.prisma.user.findFirst({ where: { isActive: true } })) || (await this.prisma.user.findFirst());
-    }
+    const cashierId =
+      data.cashierId ||
+      (await this.prisma.user.findFirst({ where: { role: 'CASHIER', isActive: true } }))?.id ||
+      waiter?.id ||
+      (await this.prisma.user.findFirst({ where: { isActive: true } }))?.id;
+    const waiterId = waiter?.id || null;
 
-    // Fetch items with price and recipes to compute subtotal and portion cost snapshot
-    const itemIds = data.items.map((i) => i.menuItemId);
-    const menuItems = await this.prisma.menuItem.findMany({
-      where: { id: { in: itemIds } },
-      include: {
-        recipe: {
-          include: {
-            ingredients: {
-              include: { ingredient: true },
-            },
-          },
-        },
-        directIngredient: true,
-      },
-    });
+    const { lines, subtotal, totalTip } = await this.buildOrderItems(data.items);
+    const discount = this.resolveDiscount(subtotal, data, data.access);
+    const { tax, totalAmount } = this.computeTotals(subtotal, discount, totalTip);
 
-    // Fetch any referenced addons to ensure exact pricing & ingredient deduction
-    const allAddonIds: string[] = [];
-    for (const itm of data.items) {
-      if (Array.isArray(itm.selectedAddonIds)) {
-        allAddonIds.push(...itm.selectedAddonIds);
-      }
-      if (Array.isArray(itm.selectedAddons)) {
-        for (const a of itm.selectedAddons) {
-          if (a?.id) allAddonIds.push(a.id);
-        }
-      }
-    }
-    const dbAddons = allAddonIds.length > 0
-      ? await this.prisma.menuItemAddon.findMany({
-          where: { id: { in: Array.from(new Set(allAddonIds)) } },
-          include: { ingredient: { include: { baseUnit: true } }, unit: true },
-        })
-      : [];
+    const signatureOf = (items: any[]) =>
+      items.map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`).sort().join('|');
+    const incomingSignature = signatureOf(lines);
 
-    let subtotal = 0;
-    let totalTip = 0;
-    const orderItemsCreate = data.items.map((cartItem) => {
-      const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
-      if (!mi) throw new NotFoundException(`Item not found`);
+    const { order, isRepeat } = await this.prisma.$transaction(async (tx) => {
+      await this.lockTables(tx);
 
-      // Resolve selected addons
-      const selectedAddonsSnapshot: any[] = [];
-      let addonsPriceTotal = 0;
-      let addonsCostTotal = 0;
-
-      const itemAddonIds = [
-        ...(cartItem.selectedAddonIds || []),
-        ...(cartItem.selectedAddons?.map((a: any) => a.id) || []),
-      ];
-      const uniqueAddonIds = Array.from(new Set(itemAddonIds.filter(Boolean)));
-
-      for (const addonId of uniqueAddonIds) {
-        const addon = dbAddons.find((a) => a.id === addonId);
-        if (addon) {
-          const aPrice = Number(addon.price);
-          const aQty = Number(addon.quantity || 0);
-          const aCost = addon.ingredient
-            ? Number(addon.ingredient.currentCostPerBaseUnit) * aQty
-            : 0;
-
-          addonsPriceTotal += aPrice;
-          addonsCostTotal += aCost;
-          selectedAddonsSnapshot.push({
-            id: addon.id,
-            name: addon.name,
-            price: aPrice,
-            ingredientId: addon.ingredientId,
-            ingredientName: addon.ingredient?.name,
-            quantity: aQty,
-            unitSymbol: addon.ingredient?.baseUnit?.symbol || addon.unit?.symbol || 'g',
-            costAtSale: Number(aCost.toFixed(4)),
-          });
-        }
-      }
-
-      const unitPrice = Number(mi.price) + addonsPriceTotal;
-      const tipPerItem = Number((cartItem as any).tip || 0);
-      const lineSubtotal = unitPrice * cartItem.quantity;
-      const lineTip = tipPerItem * cartItem.quantity;
-      subtotal += lineSubtotal;
-      totalTip += lineTip;
-
-      // Calculate cost at sale (base recipe + addon ingredients)
-      let costPerPortion = 0;
-      if (mi.isDirectSale && mi.directIngredient) {
-        costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
-      } else if (mi.recipe) {
-        for (const ri of mi.recipe.ingredients) {
-          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
-        }
-      }
-      costPerPortion += addonsCostTotal;
-
-      return {
-        menuItemId: mi.id,
-        quantity: cartItem.quantity,
-        unitPrice: unitPrice,
-        tip: tipPerItem,
-        subtotal: lineSubtotal,
-        specialInstructions: cartItem.specialInstructions,
-        status: ItemPrepStatus.PENDING,
-        costAtSale: Number(costPerPortion.toFixed(4)),
-        selectedAddons: selectedAddonsSnapshot.length > 0 ? selectedAddonsSnapshot : undefined,
-      };
-    });
-
-    // Ensure valid user foreign keys
-    if (!waiter && data.waiterId) {
-      waiter = await this.prisma.user.findUnique({ where: { id: data.waiterId } });
-    }
-    if (!waiter) {
-      waiter = await this.prisma.user.findFirst({ where: { role: 'WAITER', isActive: true } });
-    }
-    if (!cashier) {
-      cashier = await this.prisma.user.findFirst({ where: { role: 'CASHIER', isActive: true } });
-    }
-    const resolvedCashierId = cashier?.id || waiter?.id || (await this.prisma.user.findFirst())?.id || '';
-
-    const discountAmount = data.discount != null && !isNaN(Number(data.discount))
-      ? Number(data.discount)
-      : (data.discountPercent ? (subtotal * Number(data.discountPercent)) / 100 : 0);
-    const taxableAmount = Math.max(0, subtotal - discountAmount);
-    // Menu prices already include tax (tax-inclusive): do not add extra tax on top
-    const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
-    const totalAmount = taxableAmount + totalTip;
-
-    // Signature for database-backed duplicate detection across serverless instances
-    const incomingItemsSig = orderItemsCreate
-      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
-      .sort()
-      .join('|');
-    const resolvedOrderType = data.orderType || OrderType.DINE_IN;
-    const resolvedWaiterId = waiter ? waiter.id : null;
-
-    // Atomic locked transaction prevents race conditions across concurrent requests / serverless instances
-    const { order, isDuplicateHit } = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(90421001)`;
-
-      // 1. DB-backed deduplication: if an identical DRAFT_NOTE was created in the last 20 seconds, return it instead of creating another
-      const twentySecondsAgo = new Date(Date.now() - 20000);
-      const recentCandidates = await tx.order.findMany({
-        where: {
-          status: OrderStatus.DRAFT_NOTE,
-          orderType: resolvedOrderType,
-          tableId: resolvedTableId || null,
-          waiterId: resolvedWaiterId,
-          createdAt: { gte: twentySecondsAgo },
-        },
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      });
-
-      for (const candidate of recentCandidates) {
-        const candidateSig = (candidate.items || [])
-          .map((i: any) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}`)
-          .sort()
-          .join('|');
-        if (
-          candidateSig === incomingItemsSig &&
-          Math.abs(Number(candidate.totalAmount) - totalAmount) < 0.01
-        ) {
-          return { order: candidate, isDuplicateHit: true };
-        }
-      }
-
-      // 2. Dine-In requires an available dining table (checked inside the advisory lock)
-      if (resolvedTableId && resolvedOrderType !== OrderType.TAKEAWAY) {
-        const table = await tx.diningTable.findUnique({
-          where: { id: resolvedTableId },
-        });
-        const existingActiveOrder = await tx.order.findFirst({
+      // 1. A retry of the same submission returns the order it already created
+      if (data.clientRequestId) {
+        const existing = await this.findOrderForRequest(tx, data.clientRequestId);
+        if (existing) return { order: existing, isRepeat: true };
+      } else {
+        const recentDrafts = await tx.order.findMany({
           where: {
-            tableId: resolvedTableId,
-            status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-            paymentStatus: { not: PaymentStatus.PAID },
+            status: OrderStatus.DRAFT_NOTE,
+            orderType,
+            tableId,
+            waiterId,
+            createdAt: { gte: new Date(Date.now() - 20000) },
           },
-          select: { id: true, orderNumber: true },
+          include: ORDER_INCLUDE,
+          orderBy: { createdAt: 'desc' },
+          take: 5,
         });
-        if ((table && table.status === TableStatus.OCCUPIED) || existingActiveOrder) {
-          throw new BadRequestException(
-            `Table "${table?.tableNumber || resolvedTableId}" is currently seated with an active bill. The cashier must settle the bill to free the table before a new order can be placed.`,
-          );
-        }
+        const same = recentDrafts.find(
+          (d) => signatureOf(d.items) === incomingSignature && Math.abs(Number(d.totalAmount) - totalAmount) < 0.01,
+        );
+        if (same) return { order: same, isRepeat: true };
       }
 
-      // 3. Compute daily sequential order number inside the locked transaction
+      // 2. One open bill per table
+      if (tableId) await this.assertTableIsFree(tx, tableId);
+
+      // 3. Daily sequential order number (Addis Ababa day)
       const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
-      const nowUtc = new Date();
-      const eatNow = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
+      const eatNow = new Date(Date.now() + EAT_OFFSET_MS);
       const startOfEatDay = new Date(
-        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 0, 0, 0, 0) - EAT_OFFSET_MS,
+        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate()) - EAT_OFFSET_MS,
       );
-      const endOfEatDay = new Date(
-        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate(), 23, 59, 59, 999) - EAT_OFFSET_MS,
-      );
-
       const todayOrders = await tx.order.findMany({
-        where: {
-          createdAt: {
-            gte: startOfEatDay,
-            lte: endOfEatDay,
-          },
-        },
+        where: { createdAt: { gte: startOfEatDay } },
         select: { orderNumber: true },
       });
-
       let maxDailySeq = 0;
       for (const o of todayOrders) {
-        if (!o.orderNumber) continue;
-        const cleaned = String(o.orderNumber).replace(/^[^\d]+/, '').trim();
-        const parsed = parseInt(cleaned, 10);
-        if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) {
-          maxDailySeq = parsed;
-        }
+        const parsed = parseInt(String(o.orderNumber || '').replace(/^[^\d]+/, '').trim(), 10);
+        if (!isNaN(parsed) && parsed < 10000 && parsed > maxDailySeq) maxDailySeq = parsed;
       }
 
-      const nextOrderSeq = maxDailySeq + 1;
-      const orderNumber = `#${nextOrderSeq}`;
-
-      // 4. Create the order and lock the dining table atomically
+      // 4. Create the order and occupy the table together
       const created = await tx.order.create({
         data: {
-          orderNumber,
-          orderType: resolvedOrderType,
-          tableId: resolvedTableId || null,
+          orderNumber: `#${maxDailySeq + 1}`,
+          orderType,
+          tableId,
           customerName: data.customerName || 'Guest',
-          waiterId: resolvedWaiterId,
-          cashierId: resolvedCashierId,
+          waiterId,
+          cashierId,
           status: OrderStatus.DRAFT_NOTE,
           subtotal,
           tip: totalTip,
           tax,
-          discount: discountAmount,
+          discount,
           totalAmount,
           paymentStatus: PaymentStatus.UNPAID,
           notes: data.notes || null,
-          items: {
-            create: orderItemsCreate,
-          },
+          items: { create: lines },
         },
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-        },
+        include: ORDER_INCLUDE,
       });
-
-      if (resolvedTableId) {
-        await tx.diningTable.update({
-          where: { id: resolvedTableId },
-          data: { status: TableStatus.OCCUPIED },
-        });
+      if (tableId) {
+        await tx.diningTable.update({ where: { id: tableId }, data: { status: TableStatus.OCCUPIED } });
       }
+      await this.rememberRequest(tx, data.clientRequestId, created.id, cashierId);
+      return { order: created, isRepeat: false };
+    }, TX_OPTIONS);
 
-      return { order: created, isDuplicateHit: false };
-    });
+    if (isRepeat) return order;
 
-    if (isDuplicateHit) {
-      return order;
-    }
-
-    // Broadcast updated tables & live slip only for newly created orders
-    if (resolvedTableId) {
-      try {
-        const allTables = await this.prisma.diningTable.findMany({
-          orderBy: { tableNumber: 'asc' },
-          include: {
-            orders: {
-              where: {
-                status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-                paymentStatus: { not: PaymentStatus.PAID },
-              },
-              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-            },
-          },
-        });
-        this.eventsGateway.broadcastTablesUpdated(allTables);
-      } catch (tableErr) {
-        console.error('Failed to broadcast table status update:', tableErr);
-      }
-    }
-
-    // Broadcast live event to Cashier screen!
+    if (tableId) await this.broadcastTables();
     this.eventsGateway.broadcastWaiterNote(order);
     const { orderNum, tbl } = this.formatOrderRef(order);
     await this.notificationsService.notifyRoles({
@@ -494,243 +578,83 @@ export class OrdersService {
     return order;
   }
 
+  /** Replaces the contents of a draft. Orders already sent to the kitchen can only receive extra items. */
+  private async replaceDraftContents(
+    orderId: string,
+    data: {
+      tableId?: string | null;
+      customerName?: string;
+      orderType?: OrderType;
+      notes?: string;
+      discount?: number;
+      discountPercent?: number;
+      items: OrderItemInput[];
+    },
+    access?: UserAccess,
+  ) {
+    const { lines, subtotal, totalTip } = await this.buildOrderItems(data.items);
+    const requestedTableId = data.tableId ? await this.resolveTableId(data.tableId) : null;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockTables(tx);
+      const existing = await this.lockOrder(tx, orderId);
+      if (existing.status !== OrderStatus.DRAFT_NOTE) {
+        throw new BadRequestException(
+          'This order has already been sent to the kitchen. You can add new items, but cannot edit the items already sent.',
+        );
+      }
+
+      const orderType = (data.orderType || existing.orderType) as OrderType;
+      const tableId = orderType === OrderType.DINE_IN ? requestedTableId || existing.tableId : null;
+      if (orderType === OrderType.DINE_IN && !tableId) {
+        throw new BadRequestException('A dining table is required for Dine-In orders.');
+      }
+
+      const keepsDiscount = data.discount == null && data.discountPercent == null;
+      const discount = keepsDiscount
+        ? Math.min(Number(existing.discount || 0), subtotal)
+        : this.resolveDiscount(subtotal, data, access);
+
+      if (tableId && tableId !== existing.tableId) {
+        await this.assertTableIsFree(tx, tableId, orderId);
+        await tx.diningTable.update({ where: { id: tableId }, data: { status: TableStatus.OCCUPIED } });
+      }
+
+      await tx.orderItem.deleteMany({ where: { orderId } });
+      const saved = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          orderType: orderType as any,
+          tableId,
+          customerName:
+            data.customerName ||
+            (orderType === OrderType.TAKEAWAY ? 'Takeaway Customer' : existing.customerName || 'Guest'),
+          subtotal,
+          tip: totalTip,
+          discount,
+          ...this.computeTotals(subtotal, discount, totalTip),
+          ...(data.notes !== undefined ? { notes: data.notes || null } : {}),
+          items: { create: lines },
+        },
+        include: ORDER_INCLUDE,
+      });
+      if (existing.tableId && existing.tableId !== tableId) {
+        await this.releaseTableIfFree(tx, existing.tableId);
+      }
+      return saved;
+    }, TX_OPTIONS);
+
+    await this.broadcastTables();
+    return updated;
+  }
+
   // 1b. Waiter edits an existing draft note before it is fired to kitchen
   async updateWaiterDraftNote(
     orderId: string,
-    data: {
-      waiterId?: string;
-      tableId?: string;
-      customerName?: string;
-      notes?: string;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
-    },
+    data: { tableId?: string; customerName?: string; notes?: string; items: OrderItemInput[] },
   ) {
-    const existing = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true, table: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundException(`Order with id ${orderId} not found`);
-    }
-
-    if (existing.status !== OrderStatus.DRAFT_NOTE) {
-      throw new BadRequestException(
-        'This order has already been fired to the kitchen. You can append new items, but cannot edit already-fired items.',
-      );
-    }
-
-    // Resolve table
-    let resolvedTableId = data.tableId !== undefined ? data.tableId : existing.tableId;
-    if (resolvedTableId && !isUuid(resolvedTableId)) {
-      try {
-        const table = await this.prisma.diningTable.findFirst({
-          where: {
-            OR: [
-              { tableNumber: resolvedTableId },
-              { tableNumber: { startsWith: resolvedTableId } },
-            ],
-          },
-        });
-        resolvedTableId = table ? table.id : existing.tableId;
-      } catch (_) {
-        resolvedTableId = existing.tableId;
-      }
-    }
-
-    // Fetch items with price and recipes to compute subtotal and portion cost snapshot
-    const itemIds = data.items.map((i) => i.menuItemId);
-    const menuItems = await this.prisma.menuItem.findMany({
-      where: { id: { in: itemIds } },
-      include: {
-        recipe: {
-          include: {
-            ingredients: {
-              include: { ingredient: true },
-            },
-          },
-        },
-        directIngredient: true,
-      },
-    });
-
-    // Fetch any referenced addons
-    const allAddonIds: string[] = [];
-    for (const itm of data.items) {
-      if (Array.isArray(itm.selectedAddonIds)) {
-        allAddonIds.push(...itm.selectedAddonIds);
-      }
-      if (Array.isArray(itm.selectedAddons)) {
-        for (const a of itm.selectedAddons) {
-          if (a?.id) allAddonIds.push(a.id);
-        }
-      }
-    }
-    const dbAddons =
-      allAddonIds.length > 0
-        ? await this.prisma.menuItemAddon.findMany({
-            where: { id: { in: Array.from(new Set(allAddonIds)) } },
-            include: { ingredient: { include: { baseUnit: true } }, unit: true },
-          })
-        : [];
-
-    let subtotal = 0;
-    let totalTip = 0;
-    const orderItemsCreate = data.items.map((cartItem) => {
-      const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
-      if (!mi) throw new NotFoundException(`Item not found`);
-
-      const selectedAddonsSnapshot: any[] = [];
-      let addonsPriceTotal = 0;
-      let addonsCostTotal = 0;
-
-      const itemAddonIds = [
-        ...(cartItem.selectedAddonIds || []),
-        ...(cartItem.selectedAddons?.map((a: any) => a.id) || []),
-      ];
-      const uniqueAddonIds = Array.from(new Set(itemAddonIds.filter(Boolean)));
-
-      for (const addonId of uniqueAddonIds) {
-        const addon = dbAddons.find((a) => a.id === addonId);
-        if (addon) {
-          const aPrice = Number(addon.price);
-          const aQty = Number(addon.quantity || 0);
-          const aCost = addon.ingredient
-            ? Number(addon.ingredient.currentCostPerBaseUnit) * aQty
-            : 0;
-
-          addonsPriceTotal += aPrice;
-          addonsCostTotal += aCost;
-          selectedAddonsSnapshot.push({
-            id: addon.id,
-            name: addon.name,
-            price: aPrice,
-            ingredientId: addon.ingredientId,
-            ingredientName: addon.ingredient?.name,
-            quantity: aQty,
-            unitSymbol: addon.ingredient?.baseUnit?.symbol || addon.unit?.symbol || 'g',
-            costAtSale: Number(aCost.toFixed(4)),
-          });
-        }
-      }
-
-      const unitPrice = Number(mi.price) + addonsPriceTotal;
-      const tipPerItem = Number((cartItem as any).tip || 0);
-      const lineSubtotal = unitPrice * cartItem.quantity;
-      const lineTip = tipPerItem * cartItem.quantity;
-      subtotal += lineSubtotal;
-      totalTip += lineTip;
-
-      let costPerPortion = 0;
-      if (mi.isDirectSale && mi.directIngredient) {
-        costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
-      } else if (mi.recipe) {
-        for (const ri of mi.recipe.ingredients) {
-          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
-        }
-      }
-      costPerPortion += addonsCostTotal;
-
-      return {
-        menuItemId: mi.id,
-        quantity: cartItem.quantity,
-        unitPrice: unitPrice,
-        tip: tipPerItem,
-        subtotal: lineSubtotal,
-        specialInstructions: cartItem.specialInstructions,
-        status: ItemPrepStatus.PENDING,
-        costAtSale: Number(costPerPortion.toFixed(4)),
-        selectedAddons: selectedAddonsSnapshot.length > 0 ? selectedAddonsSnapshot : undefined,
-      };
-    });
-
-    const discountAmount = Number(existing.discount || 0);
-    const taxableAmount = Math.max(0, subtotal - discountAmount);
-    const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
-    const totalAmount = taxableAmount + totalTip;
-
-    // Replace items transactionally
-    await this.prisma.$transaction(async (tx) => {
-      await tx.orderItem.deleteMany({ where: { orderId } });
-      for (const item of orderItemsCreate) {
-        await tx.orderItem.create({
-          data: {
-            orderId,
-            ...item,
-          },
-        });
-      }
-    });
-
-    const updatePayload: any = {
-      subtotal,
-      tip: totalTip,
-      tax,
-      totalAmount,
-      customerName: data.customerName || existing.customerName,
-      tableId: resolvedTableId,
-    };
-    if (data.notes !== undefined) {
-      updatePayload.notes = data.notes || null;
-    }
-
-    let updated;
-    try {
-      updated = await this.prisma.order.update({
-        where: { id: orderId },
-        data: updatePayload,
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-        },
-      });
-    } catch (_) {
-      delete updatePayload.notes;
-      updated = await this.prisma.order.update({
-        where: { id: orderId },
-        data: updatePayload,
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-        },
-      });
-    }
-
-    // Ensure table is occupied
-    if (resolvedTableId) {
-      try {
-        await this.prisma.diningTable.update({
-          where: { id: resolvedTableId },
-          data: { status: TableStatus.OCCUPIED },
-        });
-        const allTables = await this.prisma.diningTable.findMany({
-          orderBy: { tableNumber: 'asc' },
-          include: {
-            orders: {
-              where: {
-                status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-                paymentStatus: { not: PaymentStatus.PAID },
-              },
-              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-            },
-          },
-        });
-        this.eventsGateway.broadcastTablesUpdated(allTables);
-      } catch (tableErr) {
-        console.error('Failed to update table status in updateWaiterDraftNote:', tableErr);
-      }
-    }
-
+    const { tableId, customerName, notes, items } = data;
+    const updated = await this.replaceDraftContents(orderId, { tableId, customerName, notes, items });
     this.eventsGateway.broadcastWaiterNote(updated);
     this.eventsGateway.broadcastOrderUpdated(updated);
     return updated;
@@ -738,120 +662,44 @@ export class OrdersService {
 
   // 2. Cashier Confirms & Fires Order to Kitchen (or direct POS entry)
   async confirmOrder(orderId: string, cashierId: string) {
-    let validCashier = isUuid(cashierId)
-      ? await this.prisma.user.findUnique({ where: { id: cashierId } })
-      : null;
-    if (!validCashier) {
-      validCashier = await this.prisma.user.findFirst({ where: { role: 'CASHIER', isActive: true } });
-    }
-    if (!validCashier) {
-      validCashier = await this.prisma.user.findFirst({ where: { isActive: true } });
-    }
-    const resolvedCashierId = validCashier ? validCashier.id : (await this.prisma.user.findFirst())?.id || '';
-
-    const existing = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        items: {
-          include: {
-            menuItem: {
-              include: { directIngredient: true },
-            },
-          },
-        },
-      },
-    });
-
-    if (!existing) throw new NotFoundException('Order not found');
-
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        cashierId: resolvedCashierId,
-        status: OrderStatus.CONFIRMED,
-      },
-      include: {
-        table: true,
-        waiter: { select: { id: true, name: true } },
-        cashier: { select: { id: true, name: true } },
-        items: { include: { menuItem: true } },
-      },
-    });
-
-    // Deduct direct retail items right away if any
-    const kitchenStore = await this.prisma.inventoryLocation.findUnique({
-      where: { type: LocationType.KITCHEN_STORE },
-    });
-
-    if (kitchenStore) {
-      for (const itm of existing.items) {
-        if (itm.menuItem.isDirectSale && itm.menuItem.directIngredientId) {
-          const qty = itm.quantity;
-          const ingId = itm.menuItem.directIngredientId;
-          const unitCost = itm.menuItem.directIngredient?.currentCostPerBaseUnit || 0;
-
-          await this.prisma.$transaction(async (tx) => {
-            await tx.inventoryBalance.updateMany({
-              where: { locationId: kitchenStore.id, ingredientId: ingId },
-              data: { quantity: { decrement: qty } },
-            });
-
-            await tx.inventoryTransaction.create({
-              data: {
-                transactionType: InventoryTransactionType.DIRECT_SALE_DEDUCT,
-                sourceLocationId: kitchenStore.id,
-                ingredientId: ingId,
-                quantity: qty,
-                unitCost,
-                totalCost: new Prisma.Decimal(qty).mul(unitCost),
-                referenceId: updated.orderNumber,
-                reason: `Direct sale: ${itm.menuItem.name} x${qty}`,
-                userId: resolvedCashierId,
-              },
-            });
-          });
-        }
+    const { order, alreadySent } = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockOrder(tx, orderId);
+      if (existing.status === OrderStatus.CANCELLED || existing.status === OrderStatus.COMPLETED) {
+        throw new BadRequestException(
+          existing.status === OrderStatus.CANCELLED
+            ? 'This order was cancelled and cannot be sent to the kitchen.'
+            : 'This order is already completed.',
+        );
       }
-    }
+      if (existing.status !== OrderStatus.DRAFT_NOTE) {
+        // Already sent: a double tap or retry must not fire it or take stock a second time
+        const current = await tx.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+        return { order: current, alreadySent: true };
+      }
+      if (existing.items.length === 0) {
+        throw new BadRequestException('Add at least one item to the order.');
+      }
 
-    // Broadcast to Kitchen Display System (KDS) & update table status if dine-in
-    if (updated.tableId) {
-      await this.prisma.diningTable.update({
-        where: { id: updated.tableId },
-        data: { status: TableStatus.OCCUPIED },
+      const confirmed = await tx.order.update({
+        where: { id: orderId },
+        data: { cashierId, status: OrderStatus.CONFIRMED },
+        include: { ...ORDER_INCLUDE, items: { include: { menuItem: { include: { directIngredient: true } } } } },
       });
-      const allTables = await this.prisma.diningTable.findMany({
-        orderBy: { tableNumber: 'asc' },
-        include: {
-          orders: {
-            where: {
-              status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-              paymentStatus: { not: PaymentStatus.PAID },
-            },
-            select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-          },
-        },
-      });
-      this.eventsGateway.broadcastTablesUpdated(allTables);
-    }
+      await this.deductDirectSaleItems(tx, confirmed.orderNumber, confirmed.items, cashierId);
+      if (confirmed.tableId) {
+        await tx.diningTable.update({ where: { id: confirmed.tableId }, data: { status: TableStatus.OCCUPIED } });
+      }
+      return { order: confirmed, alreadySent: false };
+    }, TX_OPTIONS);
 
-    const firedAtIso = new Date().toISOString();
-    await this.prisma.auditLog.create({
-      data: {
-        userId: updated.cashierId || updated.waiterId,
-        action: 'FIRED',
-        entityName: 'ORDER_TIMING',
-        entityId: updated.id,
-        reason: 'Order fired to kitchen',
-        newValue: { firedAt: firedAtIso },
-      },
-    }).catch(() => {});
+    if (alreadySent) return order;
 
-    const updatedWithFired = { ...updated, firedAt: firedAtIso };
-    this.eventsGateway.broadcastOrderConfirmed(updatedWithFired);
-    this.eventsGateway.broadcastOrderUpdated(updatedWithFired);
-    await this.notifyOrderConfirmedRoles(updatedWithFired, cashierId);
-    return updatedWithFired;
+    if (order.tableId) await this.broadcastTables();
+    const orderWithFired = { ...order, firedAt: await this.logFired(cashierId, order.id) };
+    this.eventsGateway.broadcastOrderConfirmed(orderWithFired);
+    this.eventsGateway.broadcastOrderUpdated(orderWithFired);
+    await this.notifyOrderConfirmedRoles(orderWithFired, cashierId);
+    return orderWithFired;
   }
 
   // Update Draft Note items & details, and confirm/fire to kitchen (or save draft only if confirm === false)
@@ -865,284 +713,48 @@ export class OrdersService {
       orderType?: OrderType;
       discount?: number;
       discountPercent?: number;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        tip?: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
+      items: OrderItemInput[];
     },
+    access?: UserAccess,
   ) {
-    const existing = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundException(`Order with id ${orderId} not found`);
-    }
-
-    const orderType = data.orderType || existing.orderType || OrderType.DINE_IN;
-    const isTakeaway = orderType === OrderType.TAKEAWAY;
-    const rawTableId = isTakeaway ? null : (data.tableId !== undefined ? data.tableId : existing.tableId);
-    let resolvedTableId = isUuid(rawTableId) ? rawTableId : null;
-    if (rawTableId && !resolvedTableId) {
-      try {
-        const t = await this.prisma.diningTable.findFirst({
-          where: {
-            OR: [
-              { tableNumber: rawTableId },
-              { tableNumber: { startsWith: rawTableId } },
-            ],
-          },
-        });
-        resolvedTableId = t ? t.id : existing.tableId;
-      } catch (_) {
-        resolvedTableId = existing.tableId;
-      }
-    }
-    if (orderType === OrderType.DINE_IN && !resolvedTableId) {
-      resolvedTableId = existing.tableId;
-    }
-
-    if (orderType === OrderType.DINE_IN && !resolvedTableId) {
-      throw new BadRequestException('A dining table is required for Dine-In orders.');
-    }
-
-    // Resolve valid cashier safely
-    let validCashier = isUuid(data.cashierId)
-      ? await this.prisma.user.findUnique({ where: { id: data.cashierId } })
-      : null;
-    if (!validCashier) {
-      validCashier = await this.prisma.user.findFirst({ where: { role: 'CASHIER', isActive: true } });
-    }
-    if (!validCashier) {
-      validCashier = await this.prisma.user.findFirst({ where: { isActive: true } });
-    }
-    const resolvedCashierId = validCashier ? validCashier.id : (await this.prisma.user.findFirst())?.id || '';
-
-    // Fetch items with price and recipes to compute subtotal and portion cost snapshot
-    const itemIds = data.items.map((i) => i.menuItemId);
-    const menuItems = await this.prisma.menuItem.findMany({
-      where: { id: { in: itemIds } },
-      include: {
-        recipe: {
-          include: {
-            ingredients: {
-              include: { ingredient: true },
-            },
-          },
-        },
-        directIngredient: true,
-      },
-    });
-
-    // Fetch any referenced addons to ensure exact pricing & ingredient deduction
-    const allAddonIds: string[] = [];
-    for (const itm of data.items) {
-      if (Array.isArray(itm.selectedAddonIds)) {
-        allAddonIds.push(...itm.selectedAddonIds);
-      }
-      if (Array.isArray(itm.selectedAddons)) {
-        for (const a of itm.selectedAddons) {
-          if (a?.id) allAddonIds.push(a.id);
-        }
-      }
-    }
-    const dbAddons = allAddonIds.length > 0
-      ? await this.prisma.menuItemAddon.findMany({
-          where: { id: { in: Array.from(new Set(allAddonIds)) } },
-          include: { ingredient: { include: { baseUnit: true } }, unit: true },
-        })
-      : [];
-
-    let subtotal = 0;
-    let totalTip = 0;
-    const orderItemsCreate = data.items.map((cartItem) => {
-      const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
-      if (!mi) throw new NotFoundException(`Item not found`);
-
-      // Resolve selected addons
-      const selectedAddonsSnapshot: any[] = [];
-      let addonsPriceTotal = 0;
-      let addonsCostTotal = 0;
-
-      const itemAddonIds = [
-        ...(cartItem.selectedAddonIds || []),
-        ...(cartItem.selectedAddons?.map((a: any) => a.id) || []),
-      ];
-      const uniqueAddonIds = Array.from(new Set(itemAddonIds.filter(Boolean)));
-
-      for (const addonId of uniqueAddonIds) {
-        const addon = dbAddons.find((a) => a.id === addonId);
-        if (addon) {
-          const aPrice = Number(addon.price);
-          const aQty = Number(addon.quantity || 0);
-          const aCost = addon.ingredient
-            ? Number(addon.ingredient.currentCostPerBaseUnit) * aQty
-            : 0;
-
-          addonsPriceTotal += aPrice;
-          addonsCostTotal += aCost;
-          selectedAddonsSnapshot.push({
-            id: addon.id,
-            name: addon.name,
-            price: aPrice,
-            ingredientId: addon.ingredientId,
-            ingredientName: addon.ingredient?.name,
-            quantity: aQty,
-            unitSymbol: addon.ingredient?.baseUnit?.symbol || addon.unit?.symbol || 'g',
-            costAtSale: Number(aCost.toFixed(4)),
-          });
-        }
-      }
-
-      const unitPrice = Number(mi.price) + addonsPriceTotal;
-      const tipPerItem = Number((cartItem as any).tip || 0);
-      const lineSubtotal = unitPrice * cartItem.quantity;
-      const lineTip = tipPerItem * cartItem.quantity;
-      subtotal += lineSubtotal;
-      totalTip += lineTip;
-
-      // Calculate cost at sale (base recipe + addon ingredients)
-      let costPerPortion = 0;
-      if (mi.isDirectSale && mi.directIngredient) {
-        costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
-      } else if (mi.recipe) {
-        for (const ri of mi.recipe.ingredients) {
-          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
-        }
-      }
-      costPerPortion += addonsCostTotal;
-
-      return {
-        menuItemId: mi.id,
-        quantity: cartItem.quantity,
-        unitPrice: unitPrice,
-        tip: tipPerItem,
-        subtotal: lineSubtotal,
-        specialInstructions: cartItem.specialInstructions,
-        status: ItemPrepStatus.PENDING,
-        costAtSale: Number(costPerPortion.toFixed(4)),
-        selectedAddons: selectedAddonsSnapshot.length > 0 ? selectedAddonsSnapshot : undefined,
-      };
-    });
-
-    const discountAmount = data.discount != null && !isNaN(Number(data.discount))
-      ? Number(data.discount)
-      : (data.discountPercent ? (subtotal * Number(data.discountPercent)) / 100 : 0);
-    const taxableAmount = Math.max(0, subtotal - discountAmount);
-    // Menu prices already include tax (tax-inclusive): do not add extra tax on top
-    const tax = taxableAmount > 0 ? Number(((taxableAmount * 0.15) / 1.15).toFixed(2)) : 0;
-    const totalAmount = taxableAmount + totalTip;
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.orderItem.deleteMany({
-        where: { orderId },
-      });
-
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          orderType,
-          tableId: resolvedTableId || null,
-          customerName: isTakeaway ? (data.customerName || 'Takeaway Customer') : (data.customerName || existing.customerName || 'Guest'),
-          subtotal,
-          tip: totalTip,
-          tax,
-          discount: discountAmount,
-          totalAmount,
-          items: {
-            create: orderItemsCreate,
-          },
-        },
-      });
-    });
-
+    const updated = await this.replaceDraftContents(orderId, data, access);
     if (data.confirm === false) {
-      const updatedOrder = await this.prisma.order.findUnique({
-        where: { id: orderId },
-        include: {
-          items: {
-            include: {
-              menuItem: true,
-            },
-          },
-          table: true,
-          waiter: true,
-          cashier: true,
-        },
-      });
-      if (updatedOrder) {
-        this.eventsGateway.broadcastWaiterNote(updatedOrder);
-        this.eventsGateway.broadcastOrderUpdated(updatedOrder);
-      }
-      return updatedOrder;
+      this.eventsGateway.broadcastWaiterNote(updated);
+      this.eventsGateway.broadcastOrderUpdated(updated);
+      return updated;
     }
-
-    return this.confirmOrder(orderId, resolvedCashierId);
+    return this.confirmOrder(orderId, data.cashierId);
   }
 
   // 3. Direct POS Order Entry by Cashier (Walk-in / Dine-in / Takeaway)
-  async createPosOrder(data: {
-    cashierId: string;
-    confirm?: boolean;
-    tableId?: string;
-    customerName?: string;
-    waiterId?: string;
-    orderType: OrderType;
-    discount?: number;
-    discountPercent?: number;
-    items: {
-      menuItemId: string;
-      quantity: number;
-      specialInstructions?: string;
-    }[];
-  }) {
-    // If dine-in on an occupied table with an active open bill, append to that single order!
-    if (data.tableId && data.orderType === OrderType.DINE_IN) {
-      const activeOrder = await this.prisma.order.findFirst({
-        where: {
-          tableId: data.tableId,
-          paymentStatus: { not: PaymentStatus.PAID },
-          status: {
-            in: [
-              OrderStatus.DRAFT_NOTE,
-              OrderStatus.CONFIRMED,
-              OrderStatus.IN_PREPARATION,
-              OrderStatus.READY,
-              OrderStatus.SERVED,
-            ],
-          },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      if (activeOrder) {
-        return this.appendItemsToOrder(activeOrder.id, {
-          cashierId: data.cashierId,
-          items: data.items,
-        });
-      }
-    }
-
+  async createPosOrder(
+    data: {
+      cashierId: string;
+      confirm?: boolean;
+      tableId?: string;
+      customerName?: string;
+      waiterId?: string;
+      orderType: OrderType;
+      discount?: number;
+      discountPercent?: number;
+      clientRequestId?: string;
+      items: OrderItemInput[];
+    },
+    access?: UserAccess,
+  ) {
     const draft = await this.createWaiterDraftNote({
       tableId: data.tableId,
       customerName: data.customerName,
       waiterId: data.waiterId || data.cashierId,
+      cashierId: data.cashierId,
       orderType: data.orderType,
       discount: data.discount,
       discountPercent: data.discountPercent,
+      clientRequestId: data.clientRequestId,
       items: data.items,
+      access,
     });
-
-    if (data.confirm === false) {
-      return draft;
-    }
-
-    return this.confirmOrder(draft.id, data.cashierId);
+    return data.confirm === false ? draft : this.confirmOrder(draft.id, data.cashierId);
   }
 
   /** Deducts exact recipe / direct / fallback ingredient quantities from Kitchen Store once per item. */
@@ -1445,8 +1057,66 @@ export class OrdersService {
     }
   }
 
+  private assertStatusChangeAllowed(
+    order: { status: string; paymentStatus: string; orderType: string },
+    next: OrderStatus,
+    access?: UserAccess,
+  ) {
+    if (access) {
+      const isDraft = order.status === OrderStatus.DRAFT_NOTE;
+      const allowed =
+        next === OrderStatus.CANCELLED
+          ? access.hasPage('pos') && (isDraft || access.can('cancel_orders'))
+          : next === OrderStatus.SERVED
+          ? access.hasPage('pos', 'kds', 'barista', 'waiter')
+          : next === OrderStatus.COMPLETED
+          ? access.hasPage('pos')
+          : access.hasPage('kds', 'barista');
+      if (!allowed) {
+        throw new ForbiddenException(
+          next === OrderStatus.CANCELLED
+            ? 'Your role is not allowed to cancel orders. Please ask the Owner or Manager.'
+            : 'Your role is not allowed to change this order.',
+        );
+      }
+    }
+
+    if (order.status === next) return;
+    if (next === OrderStatus.DRAFT_NOTE) {
+      throw new BadRequestException('An order cannot be turned back into a draft.');
+    }
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new BadRequestException('This order was cancelled and cannot be changed.');
+    }
+    if (order.status === OrderStatus.DRAFT_NOTE && next !== OrderStatus.CANCELLED) {
+      throw new BadRequestException('Send this order to the kitchen first.');
+    }
+    // Only the kitchen "undo" may reopen a finished order
+    if (order.status === OrderStatus.COMPLETED && next !== OrderStatus.READY) {
+      throw new BadRequestException('This order is already completed and cannot be changed.');
+    }
+    if (next === OrderStatus.COMPLETED && order.paymentStatus !== PaymentStatus.PAID) {
+      throw new BadRequestException('Settle the bill before completing this order.');
+    }
+    const hasMoney =
+      order.paymentStatus === PaymentStatus.PAID || order.paymentStatus === PaymentStatus.PARTIALLY_PAID;
+    // beU deliveries are marked paid when recorded, but the café holds no cash for them
+    if (next === OrderStatus.CANCELLED && hasMoney && order.orderType !== OrderType.DELIVERY) {
+      throw new BadRequestException('This order has already been paid, so it cannot be cancelled.');
+    }
+  }
+
   // 4. Update Kitchen Preparation Status (KDS)
-  async updateOrderStatus(orderId: string, status: OrderStatus, actorUserId?: string) {
+  async updateOrderStatus(
+    orderId: string,
+    status: OrderStatus,
+    actorUserId?: string,
+    access?: UserAccess,
+    reason?: string,
+  ) {
+    if (!Object.values(OrderStatus).includes(status)) {
+      throw new BadRequestException('Unknown order status.');
+    }
     let validUser = null;
     if (actorUserId) {
       validUser = await this.prisma.user.findUnique({ where: { id: actorUserId } });
@@ -1486,6 +1156,7 @@ export class OrdersService {
     });
 
     if (!order) throw new NotFoundException('Order not found');
+    this.assertStatusChangeAllowed(order, status, access);
 
     // If order reaches READY, SERVED, or COMPLETED, ensure undeducted plates/items
     // have their exact ingredients reduced from the Kitchen Store inventory!
@@ -1536,16 +1207,40 @@ export class OrdersService {
       }
     }
 
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data: { status },
-      include: {
-        table: true,
-        waiter: { select: { id: true, name: true } },
-        cashier: { select: { id: true, name: true } },
-        items: { include: { menuItem: true } },
-      },
-    });
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Re-check under lock: a payment or cancellation may have landed in the meantime
+      const current = await this.lockOrder(tx, orderId);
+      this.assertStatusChangeAllowed(current, status, access);
+
+      // An order is finished only when it is both served and paid
+      const finalStatus =
+        status === OrderStatus.SERVED && current.paymentStatus === PaymentStatus.PAID ? OrderStatus.COMPLETED : status;
+
+      if (status === OrderStatus.READY && ['SERVED', 'COMPLETED'].includes(current.status)) {
+        await tx.orderItem.updateMany({
+          where: { orderId, status: ItemPrepStatus.SERVED },
+          data: { status: ItemPrepStatus.READY },
+        });
+      }
+
+      const saved = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: finalStatus,
+          ...(status === OrderStatus.CANCELLED
+            ? {
+                cancellationReason: reason?.trim() || null,
+                ...(current.paymentStatus === PaymentStatus.PAID ? { paymentStatus: PaymentStatus.REFUNDED } : {}),
+              }
+            : {}),
+        },
+        include: ORDER_INCLUDE,
+      });
+      if (finalStatus === OrderStatus.CANCELLED || finalStatus === OrderStatus.COMPLETED) {
+        await this.releaseTableIfFree(tx, saved.tableId);
+      }
+      return saved;
+    }, TX_OPTIONS);
 
     if (status === OrderStatus.READY) {
       await this.prisma.auditLog.create({
@@ -1560,36 +1255,8 @@ export class OrdersService {
       }).catch(() => {});
     }
 
-    // Auto-release dining table when order is cancelled or completed (BUG-011)
-    if (order.tableId && (status === OrderStatus.CANCELLED || status === OrderStatus.COMPLETED)) {
-      const otherActiveOrders = await this.prisma.order.findFirst({
-        where: {
-          tableId: order.tableId,
-          id: { not: orderId },
-          status: { in: [OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION, OrderStatus.READY, OrderStatus.SERVED] },
-        },
-      });
-
-      if (!otherActiveOrders) {
-        await this.prisma.diningTable.update({
-          where: { id: order.tableId },
-          data: { status: TableStatus.AVAILABLE },
-        });
-
-        const allTables = await this.prisma.diningTable.findMany({
-          orderBy: { tableNumber: 'asc' },
-          include: {
-            orders: {
-              where: {
-                status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-                paymentStatus: { not: PaymentStatus.PAID },
-              },
-              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-            },
-          },
-        });
-        this.eventsGateway.broadcastTablesUpdated(allTables);
-      }
+    if (updated.tableId && (updated.status === OrderStatus.CANCELLED || updated.status === OrderStatus.COMPLETED)) {
+      await this.broadcastTables();
     }
 
     this.eventsGateway.broadcastOrderStatus(updated);
@@ -1690,6 +1357,12 @@ export class OrdersService {
     });
 
     if (!order) throw new NotFoundException('Order not found');
+    if (!['PENDING', 'PREPARING', 'READY', 'SERVED'].includes(itemStatus)) {
+      throw new BadRequestException('Unknown item status.');
+    }
+    if (order.status === OrderStatus.DRAFT_NOTE || order.status === OrderStatus.CANCELLED || order.status === OrderStatus.COMPLETED) {
+      throw new BadRequestException('This order is not in the kitchen any more. Please refresh.');
+    }
 
     const isBaristaItem = (prepSection?: string | null) => prepSection === 'BAR_COFFEE';
     const targetItemIds = order.items
@@ -1796,395 +1469,135 @@ export class OrdersService {
     return updated;
   }
 
-  // 5. Process Payment (Split payment, Cash, Card, Mobile Pay)
+  // 5. Process Payment (Cash, Card, Mobile Pay). Paying never skips the kitchen: the order only
+  // becomes COMPLETED once it is also served, and stock is deducted when the kitchen finishes it.
   async recordPayment(orderId: string, data: {
     amount: number;
     paymentMethod: PaymentMethod;
     transactionRef?: string;
   }) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        payments: true,
-        items: {
-          include: {
-            menuItem: {
-              include: {
-                category: true,
-                recipe: {
-                  include: {
-                    ingredients: {
-                      include: {
-                        ingredient: { include: { baseUnit: true } },
-                        unit: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-    if (!order) throw new NotFoundException('Order not found');
-
-    const payment = await this.prisma.payment.create({
-      data: {
-        orderId,
-        amount: data.amount,
-        paymentMethod: data.paymentMethod,
-        transactionRef: data.transactionRef,
-      },
-    });
-
-    const totalPaid = order.payments.reduce((sum, p) => sum + Number(p.amount), 0) + data.amount;
-    const isFullyPaid = totalPaid >= Number(order.totalAmount);
-
-    if (isFullyPaid) {
-      const actorId = order.cashierId || order.waiterId || '';
-      await this.deductKitchenInventoryForOrder(order, OrderStatus.COMPLETED, actorId);
+    const amount = Number(data.amount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new BadRequestException('Enter a valid payment amount.');
+    }
+    if (!Object.values(PaymentMethod).includes(data.paymentMethod)) {
+      throw new BadRequestException('Choose a valid payment method.');
     }
 
-    const updatedOrder = await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        paymentStatus: isFullyPaid ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID,
-        status: isFullyPaid ? OrderStatus.COMPLETED : order.status,
-      },
-      include: {
-        payments: true,
-        table: true,
-        cashier: { select: { id: true, name: true } },
-        waiter: { select: { id: true, name: true } },
-        items: { include: { menuItem: true } },
-      },
-    });
+    const { payment, order } = await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockOrder(tx, orderId);
+      if (current.paymentStatus === PaymentStatus.PAID || current.paymentStatus === PaymentStatus.REFUNDED) {
+        throw new BadRequestException(`Order ${current.orderNumber} is already paid. No second payment was recorded.`);
+      }
+      if (current.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('This order was cancelled and cannot be paid.');
+      }
+      if (current.status === OrderStatus.DRAFT_NOTE) {
+        throw new BadRequestException('Send this order to the kitchen before taking payment.');
+      }
 
-    if (isFullyPaid && updatedOrder.tableId) {
-      // Clear the table seat immediately upon bill settlement
-      await this.prisma.diningTable.update({
-        where: { id: updatedOrder.tableId },
-        data: { status: TableStatus.AVAILABLE },
-      });
+      const alreadyPaid = current.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+      const due = Number(current.totalAmount) - alreadyPaid;
+      if (amount === 0 && due > 0.005) {
+        throw new BadRequestException('Enter a valid payment amount.');
+      }
 
-      const allTables = await this.prisma.diningTable.findMany({
-        orderBy: { tableNumber: 'asc' },
-        include: {
-          orders: {
-            where: {
-              status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-              paymentStatus: { not: PaymentStatus.PAID },
-            },
-            select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-          },
+      const created = await tx.payment.create({
+        data: {
+          orderId,
+          amount,
+          paymentMethod: data.paymentMethod,
+          transactionRef: data.transactionRef,
         },
       });
-      this.eventsGateway.broadcastTablesUpdated(allTables);
-    }
+      const isFullyPaid = amount >= due - 0.005;
+      const saved = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          paymentStatus: isFullyPaid ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID,
+          ...(isFullyPaid && current.status === OrderStatus.SERVED ? { status: OrderStatus.COMPLETED } : {}),
+        },
+        include: ORDER_INCLUDE,
+      });
+      // The table is free for the next guests as soon as the bill is settled
+      if (isFullyPaid) await this.releaseTableIfFree(tx, saved.tableId);
+      return { payment: created, order: saved };
+    }, TX_OPTIONS);
 
-    this.eventsGateway.broadcastOrderUpdated(updatedOrder);
-    return { payment, order: updatedOrder };
+    if (order.tableId) await this.broadcastTables();
+    this.eventsGateway.broadcastOrderUpdated(order);
+    return { payment, order };
   }
 
   // 5b. Append additional items to an existing open order (e.g. extra drinks/food rounds)
   async appendItemsToOrder(
     orderId: string,
-    data: {
-      cashierId?: string;
-      notes?: string;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
-    },
+    data: { cashierId: string; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
   ) {
-    // Deduplication check for append-items (4-second window)
-    const itemsKey = (data.items || [])
-      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${(i.selectedAddonIds || []).sort().join(',')}`)
+    const itemsKey = (Array.isArray(data.items) ? data.items : [])
+      .map((i) => `${i.menuItemId}:${i.quantity}:${i.specialInstructions || ''}:${[...(i.selectedAddonIds || [])].sort().join(',')}`)
       .sort()
       .join('|');
-    const idempotencyKey = `append_${orderId}_${itemsKey}`;
-
-    this.cleanOldSubmissions();
-    const existingSubmission = this.recentOrderSubmissions.get(idempotencyKey);
-    if (existingSubmission && (Date.now() - existingSubmission.timestamp < 4000)) {
-      return existingSubmission.promise;
-    }
-
-    const task = this.executeAppendItemsToOrder(orderId, data);
-    this.recentOrderSubmissions.set(idempotencyKey, { timestamp: Date.now(), promise: task });
-    return task;
+    const key = data.clientRequestId ? `request_${data.clientRequestId}` : `append_${orderId}_${itemsKey}`;
+    return this.runOnce(key, () => this.executeAppendItemsToOrder(orderId, data));
   }
 
   private async executeAppendItemsToOrder(
     orderId: string,
-    data: {
-      cashierId?: string;
-      notes?: string;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
-    },
+    data: { cashierId: string; notes?: string; clientRequestId?: string; items: OrderItemInput[] },
   ) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
-    });
-    if (!order) throw new NotFoundException('Order not found');
-    if (order.paymentStatus === PaymentStatus.PAID) {
-      throw new BadRequestException('Cannot append items to an already settled order.');
-    }
+    const { lines, menuItems, subtotal: addedSubtotal, totalTip: addedTip } = await this.buildOrderItems(data.items);
 
-    const itemIds = data.items.map((i) => i.menuItemId);
-    const menuItems = await this.prisma.menuItem.findMany({
-      where: { id: { in: itemIds } },
-      include: {
-        recipe: { include: { ingredients: { include: { ingredient: true } } } },
-        directIngredient: true,
-      },
-    });
+    const { order, isRepeat } = await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockOrder(tx, orderId);
+      const existing = await this.findOrderForRequest(tx, data.clientRequestId);
+      if (existing) return { order: existing, isRepeat: true };
 
-    // Fetch referenced addons
-    const allAddonIds: string[] = [];
-    for (const itm of data.items) {
-      if (Array.isArray(itm.selectedAddonIds)) {
-        allAddonIds.push(...itm.selectedAddonIds);
+      if (current.paymentStatus === PaymentStatus.PAID || current.paymentStatus === PaymentStatus.REFUNDED) {
+        throw new BadRequestException('This bill is already paid. Please start a new order.');
       }
-      if (Array.isArray(itm.selectedAddons)) {
-        for (const a of itm.selectedAddons) {
-          if (a?.id) allAddonIds.push(a.id);
-        }
-      }
-    }
-    const dbAddons = allAddonIds.length > 0
-      ? await this.prisma.menuItemAddon.findMany({
-          where: { id: { in: Array.from(new Set(allAddonIds)) } },
-          include: { ingredient: { include: { baseUnit: true } }, unit: true },
-        })
-      : [];
-
-    let addedSubtotal = 0;
-    let addedTip = 0;
-    for (const cartItem of data.items) {
-      const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
-      if (!mi) continue;
-
-      // Resolve selected addons
-      const selectedAddonsSnapshot: any[] = [];
-      let addonsPriceTotal = 0;
-      let addonsCostTotal = 0;
-
-      const itemAddonIds = [
-        ...(cartItem.selectedAddonIds || []),
-        ...(cartItem.selectedAddons?.map((a: any) => a.id) || []),
-      ];
-      const uniqueAddonIds = Array.from(new Set(itemAddonIds.filter(Boolean)));
-
-      for (const addonId of uniqueAddonIds) {
-        const addon = dbAddons.find((a) => a.id === addonId);
-        if (addon) {
-          const aPrice = Number(addon.price);
-          const aQty = Number(addon.quantity || 0);
-          const aCost = addon.ingredient
-            ? Number(addon.ingredient.currentCostPerBaseUnit) * aQty
-            : 0;
-
-          addonsPriceTotal += aPrice;
-          addonsCostTotal += aCost;
-          selectedAddonsSnapshot.push({
-            id: addon.id,
-            name: addon.name,
-            price: aPrice,
-            ingredientId: addon.ingredientId,
-            ingredientName: addon.ingredient?.name,
-            quantity: aQty,
-            unitSymbol: addon.ingredient?.baseUnit?.symbol || addon.unit?.symbol || 'g',
-            costAtSale: Number(aCost.toFixed(4)),
-          });
-        }
+      if (current.status === OrderStatus.CANCELLED || current.status === OrderStatus.COMPLETED) {
+        throw new BadRequestException('This order is closed. Please start a new order.');
       }
 
-      const unitPrice = Number(mi.price) + addonsPriceTotal;
-      const tipPerItem = Number((cartItem as any).tip || 0);
-      const lineSubtotal = unitPrice * cartItem.quantity;
-      const lineTip = tipPerItem * cartItem.quantity;
-      addedSubtotal += lineSubtotal;
-      addedTip += lineTip;
-
-      let costPerPortion = 0;
-      if (mi.isDirectSale && mi.directIngredient) {
-        costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
-      } else if (mi.recipe) {
-        for (const ri of mi.recipe.ingredients) {
-          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
-        }
-      }
-      costPerPortion += addonsCostTotal;
-
-      await this.prisma.orderItem.create({
+      const isDraft = current.status === OrderStatus.DRAFT_NOTE;
+      const subtotal = Number(current.subtotal) + addedSubtotal;
+      const tip = Number(current.tip || 0) + addedTip;
+      const saved = await tx.order.update({
+        where: { id: orderId },
         data: {
-          orderId,
-          menuItemId: mi.id,
-          quantity: cartItem.quantity,
-          unitPrice: unitPrice,
-          tip: tipPerItem,
-          subtotal: lineSubtotal,
-          specialInstructions: cartItem.specialInstructions,
-          status: ItemPrepStatus.PENDING,
-          costAtSale: Number(costPerPortion.toFixed(4)),
-          selectedAddons: selectedAddonsSnapshot.length > 0 ? selectedAddonsSnapshot : undefined,
+          subtotal,
+          tip,
+          ...this.computeTotals(subtotal, Number(current.discount || 0), tip),
+          status: isDraft ? OrderStatus.DRAFT_NOTE : OrderStatus.CONFIRMED,
+          ...(data.notes ? { notes: current.notes ? `${current.notes} | ${data.notes}` : data.notes } : {}),
+          items: { create: lines },
         },
+        include: ORDER_INCLUDE,
       });
-    }
-
-    // Deduct direct retail items right away if any
-    const kitchenStore = await this.prisma.inventoryLocation.findUnique({
-      where: { type: LocationType.KITCHEN_STORE },
-    });
-
-    // Ensure a valid userId for direct inventory logs
-    let validUserId = isUuid(data.cashierId) ? data.cashierId : null;
-    if (validUserId) {
-      try {
-        const userExists = await this.prisma.user.findUnique({ where: { id: validUserId } });
-        if (!userExists) validUserId = null;
-      } catch (_) {
-        validUserId = null;
+      // Drafts take their direct-sale stock when they are confirmed
+      if (!isDraft) {
+        const added = lines.map((l) => ({
+          quantity: l.quantity,
+          menuItem: menuItems.find((m) => m.id === l.menuItemId),
+        }));
+        await this.deductDirectSaleItems(tx, saved.orderNumber, added, data.cashierId);
       }
-    }
-    if (!validUserId) {
-      const anyUser = await this.prisma.user.findFirst();
-      validUserId = anyUser ? anyUser.id : order.cashierId;
-    }
-
-    if (kitchenStore) {
-      for (const cartItem of data.items) {
-        const mi = menuItems.find((m) => m.id === cartItem.menuItemId);
-        if (mi?.isDirectSale && mi.directIngredientId) {
-          const qty = cartItem.quantity;
-          const ingId = mi.directIngredientId;
-          const unitCost = mi.directIngredient?.currentCostPerBaseUnit || 0;
-
-          await this.prisma.$transaction(async (tx) => {
-            await tx.inventoryBalance.updateMany({
-              where: { locationId: kitchenStore.id, ingredientId: ingId },
-              data: { quantity: { decrement: qty } },
-            });
-
-            await tx.inventoryTransaction.create({
-              data: {
-                transactionType: InventoryTransactionType.DIRECT_SALE_DEDUCT,
-                sourceLocationId: kitchenStore.id,
-                ingredientId: ingId,
-                quantity: qty,
-                unitCost,
-                totalCost: new Prisma.Decimal(qty).mul(unitCost),
-                referenceId: order.orderNumber,
-                reason: `Direct sale item appended to ${order.orderNumber}: ${mi.name} x${qty}`,
-                userId: validUserId,
-              },
-            });
-          });
-        }
+      if (saved.tableId) {
+        await tx.diningTable.update({ where: { id: saved.tableId }, data: { status: TableStatus.OCCUPIED } });
       }
-    }
+      await this.rememberRequest(tx, data.clientRequestId, orderId, data.cashierId);
+      return { order: saved, isRepeat: false };
+    }, TX_OPTIONS);
 
-    const newSubtotal = Number(order.subtotal) + addedSubtotal;
-    const newTip = Number((order as any).tip || 0) + addedTip;
-    const discount = Number(order.discount || 0);
-    const taxable = Math.max(0, newSubtotal - discount);
-    // Menu prices already include tax (tax-inclusive): do not add extra tax on top
-    const newTax = taxable > 0 ? Number(((taxable * 0.15) / 1.15).toFixed(2)) : 0;
-    const newTotal = taxable + newTip;
+    if (isRepeat) return order;
 
-    const orderUpdatePayload: any = {
-      subtotal: newSubtotal,
-      tip: newTip,
-      tax: newTax,
-      totalAmount: newTotal,
-      status: order.status === OrderStatus.DRAFT_NOTE ? OrderStatus.DRAFT_NOTE : OrderStatus.CONFIRMED,
-    };
-    if (data.notes) {
-      orderUpdatePayload.notes = (order as any).notes
-        ? `${(order as any).notes} | ${data.notes}`
-        : data.notes;
-    }
-
-    let updated;
-    try {
-      updated = await this.prisma.order.update({
-        where: { id: orderId },
-        data: orderUpdatePayload,
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-          payments: true,
-        },
-      });
-    } catch (updateErr: any) {
-      delete orderUpdatePayload.notes;
-      updated = await this.prisma.order.update({
-        where: { id: orderId },
-        data: orderUpdatePayload,
-        include: {
-          table: true,
-          waiter: { select: { id: true, name: true } },
-          cashier: { select: { id: true, name: true } },
-          items: { include: { menuItem: true } },
-          payments: true,
-        },
-      });
-    }
-
-    if (updated.tableId) {
-      try {
-        await this.prisma.diningTable.update({
-          where: { id: updated.tableId },
-          data: { status: TableStatus.OCCUPIED },
-        });
-        const allTables = await this.prisma.diningTable.findMany({
-          orderBy: { tableNumber: 'asc' },
-          include: {
-            orders: {
-              where: {
-                status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-                paymentStatus: { not: PaymentStatus.PAID },
-              },
-              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-            },
-          },
-        });
-        this.eventsGateway.broadcastTablesUpdated(allTables);
-      } catch (_) {}
-    }
-
-    let resultOrder: any = updated;
+    if (order.tableId) await this.broadcastTables();
+    let resultOrder: any = order;
     if (order.status === OrderStatus.DRAFT_NOTE) {
-      this.eventsGateway.broadcastWaiterNote(updated);
+      this.eventsGateway.broadcastWaiterNote(order);
     } else {
-      const firedAtIso = new Date().toISOString();
-      await this.prisma.auditLog.create({
-        data: {
-          userId: updated.cashierId || updated.waiterId,
-          action: 'FIRED',
-          entityName: 'ORDER_TIMING',
-          entityId: updated.id,
-          reason: 'Order fired to kitchen',
-          newValue: { firedAt: firedAtIso },
-        },
-      }).catch(() => {});
-
-      resultOrder = { ...updated, firedAt: firedAtIso };
+      resultOrder = { ...order, firedAt: await this.logFired(data.cashierId, order.id) };
       this.eventsGateway.broadcastOrderConfirmed(resultOrder);
       await this.notifyOrderConfirmedRoles(resultOrder, data.cashierId);
     }
@@ -2264,6 +1677,9 @@ export class OrdersService {
   }) {
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('At least one item is required for beU order');
+    }
+    if (dto.items.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 999)) {
+      throw new BadRequestException('Each item quantity must be a whole number of 1 or more.');
     }
 
     const menuItems = await this.prisma.menuItem.findMany({
@@ -2359,8 +1775,10 @@ export class OrdersService {
       removeFromCooking?: boolean;
     },
   ) {
-    const qty = Math.max(1, Number(dto.quantity || 1));
-    const removeFromCooking = dto.removeFromCooking !== false;
+    const qty = Number(dto.quantity || 1);
+    if (!Number.isInteger(qty) || qty < 1) {
+      throw new BadRequestException('Enter a whole number of 1 or more.');
+    }
     const reasonText = (dto.reason || 'Overcooked / Removed').trim();
 
     const order = await this.prisma.order.findUnique({
@@ -2390,6 +1808,16 @@ export class OrdersService {
 
     const targetItem = order.items.find((i) => i.id === dto.orderItemId);
     if (!targetItem) throw new NotFoundException('Order item not found');
+    if (!['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(order.status) || targetItem.status === ItemPrepStatus.CANCELLED) {
+      throw new BadRequestException('This dish is not being cooked any more. Please refresh.');
+    }
+    if (qty > targetItem.quantity) {
+      throw new BadRequestException(`Only ${targetItem.quantity} of this dish is on the order.`);
+    }
+    // The guest already paid for this dish: record the waste, keep it on the order and cook it again
+    const isPaidByGuest =
+      order.paymentStatus === PaymentStatus.PAID && order.orderType !== OrderType.DELIVERY;
+    const removeFromCooking = dto.removeFromCooking !== false && !isPaidByGuest;
 
     let resolvedUserId = dto.userId;
     if (resolvedUserId) {
@@ -2521,7 +1949,8 @@ export class OrdersService {
         });
 
         const newSubtotal = activeItems.reduce((sum, i) => sum + Number(i.subtotal || 0), 0);
-        const newTotal = Math.max(0, newSubtotal - Number(order.discount || 0));
+        const newTip = activeItems.reduce((sum, i) => sum + Number(i.tip || 0) * i.quantity, 0);
+        const newTotals = this.computeTotals(newSubtotal, Number(order.discount || 0), newTip);
 
         if (activeItems.length === 0) {
           orderCancelled = true;
@@ -2538,8 +1967,9 @@ export class OrdersService {
           await tx.order.update({
             where: { id: order.id },
             data: {
-              subtotal: new Prisma.Decimal(newSubtotal),
-              totalAmount: new Prisma.Decimal(newTotal),
+              subtotal: newSubtotal,
+              tip: newTip,
+              ...newTotals,
             },
           });
         }
@@ -2547,32 +1977,8 @@ export class OrdersService {
     });
 
     if (orderCancelled && order.tableId) {
-      const otherActive = await this.prisma.order.findFirst({
-        where: {
-          tableId: order.tableId,
-          id: { not: order.id },
-          status: { in: [OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION, OrderStatus.READY, OrderStatus.SERVED] },
-        },
-      });
-      if (!otherActive) {
-        await this.prisma.diningTable.update({
-          where: { id: order.tableId },
-          data: { status: TableStatus.AVAILABLE },
-        });
-        const allTables = await this.prisma.diningTable.findMany({
-          orderBy: { tableNumber: 'asc' },
-          include: {
-            orders: {
-              where: {
-                status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
-                paymentStatus: { not: PaymentStatus.PAID },
-              },
-              select: { id: true, orderNumber: true, totalAmount: true, status: true, paymentStatus: true },
-            },
-          },
-        });
-        this.eventsGateway.broadcastTablesUpdated(allTables);
-      }
+      await this.releaseTableIfFree(this.prisma, order.tableId);
+      await this.broadcastTables();
     }
 
     const updatedOrder = await this.prisma.order.findUnique({
@@ -2609,6 +2015,7 @@ export class OrdersService {
       quantity: qty,
       deductedCount: deductions.length,
       orderCancelled,
+      keptOnPaidOrder: isPaidByGuest,
     };
   }
 

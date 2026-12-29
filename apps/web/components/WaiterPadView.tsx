@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { chooseTable } from '@/lib/table-choice';
+import { createRequestIds } from '@/lib/request-id';
 import { useAppStore, CartItem } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
 import { calculatePrepTime } from '@/lib/timer-utils';
@@ -126,6 +128,9 @@ export function WaiterPadView() {
   editingDraftOrderRef.current = editingDraftOrder;
   const appendingOrderRef = useRef(appendingOrder);
   appendingOrderRef.current = appendingOrder;
+  const requestIdsRef = useRef(createRequestIds());
+  // Once the waiter picks a table or starts an order, refreshes must not move it to another table
+  const tablePickedRef = useRef(false);
   const lastSubmissionRef = useRef<{ fingerprint: string; timestamp: number }>({ fingerprint: '', timestamp: 0 });
 
   // In-App Tip Modal
@@ -142,18 +147,25 @@ export function WaiterPadView() {
   const [, setTick] = useState(0);
   const [menuLoadError, setMenuLoadError] = useState<string | null>(null);
 
+  const applyTables = (data: any) => {
+    if (!Array.isArray(data)) return;
+    setTables(data);
+    const { waiterCart: currentCart, waiterTable: current } = useAppStore.getState();
+    const keep =
+      tablePickedRef.current ||
+      Boolean(editingDraftOrderRef.current || appendingOrderRef.current) ||
+      currentCart.length > 0;
+    setWaiterTable(chooseTable(data, current, keep));
+  };
+
+  const resetWaiterCart = () => {
+    clearWaiterCart();
+    tablePickedRef.current = false;
+  };
+
   const loadTables = () => {
     fetchApi('/menu/tables')
-      .then((data) => {
-        setTables(data);
-        if (!editingDraftOrderRef.current && !appendingOrderRef.current) {
-          const current = data.find((t: any) => t.tableNumber === waiterTable);
-          if (!current || current.status !== 'AVAILABLE') {
-            const firstAvail = data.find((t: any) => t.status === 'AVAILABLE');
-            if (firstAvail) setWaiterTable(firstAvail.tableNumber);
-          }
-        }
-      })
+      .then(applyTables)
       .catch(() => {});
   };
 
@@ -206,6 +218,15 @@ export function WaiterPadView() {
       setTick((t) => t + 1);
     }, 1000);
 
+    // Live socket updates are not available on the hosted server, so refresh regularly
+    const refreshOrders = () => {
+      if (document.visibilityState !== 'visible') return;
+      loadActiveOrders();
+      loadTables();
+    };
+    const refreshInterval = setInterval(refreshOrders, 10000);
+    document.addEventListener('visibilitychange', refreshOrders);
+
     const onFocus = () => {
       if (allItems.length === 0) loadMenu();
     };
@@ -214,14 +235,7 @@ export function WaiterPadView() {
     const socket = getSocket();
 
     const handleTablesUpdated = (updated: any[]) => {
-      setTables(updated);
-      if (!editingDraftOrderRef.current && !appendingOrderRef.current) {
-        const current = updated.find((t: any) => t.tableNumber === waiterTable);
-        if (!current || current.status === 'OCCUPIED') {
-          const firstAvail = updated.find((t: any) => t.status === 'AVAILABLE');
-          if (firstAvail) setWaiterTable(firstAvail.tableNumber);
-        }
-      }
+      applyTables(updated);
     };
 
     const handleNewOrderNote = (newOrder: any) => {
@@ -268,6 +282,8 @@ export function WaiterPadView() {
 
     return () => {
       clearInterval(interval);
+      clearInterval(refreshInterval);
+      document.removeEventListener('visibilitychange', refreshOrders);
       window.removeEventListener('focus', onFocus);
       socket.off('tables:updated', handleTablesUpdated);
       socket.off('waiter:new_order_note', handleNewOrderNote);
@@ -460,7 +476,7 @@ export function WaiterPadView() {
   const handleCancelEditOrAppend = () => {
     setEditingDraftOrder(null);
     setAppendingOrder(null);
-    clearWaiterCart();
+    resetWaiterCart();
   };
 
   const handleSelectTable = (tableNumber: string, tableObj?: any) => {
@@ -475,6 +491,7 @@ export function WaiterPadView() {
     // Normal available table selection
     setEditingDraftOrder(null);
     setAppendingOrder(null);
+    tablePickedRef.current = true;
     setWaiterTable(tableNumber);
     setOrderType('DINE_IN');
   };
@@ -542,7 +559,8 @@ export function WaiterPadView() {
           }),
         });
 
-        clearWaiterCart();
+        requestIdsRef.current.done();
+        resetWaiterCart();
         setSentOrderNumber(res?.orderNumber || editingDraftOrder.orderNumber);
         setEditingDraftOrder(null);
         setShowMobileDrawer(false);
@@ -554,7 +572,7 @@ export function WaiterPadView() {
         const res = await fetchApi(`/orders/${appendingOrder.id}/append-items`, {
           method: 'POST',
           body: JSON.stringify({
-            actorUserId: currentUser?.id,
+            clientRequestId: requestIdsRef.current.idFor(fingerprint),
             items: cartSnapshot.map((i) => ({
               menuItemId: i.menuItemId,
               quantity: i.quantity,
@@ -566,7 +584,8 @@ export function WaiterPadView() {
           }),
         });
 
-        clearWaiterCart();
+        requestIdsRef.current.done();
+        resetWaiterCart();
         setSentOrderNumber(res?.orderNumber || appendingOrder.orderNumber);
         setAppendingOrder(null);
         setShowMobileDrawer(false);
@@ -578,7 +597,8 @@ export function WaiterPadView() {
         const res = await fetchApi('/orders/waiter-note', {
           method: 'POST',
           body: JSON.stringify({
-            waiterId: currentUser?.id || 'w01-waiter',
+            waiterId: currentUser?.id,
+            clientRequestId: requestIdsRef.current.idFor(fingerprint),
             orderType,
             tableId: selectedTableObj ? selectedTableObj.id : null,
             customerName: isTakeaway
@@ -596,7 +616,8 @@ export function WaiterPadView() {
           }),
         });
 
-        clearWaiterCart();
+        requestIdsRef.current.done();
+        resetWaiterCart();
         setSentOrderNumber(res.orderNumber);
         setShowMobileDrawer(false);
         loadActiveOrders();
@@ -658,7 +679,13 @@ export function WaiterPadView() {
   const selectedTableObj = tables.find((t) => t.tableNumber === waiterTable);
   const isCurrentTableOccupied = orderType === 'DINE_IN' && selectedTableObj?.status === 'OCCUPIED';
   // Editing an existing draft or appending to an active ticket does not require the table to be free
-  const isTableBlockedForNewOrder = isCurrentTableOccupied && !editingDraftOrder && !appendingOrder;
+  const isTableBlockedForNewOrder =
+    orderType === 'DINE_IN' &&
+    !editingDraftOrder &&
+    !appendingOrder &&
+    Boolean(waiterTable) &&
+    tables.length > 0 &&
+    selectedTableObj?.status !== 'AVAILABLE';
 
   const getCategoryIcon = (name: string) => {
     const n = name.toLowerCase();
@@ -1576,7 +1603,7 @@ export function WaiterPadView() {
             </div>
             {waiterCart.length > 0 && (
               <button
-                onClick={clearWaiterCart}
+                onClick={resetWaiterCart}
                 className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
               >
                 {t('waiter_clear_order')}
@@ -1770,7 +1797,7 @@ export function WaiterPadView() {
               <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-800 text-xs font-bold mb-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                 <span className="text-[11px] leading-tight">
-                  Table {formatTableNumber(waiterTable)} is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be sent.
+                  {t('waiter_table_label', 'Table')} {formatTableNumber(waiterTable)}: {t('table_taken_warning', 'This table has just been taken. Please choose another one.')}
                 </span>
               </div>
             )}
@@ -2104,7 +2131,7 @@ export function WaiterPadView() {
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-800 text-xs font-bold mt-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                 <span className="text-xs leading-tight">
-                  Table {formatTableNumber(waiterTable)} is currently seated with an active bill. Cashier must settle the bill before a new order can be sent.
+                  {t('waiter_table_label', 'Table')} {formatTableNumber(waiterTable)}: {t('table_taken_warning', 'This table has just been taken. Please choose another one.')}
                 </span>
               </div>
             )}

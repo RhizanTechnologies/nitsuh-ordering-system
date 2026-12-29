@@ -1,7 +1,11 @@
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma.service';
+import { clearLoginAttempts, registerLoginAttempt } from './login-attempts';
 import * as bcrypt from 'bcryptjs';
+
+// Passwords that were handed out by default in earlier versions. PIN staff must not be able to use them.
+export const DEFAULT_PASSWORDS = ['nitsuh123', 'password123'];
 
 @Injectable()
 export class AuthService {
@@ -10,7 +14,7 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async loginWithPassword(identifier: string, pass: string) {
+  async loginWithPassword(identifier: string, pass: string, ip: string) {
     const trimmed = identifier?.trim();
     if (!trimmed) {
       throw new UnauthorizedException('Please enter your Employee Code, Name, or Email');
@@ -34,10 +38,16 @@ export class AuthService {
       throw new UnauthorizedException('This account has been disabled by the Owner. Please contact management.');
     }
 
-    const matches = await bcrypt.compare(pass, user.passwordHash);
+    await registerLoginAttempt(this.prisma, user.id, ip);
+
+    const isManagement = user.role === 'OWNER' || user.role === 'MANAGER';
+    const matches =
+      (isManagement || !DEFAULT_PASSWORDS.includes(pass)) &&
+      (await bcrypt.compare(String(pass || ''), user.passwordHash));
     if (!matches) {
       throw new UnauthorizedException('Invalid credentials');
     }
+    await clearLoginAttempts(this.prisma, user.id, ip);
 
     const effectiveRole = user.customRole || user.role;
     const payload = {
@@ -60,34 +70,18 @@ export class AuthService {
     };
   }
 
-  // Fast 4-6 digit touch PIN switch with optional specific employee targeting
-  async loginWithPin(pin: string, userId?: string) {
-    if (userId) {
-      const targetUser = await this.prisma.user.findUnique({ where: { id: userId } });
-      if (targetUser && !targetUser.isActive) {
-        throw new UnauthorizedException('This staff account is currently disabled. Please contact the Owner.');
-      }
+  // Fast 4-6 digit touch PIN login for the staff member picked on the login screen
+  async loginWithPin(pin: string, userId: string, ip: string) {
+    if (!userId || typeof userId !== 'string' || typeof pin !== 'string') {
+      throw new UnauthorizedException('Please select your name first');
     }
 
-    const whereClause: any = { pinCode: pin, isActive: true };
-    if (userId) {
-      whereClause.id = userId;
-    }
-
-    const user = await this.prisma.user.findFirst({
-      where: whereClause,
-    });
-
+    const user = await this.prisma.user.findFirst({ where: { id: userId } });
     if (!user) {
-      const disabledWithPin = await this.prisma.user.findFirst({
-        where: { pinCode: pin, isActive: false },
-      });
-      if (disabledWithPin) {
-        throw new UnauthorizedException('This account has been disabled by the Owner. Please contact management.');
-      }
-      throw new UnauthorizedException(
-        userId ? 'Incorrect PIN for the selected employee' : 'Invalid employee PIN',
-      );
+      throw new UnauthorizedException('Incorrect PIN for the selected employee');
+    }
+    if (!user.isActive) {
+      throw new UnauthorizedException('This staff account is currently disabled. Please contact the Owner.');
     }
 
     // Managers and Owners must log in via Email/Password tab, not PIN dropdown
@@ -96,6 +90,12 @@ export class AuthService {
         'Managers and Owners must sign in using code/email and password.',
       );
     }
+
+    await registerLoginAttempt(this.prisma, user.id, ip);
+    if (user.pinCode !== pin) {
+      throw new UnauthorizedException('Incorrect PIN for the selected employee');
+    }
+    await clearLoginAttempts(this.prisma, user.id, ip);
 
     const effectiveRole = user.customRole || user.role;
     const payload = {
@@ -128,7 +128,6 @@ export class AuthService {
         id: true,
         name: true,
         employeeCode: true,
-        email: true,
         role: true,
         customRole: true,
         avatarUrl: true,

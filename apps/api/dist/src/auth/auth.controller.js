@@ -15,17 +15,18 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
 const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
+const login_attempts_1 = require("./login-attempts");
 const auth_service_1 = require("./auth.service");
 let AuthController = class AuthController {
     constructor(authService) {
         this.authService = authService;
     }
-    async login(body) {
+    async login(req, body) {
         const ident = body.identifier || body.email || '';
-        return this.authService.loginWithPassword(ident, body.password);
+        return this.authService.loginWithPassword(ident, body.password, (0, login_attempts_1.getClientIp)(req));
     }
-    async loginWithPin(body) {
-        return this.authService.loginWithPin(body.pin, body.userId);
+    async loginWithPin(req, body) {
+        return this.authService.loginWithPin(body.pin, body.userId, (0, login_attempts_1.getClientIp)(req));
     }
     async getMe(req) {
         return req.user;
@@ -37,16 +38,18 @@ let AuthController = class AuthController {
 exports.AuthController = AuthController;
 __decorate([
     (0, common_1.Post)('login'),
-    __param(0, (0, common_1.Body)()),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "login", null);
 __decorate([
     (0, common_1.Post)('login-pin'),
-    __param(0, (0, common_1.Body)()),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "loginWithPin", null);
 __decorate([

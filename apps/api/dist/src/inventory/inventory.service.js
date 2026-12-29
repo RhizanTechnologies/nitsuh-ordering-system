@@ -14,18 +14,472 @@ const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
 const shared_types_1 = require("@cafe/shared-types");
 const events_gateway_1 = require("../events/events.gateway");
+const notifications_service_1 = require("../notifications/notifications.service");
 const client_1 = require("@prisma/client");
 let InventoryService = class InventoryService {
-    constructor(prisma, eventsGateway) {
+    constructor(prisma, eventsGateway, notificationsService) {
         this.prisma = prisma;
         this.eventsGateway = eventsGateway;
+        this.notificationsService = notificationsService;
         this.recentWastageSubmissions = new Map();
+    }
+    async syncNitsuhCatalogSafely() {
+        const [mainStore, kitchenStore, units] = await Promise.all([
+            this.prisma.inventoryLocation.findUnique({ where: { type: shared_types_1.LocationType.MAIN_STORE } }),
+            this.prisma.inventoryLocation.findUnique({ where: { type: shared_types_1.LocationType.KITCHEN_STORE } }),
+            this.prisma.unit.findMany(),
+        ]);
+        if (!units.length)
+            return;
+        const unitBySymbol = (sym) => units.find((u) => u.symbol.toLowerCase() === sym.toLowerCase()) || units[0];
+        const ensureCategory = async (id, name, displayOrder, aliases = []) => {
+            try {
+                const existing = await this.prisma.category.findFirst({
+                    where: {
+                        OR: [
+                            { id },
+                            { name: { equals: name, mode: 'insensitive' } },
+                            ...aliases.map((a) => ({ name: { equals: a, mode: 'insensitive' } })),
+                        ],
+                    },
+                });
+                if (existing) {
+                    if (existing.name !== name || existing.displayOrder !== displayOrder || !existing.isActive) {
+                        const nameConflict = await this.prisma.category.findFirst({
+                            where: { name: { equals: name, mode: 'insensitive' }, id: { not: existing.id } },
+                        });
+                        if (nameConflict)
+                            return nameConflict;
+                        return await this.prisma.category.update({
+                            where: { id: existing.id },
+                            data: { name, displayOrder, isActive: true },
+                        });
+                    }
+                    return existing;
+                }
+                return await this.prisma.category.create({
+                    data: { id, name, displayOrder, isActive: true },
+                });
+            }
+            catch (e) {
+                console.error(`Category sync warning (${name}):`, e?.message || e);
+                return await this.prisma.category.findFirst({
+                    where: { OR: [{ id }, { name: { equals: name, mode: 'insensitive' } }] },
+                });
+            }
+        };
+        const catBreakfast = await ensureCategory('cat_breakfast_10', 'Breakfast / ቁርስ', 10);
+        const catFasting = await ensureCategory('cat_fasting_15', 'Fasting Menu (Food)', 15, ['Fasting Menu (Food) / የጾም ምግብ']);
+        const catPizza = await ensureCategory('cat_pizza_30', 'Pizza', 20, ['Pizza / ፒዛ']);
+        const catPizzaExtras = await ensureCategory('cat_pizza_extras_35', 'Pizza Extras', 25);
+        const catBurgers = await ensureCategory('cat_burger_20', 'Burgers', 30, ['Burger / በርገር']);
+        const catBurgerExtras = await ensureCategory('cat_burger_extras_25', 'Burger Extras', 35);
+        const catClub = await ensureCategory('cat_clubsandwich_40', 'Club Sandwiches & Sandwiches', 40, ['Club Sandwich / ክለብ ሳንድዊች']);
+        const catWraps = await ensureCategory('cat_wrap_50', 'Wraps', 50, ['Wrap / ራፕ']);
+        const catChicken = await ensureCategory('cat_chicken_60', 'Chicken', 60, ['Chicken / ዶሮ']);
+        const catSalads = await ensureCategory('cat_salad_70', 'Salads', 70, ['Salad / ሰላጣ']);
+        const catPasta = await ensureCategory('cat_pasta_80', 'Pasta', 80, ['Pasta / ፓስታ']);
+        const catJuices = await ensureCategory('cat_juices_110', 'Fresh Juices & Fruit Bowls', 90, ['Juices / ጁስ']);
+        const catShakes = await ensureCategory('cat_shakes_120', 'Shakes', 100, ['Shakes / ሼክ']);
+        const catMojitos = await ensureCategory('cat_mojito_90', 'Mojitos', 110, ['Mojito / ሞሂቶ']);
+        const catSoftDrinks = await ensureCategory('cat_softdrinks_100', 'Soft Drinks & Water', 120, ['Soft Drinks / ለስላሳ መጠጦች']);
+        const catHotDrinks = await ensureCategory('cat_hotdrinks_130', 'Hot Drinks / ትኩስ መጠጦች', 130);
+        const catDesserts = await ensureCategory('cat_desserts_150', 'Desserts', 150, ['Desserts / ጣፋጮች']);
+        const catDessertsKg = await ensureCategory('cat_dessertskg_160', 'Desserts (Per Kg)', 160, ['Desserts / KG']);
+        const catTakeawayBox = await ensureCategory('cat_takeawaybox_170', 'Take Away Box', 170, ['Take away box / የመውሰጃ ሳጥን', 'Take away box']);
+        const emptyPlaceholders = await this.prisma.category.findMany({
+            where: {
+                name: { in: ['new', 'Add-ons'], mode: 'insensitive' },
+                isActive: true,
+            },
+            include: { _count: { select: { menuItems: { where: { isAvailable: true } } } } },
+        });
+        for (const ph of emptyPlaceholders) {
+            if (ph._count.menuItems === 0) {
+                await this.prisma.category.update({ where: { id: ph.id }, data: { isActive: false } });
+            }
+        }
+        const menuItemsToEnsure = [
+            { name: 'Special Egg Sandwich / ስፔሻል እንቁላል ሳንድዊች', price: 550, categoryId: catBreakfast.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Mango Shake / ማንጎ ሼክ', price: 440, categoryId: catShakes.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Machine Coffee / የማሽን ቡና', price: 100, categoryId: catHotDrinks.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Falafel Wrap / ፈላፍል ራፕ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Falafel with Fries / ፈላፍል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Sambusa with Fries / ሳንቡሳ በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Spring Roll with Fries / ስፕሪንግ ሮል በችብስ', price: 500, categoryId: catFasting.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Fasting Salad — Avocado Salad / አቮካዶ ሳላድ', price: 700, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
+            { name: 'Fasting Salad — Special Salad / ስፔሻል ሳላድ', price: 900, categoryId: catFasting.id, prepSection: 'COLD_KITCHEN' },
+            { name: 'Boiled Egg (Pizza Extra) / የተቀቀለ እንቁላል', price: 60, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Chili (Pizza Extra) / ቃሪያ', price: 60, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Mozzarella Cheese (Pizza Extra) / ሞዛሬላ ቺዝ', price: 180, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Tuna (Pizza Extra) / ቱና', price: 180, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Chicken (Pizza Extra) / ዶሮ', price: 300, categoryId: catPizzaExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Fried Egg (Burger Extra) / የተጠበሰ እንቁላል', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Ketchup (Burger Extra) / ካቻፕ', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Mayonnaise (Burger Extra) / ማዮኔዝ', price: 80, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Sliced Cheese (Burger Extra) / ስላይስ ቺዝ', price: 60, categoryId: catBurgerExtras.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Orange Juice / የብርቱካን ጁስ', price: 400, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Fruit Salad Bowl (Fruit Punch) / የፍራፍሬ ሳላድ', price: 500, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Protein Juice / ፕሮቲን ጁስ', price: 600, categoryId: catJuices.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Soft Drink / ለስላሳ መጠጥ', price: 90, categoryId: catSoftDrinks.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Aluminum Foil / አሉሚኒየም ፎይል', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Juice Box / የጁስ ሳጥን', price: 30, categoryId: catTakeawayBox.id, prepSection: 'BAR_COFFEE' },
+            { name: 'Burger Box / የበርገር ሳጥን', price: 40, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+            { name: 'Pizza Box / የፒዛ ሳጥን', price: 60, categoryId: catTakeawayBox.id, prepSection: 'HOT_KITCHEN' },
+        ];
+        for (const m of menuItemsToEnsure) {
+            try {
+                if (!m.categoryId)
+                    continue;
+                const baseEn = m.name.split('/')[0].trim();
+                const exists = await this.prisma.menuItem.findFirst({
+                    where: {
+                        OR: [
+                            { name: { equals: m.name, mode: 'insensitive' } },
+                            { name: { equals: baseEn, mode: 'insensitive' } },
+                            { name: { startsWith: `${baseEn} /`, mode: 'insensitive' } },
+                        ],
+                    },
+                });
+                if (!exists) {
+                    await this.prisma.menuItem.create({
+                        data: {
+                            name: m.name,
+                            price: m.price,
+                            categoryId: m.categoryId,
+                            prepSection: m.prepSection,
+                            isAvailable: true,
+                        },
+                    });
+                }
+            }
+            catch (e) {
+                console.error(`Menu item sync warning (${m.name}):`, e?.message || e);
+            }
+        }
+        const typoFixes = [
+            ['chipse', 'Potatoes (Chips) / ድንች (ችብስ)'],
+            ['dench', 'Potatoes (Chips) / ድንች (ችብስ)'],
+            ['dinich', 'Potatoes (Chips) / ድንች (ችብስ)'],
+            ['kachap', 'Ketchup / ካቻፕ'],
+            ['vanlial', 'Vanilla Extract / ቫኒላ'],
+            ['shenkurt', 'Red Onions / ቀይ ሽንኩርት'],
+            ['timatim', 'Plum Tomatoes (Fresh) / ቲማቲም'],
+            ['qariya', 'Green Chili / ቃሪያ'],
+            ['chawu', 'Sea Salt / ጨው'],
+            ['kerfa', 'Cinnamon / ቀረፋ'],
+            ['duket', 'High-Grade Pizza Flour / ዱቄት'],
+            ['enkulal', 'Eggs / እንቁላል'],
+            ['vinto', 'Vimto Syrup / ቪምቶ'],
+            ['habhab', 'Watermelon / ሀብሀብ'],
+            ['ananas', 'Pineapple / አናናስ'],
+        ];
+        for (const [typo, fixedName] of typoFixes) {
+            const wrong = await this.prisma.ingredient.findFirst({
+                where: { name: { equals: typo, mode: 'insensitive' } },
+            });
+            if (wrong) {
+                const alreadyRight = await this.prisma.ingredient.findFirst({
+                    where: { name: { equals: fixedName, mode: 'insensitive' } },
+                });
+                if (!alreadyRight) {
+                    await this.prisma.ingredient.update({
+                        where: { id: wrong.id },
+                        data: { name: fixedName },
+                    });
+                }
+            }
+        }
+        const stockItems = [
+            { name: 'Bakela (Broad Beans) / ባቄላ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Eggs / እንቁላል', category: 'Dairy', unit: 'pcs' },
+            { name: 'Black Pepper / ቁንዶ በርበሬ', category: 'Spices & Seasoning', unit: 'g' },
+            { name: 'Garlic / ነጭ ሽንኩርት', category: 'Produce', unit: 'g' },
+            { name: 'Green Chili / ቃሪያ', category: 'Produce', unit: 'g' },
+            { name: 'Cumin / ካሞን', category: 'Spices & Seasoning', unit: 'g' },
+            { name: 'Avocado / አቮካዶ', category: 'Produce', unit: 'g' },
+            { name: 'Peanuts / ለውዝ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Aja Bread / የአጃ ዳቦ', category: 'Bakery', unit: 'pcs' },
+            { name: 'Slice Bread / ስላይስ ዳቦ', category: 'Bakery', unit: 'pcs' },
+            { name: 'Mini Bread / ሚኒ ዳቦ', category: 'Bakery', unit: 'pcs' },
+            { name: 'Potatoes (Chips) / ድንች (ችብስ)', category: 'Produce', unit: 'g' },
+            { name: 'Mayonnaise / ማዮኔዝ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Ketchup / ካቻፕ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Sliced Cheese / ስላይስ ቺዝ', category: 'Dairy', unit: 'g' },
+            { name: 'Honey / ማር', category: 'Dry Goods & Grains', unit: 'ml' },
+            { name: 'Sugar / ስኳር', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Cinnamon / ቀረፋ', category: 'Spices & Seasoning', unit: 'g' },
+            { name: 'Vanilla Extract / ቫኒላ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Strawberry / እንጆሪ', category: 'Produce', unit: 'g' },
+            { name: 'Banana / ሙዝ', category: 'Produce', unit: 'pcs' },
+            { name: 'Chickpeas (Shumbra) / ሽንብራ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Lentils (Msr) / ምስር', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Canned Tuna / ቱና', category: 'Meat & Poultry', unit: 'pcs' },
+            { name: 'Chicken Leg / የዶሮ እግር', category: 'Meat & Poultry', unit: 'pcs' },
+            { name: 'Chicken Wings / የዶሮ ክንፍ', category: 'Meat & Poultry', unit: 'pcs' },
+            { name: 'Olives / ዘይቱን', category: 'Produce', unit: 'g' },
+            { name: 'Tomato Sauce / የቲማቲም ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'BBQ Sauce / ቢቢኪው ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Chili Sauce / ቺሊ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Honey Mustard Sauce / ሃኒ መስተርድ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Pesto Sauce / ፔስቶ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Creamy Alfredo Sauce / ክሪሚ ሶስ', category: 'Spices & Seasoning', unit: 'ml' },
+            { name: 'Lettuce / ሰላጣ ቅጠል', category: 'Produce', unit: 'g' },
+            { name: 'Carrot / ካሮት', category: 'Produce', unit: 'g' },
+            { name: 'Cucumber / ኪያር', category: 'Produce', unit: 'g' },
+            { name: 'Kidney Beans (Boleke) / ቦሎቄ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Sweet Corn (Beqolo) / በቆሎ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Ham / ሃም', category: 'Meat & Poultry', unit: 'g' },
+            { name: 'Papaya / ፓፓያ', category: 'Produce', unit: 'g' },
+            { name: 'Mango / ማንጎ', category: 'Produce', unit: 'g' },
+            { name: 'Watermelon / ሀብሀብ', category: 'Produce', unit: 'g' },
+            { name: 'Orange / ብርቱካን', category: 'Produce', unit: 'g' },
+            { name: 'Pineapple / አናናስ', category: 'Produce', unit: 'g' },
+            { name: 'Lemon / ሎሚ', category: 'Produce', unit: 'g' },
+            { name: 'Fresh Mint / ናና', category: 'Produce', unit: 'g' },
+            { name: 'Ginger / ዝንጅብል', category: 'Produce', unit: 'g' },
+            { name: 'Flaxseed (Telba) / ተልባ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Dates (Temer) / ተምር', category: 'Dry Goods & Grains', unit: 'pcs' },
+            { name: 'Peanut Butter (Lewz Kibe) / የለውዝ ቅቤ', category: 'Dry Goods & Grains', unit: 'g' },
+            { name: 'Vimto Syrup / ቪምቶ', category: 'Beverage & Syrups', unit: 'ml' },
+            { name: 'Ice Cubes / በረዶ', category: 'Beverage & Syrups', unit: 'g' },
+            { name: 'Ambo Mineral Water / አምቦ ውሃ', category: 'Beverage & Syrups', unit: 'pcs' },
+            { name: 'Aluminum Foil / አሉሚኒየም ፎይል', category: 'Packaging & Supplies', unit: 'pcs' },
+            { name: 'Takeaway Juice Box / የጁስ ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+            { name: 'Takeaway Burger Box / የበርገር ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+            { name: 'Takeaway Pizza Box / የፒዛ ሳጥን', category: 'Packaging & Supplies', unit: 'pcs' },
+        ];
+        let idx = 0;
+        for (const s of stockItems) {
+            idx++;
+            const baseEn = s.name.split('/')[0].split('(')[0].trim();
+            const exists = await this.prisma.ingredient.findFirst({
+                where: {
+                    OR: [
+                        { name: { equals: s.name, mode: 'insensitive' } },
+                        { name: { startsWith: baseEn, mode: 'insensitive' } },
+                    ],
+                },
+            });
+            if (!exists) {
+                const u = unitBySymbol(s.unit);
+                const skuBase = baseEn.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 14);
+                const sku = `ING-${skuBase}-${Date.now().toString().slice(-4)}-${idx}`;
+                const created = await this.prisma.ingredient.create({
+                    data: {
+                        name: s.name,
+                        sku,
+                        category: s.category,
+                        baseUnitId: u.id,
+                        currentCostPerBaseUnit: 0,
+                        reorderThresholdMain: s.unit === 'pcs' ? 20 : 1000,
+                        reorderThresholdKitchen: s.unit === 'pcs' ? 5 : 200,
+                        isActive: true,
+                    },
+                });
+                if (mainStore) {
+                    await this.prisma.inventoryBalance.create({
+                        data: { locationId: mainStore.id, ingredientId: created.id, quantity: 0 },
+                    });
+                }
+                if (kitchenStore) {
+                    await this.prisma.inventoryBalance.create({
+                        data: { locationId: kitchenStore.id, ingredientId: created.id, quantity: 0 },
+                    });
+                }
+            }
+        }
+        const [allIngs, existingMetaMap] = await Promise.all([
+            this.prisma.ingredient.findMany({ where: { isActive: true }, include: { baseUnit: true } }),
+            this.getIngredientMetaMap(),
+        ]);
+        const nonCountablePrefixes = [
+            'black pepper', 'garlic', 'green chili', 'cumin', 'sea salt', 'extra virgin olive oil',
+            'mayonnaise', 'ketchup', 'tomato sauce', 'bbq sauce', 'chili sauce', 'honey mustard',
+            'pesto sauce', 'creamy alfredo', 'honey', 'sugar', 'cinnamon', 'vanilla',
+            'lettuce', 'carrot', 'cucumber', 'olives', 'avocado', 'peanuts', 'red onions',
+            'plum tomatoes', 'papaya', 'mango', 'watermelon', 'orange', 'pineapple',
+            'lemon', 'fresh mint', 'ginger', 'flaxseed', 'peanut butter', 'vimto', 'ice cubes', 'lentils',
+        ];
+        const sysUserId = await this.resolveSystemUserId();
+        for (const ing of allIngs) {
+            if (existingMetaMap.has(ing.id))
+                continue;
+            const lower = ing.name.toLowerCase();
+            if (nonCountablePrefixes.some((p) => lower.includes(p))) {
+                await this.setIngredientMeta(ing.id, { isCountable: false, manualLowStockFlag: false }, sysUserId);
+            }
+        }
+        const findIng = (kw) => {
+            const aliases = {
+                'premium minced beef': ['premium minced beef', 'fresh ground beef', 'ground beef', 'beef'],
+                'plum tomatoes': ['plum tomatoes', 'fresh plum tomatoes', 'tomato'],
+                'pizza flour': ['pizza flour', 'high-grade pizza flour', 'flour', 'duket'],
+                'whole fresh milk': ['whole fresh milk', 'fresh milk', 'milk'],
+                'arabica coffee': ['arabica coffee', 'coffee beans', 'coffee'],
+                'brioche burger buns': ['brioche burger buns', 'burger buns', 'burger bun'],
+                'extra virgin olive oil': ['extra virgin olive oil', 'olive oil'],
+            };
+            const kws = aliases[kw.toLowerCase()] || [kw.toLowerCase()];
+            for (const k of kws) {
+                const hit = allIngs.find((i) => i.name.toLowerCase().includes(k));
+                if (hit)
+                    return hit;
+            }
+            return undefined;
+        };
+        const recipeSpecs = [
+            { dish: 'Foul Special', items: [['Bakela', 150], ['Eggs', 1], ['Black Pepper', 1], ['Garlic', 1], ['Green Chili', 1], ['Red Onions', 1], ['Plum Tomatoes', 1], ['Cumin', 1], ['Olive Oil', 1], ['Avocado', 1]] },
+            { dish: 'Foul', items: [['Bakela', 150], ['Black Pepper', 1], ['Garlic', 1], ['Green Chili', 1], ['Red Onions', 1], ['Plum Tomatoes', 1], ['Cumin', 1], ['Olive Oil', 1], ['Avocado', 1], ['Peanuts', 1]] },
+            { dish: 'Scrambled Egg with Meat', items: [['Eggs', 1], ['Premium Minced Beef', 40], ['Aja Bread', 2], ['Red Onions', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Olive Oil', 1]] },
+            { dish: 'Scrambled Egg', items: [['Eggs', 3], ['Aja Bread', 2], ['Olive Oil', 1]] },
+            { dish: 'Special Egg Sandwich', items: [['Eggs', 2], ['Aja Bread', 1], ['Potatoes', 100], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Mayonnaise', 1], ['Ketchup', 1]] },
+            { dish: 'Egg Sandwich', items: [['Eggs', 2], ['Aja Bread', 1], ['Potatoes', 100], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Mayonnaise', 1], ['Ketchup', 1]] },
+            { dish: 'Special Omelet', items: [['Premium Minced Beef', 40], ['Sliced Cheese', 30], ['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+            { dish: 'Omelet with Cheese', items: [['Sliced Cheese', 30], ['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+            { dish: 'Omelet', items: [['Eggs', 2], ['Slice Bread', 3], ['Sea Salt', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Ketchup', 1]] },
+            { dish: 'Chechebsa with Egg', items: [['Eggs', 1], ['Pizza Flour', 150], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+            { dish: 'Chechebsa with Honey', items: [['Pizza Flour', 150], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+            { dish: 'Fetira with Egg', items: [['Eggs', 2], ['Pizza Flour', 300], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+            { dish: 'Fetira with Honey', items: [['Pizza Flour', 300], ['Cinnamon', 1], ['Sea Salt', 1], ['Sugar', 1], ['Honey', 1]] },
+            { dish: 'Avocado Toast', items: [['Slice Bread', 4], ['Avocado', 1], ['Green Chili', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Black Pepper', 1]] },
+            { dish: 'Beef & Cheese Sandwich', items: [['Aja Bread', 1], ['Premium Minced Beef', 50], ['Sliced Cheese', 50], ['Potatoes', 100], ['Mayonnaise', 1], ['Ketchup', 1]] },
+            { dish: 'French Toast', items: [['Whole Fresh Milk', 60], ['Eggs', 2], ['Slice Bread', 4], ['Vanilla', 1], ['Honey', 1], ['Strawberry', 1], ['Banana', 1]] },
+            { dish: 'Pancake', items: [['Whole Fresh Milk', 60], ['Eggs', 2], ['Strawberry', 2], ['Banana', 1], ['Pizza Flour', 25], ['Vanilla', 1], ['Honey', 1]] },
+            { dish: 'Falafel Wrap', items: [['Chickpeas', 120], ['Pizza Flour', 150], ['Potatoes', 100]] },
+            { dish: 'Falafel with Fries', items: [['Chickpeas', 120], ['Potatoes', 150]] },
+            { dish: 'Sambusa with Fries', items: [['Potatoes', 150], ['Lentils', 1], ['Pizza Flour', 100]] },
+            { dish: 'Spring Roll with Fries', items: [['Potatoes', 150]] },
+            { dish: 'House Special Pizza', items: [['Chicken Breast', 30], ['Eggs', 1], ['Premium Minced Beef', 65], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olives', 1]] },
+            { dish: 'Tuna Pizza', items: [['Canned Tuna', 0.5], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+            { dish: 'Chicken Pizza', items: [['Chicken Breast', 60], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+            { dish: 'Meat Pizza', items: [['Premium Minced Beef', 60], ['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+            { dish: 'Pizza Margherita', items: [['Mozzarella Cheese', 160], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+            { dish: 'Fasting Special Pizza', items: [['Canned Tuna', 0.5], ['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olives', 1]] },
+            { dish: 'Fasting Tuna Pizza', items: [['Canned Tuna', 1], ['Pizza Flour', 300], ['Tomato Sauce', 1]] },
+            { dish: 'Fasting Vegetable Pizza', items: [['Pizza Flour', 300], ['Tomato Sauce', 1], ['Olive Oil', 1]] },
+            { dish: 'Nitsuh Special Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Eggs', 1], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1], ['Plum Tomatoes', 1], ['Red Onions', 1], ['Lettuce', 1]] },
+            { dish: 'Texas Style BBQ Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['BBQ Sauce', 1], ['Mayonnaise', 1]] },
+            { dish: 'Spicy Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Chili Sauce', 1], ['Mayonnaise', 1]] },
+            { dish: 'Junky Burger', items: [['Premium Minced Beef', 300], ['Sliced Cheese', 75], ['Eggs', 2], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Double Beef Burger', items: [['Premium Minced Beef', 200], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Double Cheese Burger', items: [['Premium Minced Beef', 200], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100]] },
+            { dish: 'Cheese Burger', items: [['Premium Minced Beef', 100], ['Sliced Cheese', 25], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Beef Burger', items: [['Premium Minced Beef', 100], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Special Chicken Burger', items: [['Chicken Breast', 220], ['Sliced Cheese', 50], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Honey Mustard', 1], ['Mayonnaise', 1]] },
+            { dish: 'Chicken Burger', items: [['Chicken Breast', 110], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Honey Mustard', 1], ['Mayonnaise', 1]] },
+            { dish: 'Fasting Burger', items: [['Chickpeas', 110], ['Brioche Burger Buns', 1], ['Potatoes', 100], ['Ketchup', 1]] },
+            { dish: 'Slider Burger', items: [['Mini Bread', 3], ['Sliced Cheese', 13], ['Premium Minced Beef', 150], ['Ham', 13], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Special Club Sandwich', items: [['Premium Minced Beef', 40], ['Chicken Breast', 30], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Chicken Club Sandwich', items: [['Chicken Breast', 60], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Tuna Club Sandwich', items: [['Canned Tuna', 1], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Beef Club Sandwich', items: [['Premium Minced Beef', 80], ['Eggs', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Fasting Tuna Club Sandwich', items: [['Canned Tuna', 1], ['Slice Bread', 6], ['Potatoes', 100], ['Ketchup', 1]] },
+            { dish: 'Chicken Sandwich', items: [['Chicken Breast', 120], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Steak Sandwich', items: [['Premium Minced Beef', 80], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Tuna Sandwich', items: [['Canned Tuna', 1], ['Sliced Cheese', 50], ['Aja Bread', 1], ['Potatoes', 100], ['Mayonnaise', 1]] },
+            { dish: 'Avocado Sandwich', items: [['Aja Bread', 1], ['Potatoes', 100], ['Avocado', 1], ['Ketchup', 1]] },
+            { dish: 'Special Wrap', items: [['Premium Minced Beef', 40], ['Chicken Breast', 40], ['Eggs', 1], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+            { dish: 'Chicken Wrap', items: [['Chicken Breast', 80], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+            { dish: 'Tuna Wrap', items: [['Canned Tuna', 1], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+            { dish: 'Beef Wrap', items: [['Premium Minced Beef', 80], ['Sliced Cheese', 50], ['Pizza Flour', 150], ['Potatoes', 100]] },
+            { dish: 'Fasting Tuna Wrap', items: [['Canned Tuna', 1], ['Pizza Flour', 150], ['Potatoes', 100], ['Ketchup', 1]] },
+            { dish: 'Fasting Vegetable Wrap', items: [['Pizza Flour', 150], ['Potatoes', 100], ['Ketchup', 1]] },
+            { dish: 'Chicken Nuggets', items: [['Chicken Breast', 200], ['Potatoes', 100], ['Eggs', 1], ['Pizza Flour', 200]] },
+            { dish: 'Crispy Chicken Strips', items: [['Chicken Breast', 150], ['Eggs', 1], ['Potatoes', 100]] },
+            { dish: 'Crispy Fried Chicken Leg (2 pcs)', items: [['Chicken Leg', 2], ['Eggs', 1], ['Potatoes', 100]] },
+            { dish: 'Crispy Fried Chicken Leg (1 pc)', items: [['Chicken Leg', 1], ['Eggs', 1], ['Potatoes', 100]] },
+            { dish: 'Chicken Leg with Honey BBQ Sauce', items: [['Chicken Leg', 1], ['Eggs', 1], ['Potatoes', 100], ['BBQ Sauce', 1]] },
+            { dish: 'Chicken Wings with Honey BBQ Sauce', items: [['Chicken Wings', 2], ['Eggs', 1], ['Potatoes', 100], ['BBQ Sauce', 1]] },
+            { dish: 'Chicken Wings', items: [['Chicken Wings', 2], ['Potatoes', 100]] },
+            { dish: 'Chicken Special Combo', items: [['Chicken Leg', 1], ['Chicken Wings', 1], ['Chicken Breast', 75], ['Eggs', 1], ['Potatoes', 100]] },
+            { dish: 'Special Salad', items: [['Chicken Breast', 80], ['Canned Tuna', 0.25], ['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2]] },
+            { dish: 'Fasting Special Salad', items: [['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2], ['Avocado', 1]] },
+            { dish: 'Tuna Salad', items: [['Canned Tuna', 0.5], ['Aja Bread', 2]] },
+            { dish: 'Chicken Salad', items: [['Chicken Breast', 80], ['Aja Bread', 2]] },
+            { dish: 'Avocado Salad', items: [['Aja Bread', 2], ['Avocado', 1]] },
+            { dish: 'Normal Salad', items: [['Aja Bread', 2], ['Kidney Beans', 50]] },
+            { dish: 'Tomato Pasta with Meat', items: [['Pasta', 120], ['Premium Minced Beef', 40], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+            { dish: 'Tomato Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+            { dish: 'Veggie Pasta', items: [['Pasta', 120], ['Aja Bread', 2]] },
+            { dish: 'Tuna Pasta', items: [['Pasta', 120], ['Canned Tuna', 0.5], ['Aja Bread', 2], ['Tomato Sauce', 1]] },
+            { dish: 'Arrabbiata Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1], ['Chili Sauce', 1]] },
+            { dish: 'Arabiyata Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Tomato Sauce', 1], ['Chili Sauce', 1]] },
+            { dish: 'Alfredo Pasta with Chicken', items: [['Pasta', 120], ['Chicken Breast', 40], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
+            { dish: 'Alfredo Pasta', items: [['Pasta', 120], ['Pizza Flour', 5], ['Aja Bread', 2], ['Creamy Alfredo', 1]] },
+            { dish: 'Pesto Pasta', items: [['Pasta', 120], ['Aja Bread', 2], ['Pesto Sauce', 1]] },
+            { dish: 'Fasting Salad — Avocado Salad', items: [['Aja Bread', 2], ['Avocado', 1], ['Lettuce', 1], ['Plum Tomatoes', 1]] },
+            { dish: 'Fasting Salad — Special Salad', items: [['Kidney Beans', 50], ['Chickpeas', 30], ['Sweet Corn', 30], ['Aja Bread', 2], ['Avocado', 1]] },
+            { dish: 'Avocado Juice', items: [['Avocado', 1]] },
+            { dish: 'Papaya Juice', items: [['Papaya', 1]] },
+            { dish: 'Mango Juice', items: [['Mango', 1]] },
+            { dish: 'Strawberry Juice', items: [['Strawberry', 1]] },
+            { dish: 'Watermelon Juice', items: [['Watermelon', 1]] },
+            { dish: 'Orange Juice', items: [['Orange', 1]] },
+            { dish: 'Pineapple Juice', items: [['Pineapple', 1]] },
+            { dish: 'Lemon Mint Juice', items: [['Lemon', 1], ['Fresh Mint', 1]] },
+            { dish: 'Special Juice', items: [['Strawberry', 1], ['Vimto', 1], ['Avocado', 1], ['Papaya', 1], ['Banana', 1]] },
+            { dish: 'Fruit Salad Bowl', items: [['Pineapple', 1], ['Strawberry', 1], ['Banana', 1], ['Papaya', 1], ['Avocado', 1], ['Watermelon', 1], ['Vimto', 1]] },
+            { dish: 'Banana Shake', items: [['Banana', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Strawberry Shake', items: [['Strawberry', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Avocado Shake', items: [['Avocado', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Mango Shake', items: [['Mango', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Mocha Shake', items: [['Arabica Coffee', 10], ['Whole Fresh Milk', 150]] },
+            { dish: 'Flaxseed Shake', items: [['Flaxseed', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Classic Mojito', items: [['Lemon', 1], ['Fresh Mint', 1], ['Pineapple', 1], ['Cinnamon', 1], ['Honey', 1], ['Ice Cubes', 1]] },
+            { dish: 'Lemon Mint Mojito', items: [['Lemon', 1], ['Fresh Mint', 1], ['Honey', 1], ['Ice Cubes', 1]] },
+            { dish: 'Pineapple Mojito', items: [['Pineapple', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+            { dish: 'Watermelon Mojito', items: [['Watermelon', 1], ['Honey', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+            { dish: 'Strawberry Mojito', items: [['Strawberry', 1], ['Honey', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+            { dish: 'Ginger Mojito', items: [['Ginger', 1], ['Sugar', 1], ['Lemon', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+            { dish: 'Cinnamon Mojito', items: [['Cinnamon', 1], ['Lemon', 1], ['Sugar', 1], ['Fresh Mint', 1], ['Ice Cubes', 1]] },
+            { dish: 'Protein Shake', items: [['Dates', 3], ['Flaxseed', 1], ['Peanut Butter', 1], ['Whole Fresh Milk', 150]] },
+            { dish: 'Aluminum Foil', items: [['Aluminum Foil', 1]] },
+            { dish: 'Juice Box', items: [['Takeaway Juice Box', 1]] },
+            { dish: 'Burger Box', items: [['Takeaway Burger Box', 1]] },
+            { dish: 'Pizza Box', items: [['Takeaway Pizza Box', 1]] },
+        ];
+        const menuItemsAll = await this.prisma.menuItem.findMany({
+            where: { isAvailable: true },
+            include: { recipe: true },
+        });
+        for (const spec of recipeSpecs) {
+            try {
+                const key = spec.dish.toLowerCase();
+                const mItem = menuItemsAll.find((m) => m.name.toLowerCase().startsWith(key)) ||
+                    menuItemsAll.find((m) => m.name.toLowerCase().includes(key));
+                if (!mItem || mItem.recipe)
+                    continue;
+                const resolvedLines = [];
+                const seenIngIds = new Set();
+                for (const [kw, qty] of spec.items) {
+                    const ing = findIng(kw);
+                    if (!ing || seenIngIds.has(ing.id))
+                        continue;
+                    seenIngIds.add(ing.id);
+                    resolvedLines.push({ ingredientId: ing.id, quantity: qty, unitId: ing.baseUnitId });
+                }
+                if (resolvedLines.length === 0)
+                    continue;
+                await this.prisma.recipe.create({
+                    data: {
+                        menuItemId: mItem.id,
+                        yieldPortions: 1,
+                        ingredients: { create: resolvedLines },
+                    },
+                });
+            }
+            catch (err) {
+                console.error(`Recipe sync warning for "${spec.dish}":`, err?.message || err);
+            }
+        }
     }
     async getStockBalances(locationType) {
         const locations = await this.prisma.inventoryLocation.findMany({
             where: locationType ? { type: locationType } : {},
             include: {
                 balances: {
+                    where: { ingredient: { isActive: true } },
                     include: {
                         ingredient: {
                             include: { baseUnit: true },
@@ -37,9 +491,51 @@ let InventoryService = class InventoryService {
         });
         return locations;
     }
+    async checkAndEmitLowStockAlert(ingredientId, locationType) {
+        const balance = await this.prisma.inventoryBalance.findFirst({
+            where: {
+                ingredientId,
+                location: { type: locationType },
+            },
+            include: {
+                location: true,
+                ingredient: { include: { baseUnit: true } },
+            },
+        });
+        if (!balance)
+            return;
+        const threshold = locationType === shared_types_1.LocationType.MAIN_STORE
+            ? Number(balance.ingredient.reorderThresholdMain)
+            : Number(balance.ingredient.reorderThresholdKitchen);
+        const currentQty = Number(balance.quantity);
+        if (threshold > 0 && currentQty <= threshold) {
+            this.eventsGateway.broadcastStockAlert({
+                ingredientId: balance.ingredientId,
+                itemName: balance.ingredient.name,
+                currentStock: currentQty,
+                minThreshold: threshold,
+                unit: balance.ingredient.baseUnit?.symbol || '',
+                locationName: balance.location.name,
+            });
+            const roles = locationType === shared_types_1.LocationType.KITCHEN_STORE
+                ? ['OWNER', 'MANAGER', 'HEAD_CHEF']
+                : ['OWNER', 'MANAGER'];
+            await this.notificationsService.notifyRoles({
+                type: 'STOCK_ALERT',
+                title: 'Low Stock Warning!',
+                message: `${balance.ingredient.name} (${balance.location.name}) has reached low threshold (${currentQty} ${balance.ingredient.baseUnit?.symbol || ''} remaining).`,
+                url: '/inventory#low_stock',
+                targetRoles: roles,
+                dedupKey: `LOW-STOCK-${balance.ingredientId}-${locationType}`,
+            });
+        }
+    }
     async getLowStockAlerts(locationType) {
         const balances = await this.prisma.inventoryBalance.findMany({
-            where: locationType ? { location: { type: locationType } } : {},
+            where: {
+                ingredient: { isActive: true },
+                ...(locationType ? { location: { type: locationType } } : {}),
+            },
             include: {
                 location: true,
                 ingredient: { include: { baseUnit: true } },
@@ -54,6 +550,375 @@ let InventoryService = class InventoryService {
                 return currentQty <= Number(b.ingredient.reorderThresholdKitchen);
             }
         });
+    }
+    async getStockCategories() {
+        const [ingredients, categoryLogs] = await Promise.all([
+            this.prisma.ingredient.findMany({
+                where: { isActive: true },
+                select: { category: true },
+            }),
+            this.prisma.auditLog.findMany({
+                where: { entityName: 'STOCK_CATEGORY' },
+                orderBy: { createdAt: 'asc' },
+            }),
+        ]);
+        const counts = new Map();
+        for (const ing of ingredients) {
+            const cat = (ing.category || 'General').trim() || 'General';
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        }
+        const managed = new Map();
+        for (const log of categoryLogs) {
+            const val = log.newValue || {};
+            const name = String(val.name || log.entityId || '').trim();
+            if (!name)
+                continue;
+            managed.set(name, log.action === 'DELETED' ? 'DELETED' : 'ACTIVE');
+        }
+        const allNames = new Set(['General']);
+        for (const name of counts.keys()) {
+            if (managed.get(name) !== 'DELETED')
+                allNames.add(name);
+        }
+        for (const [name, state] of managed.entries()) {
+            if (state === 'ACTIVE')
+                allNames.add(name);
+        }
+        return Array.from(allNames)
+            .sort((a, b) => a.localeCompare(b))
+            .map((name) => ({ name, count: counts.get(name) || 0 }));
+    }
+    async resolveSystemUserId(userId) {
+        if (userId) {
+            const u = await this.prisma.user.findUnique({ where: { id: userId } });
+            if (u)
+                return u.id;
+        }
+        const fallback = await this.prisma.user.findFirst({ where: { isActive: true } });
+        return fallback?.id || userId || 'system';
+    }
+    async createStockCategory(name, userId) {
+        const trimmed = (name || '').trim();
+        if (!trimmed)
+            throw new common_1.BadRequestException('Category name is required');
+        const resolvedUserId = await this.resolveSystemUserId(userId);
+        await this.prisma.auditLog.create({
+            data: {
+                userId: resolvedUserId,
+                action: 'ACTIVE',
+                entityName: 'STOCK_CATEGORY',
+                entityId: trimmed,
+                reason: `Created stock category "${trimmed}"`,
+                newValue: { name: trimmed },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { name: trimmed };
+    }
+    async renameStockCategory(oldName, newName, userId) {
+        const from = (oldName || '').trim();
+        const to = (newName || '').trim();
+        if (!from || !to)
+            throw new common_1.BadRequestException('Both old and new category names are required');
+        if (from === to)
+            return { oldName: from, newName: to };
+        const resolvedUserId = await this.resolveSystemUserId(userId);
+        await this.prisma.$transaction(async (tx) => {
+            await tx.ingredient.updateMany({
+                where: { category: from },
+                data: { category: to },
+            });
+            await tx.auditLog.create({
+                data: {
+                    userId: resolvedUserId,
+                    action: 'DELETED',
+                    entityName: 'STOCK_CATEGORY',
+                    entityId: from,
+                    reason: `Renamed stock category "${from}" to "${to}"`,
+                    newValue: { name: from },
+                },
+            });
+            await tx.auditLog.create({
+                data: {
+                    userId: resolvedUserId,
+                    action: 'ACTIVE',
+                    entityName: 'STOCK_CATEGORY',
+                    entityId: to,
+                    reason: `Renamed stock category "${from}" to "${to}"`,
+                    newValue: { name: to },
+                },
+            });
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { oldName: from, newName: to };
+    }
+    async deleteStockCategory(name, userId) {
+        const target = (name || '').trim();
+        if (!target)
+            throw new common_1.BadRequestException('Category name is required');
+        if (target.toLowerCase() === 'general') {
+            throw new common_1.BadRequestException('The default "General" category cannot be deleted');
+        }
+        const resolvedUserId = await this.resolveSystemUserId(userId);
+        await this.prisma.$transaction(async (tx) => {
+            await tx.ingredient.updateMany({
+                where: { category: target },
+                data: { category: 'General' },
+            });
+            await tx.auditLog.create({
+                data: {
+                    userId: resolvedUserId,
+                    action: 'DELETED',
+                    entityName: 'STOCK_CATEGORY',
+                    entityId: target,
+                    reason: `Deleted stock category "${target}" (items moved to General)`,
+                    newValue: { name: target },
+                },
+            });
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { deleted: target };
+    }
+    async getIngredientMetaMap() {
+        const logs = await this.prisma.auditLog.findMany({
+            where: { entityName: 'INGREDIENT_META' },
+            orderBy: { createdAt: 'asc' },
+        });
+        const map = new Map();
+        for (const log of logs) {
+            const val = log.newValue || {};
+            map.set(log.entityId, {
+                isCountable: val.isCountable !== false,
+                manualLowStockFlag: Boolean(val.manualLowStockFlag),
+                lastGivenAt: val.lastGivenAt,
+                lastGivenQty: val.lastGivenQty !== undefined ? Number(val.lastGivenQty) : undefined,
+            });
+        }
+        return map;
+    }
+    async setIngredientMeta(ingredientId, patch, userId) {
+        const metaMap = await this.getIngredientMetaMap();
+        const prev = metaMap.get(ingredientId) || { isCountable: true, manualLowStockFlag: false };
+        const next = { ...prev, ...patch };
+        const resolvedUserId = await this.resolveSystemUserId(userId);
+        await this.prisma.auditLog.create({
+            data: {
+                userId: resolvedUserId,
+                action: 'META_UPDATED',
+                entityName: 'INGREDIENT_META',
+                entityId: ingredientId,
+                reason: 'Updated ingredient tracking metadata',
+                newValue: next,
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return next;
+    }
+    async flagIngredientLowStock(ingredientId, userId) {
+        const ingredient = await this.prisma.ingredient.findUnique({
+            where: { id: ingredientId },
+            include: { baseUnit: true },
+        });
+        if (!ingredient)
+            throw new common_1.NotFoundException('Ingredient not found');
+        const next = await this.setIngredientMeta(ingredientId, { manualLowStockFlag: true }, userId);
+        this.eventsGateway.broadcastStockAlert({
+            ingredientId: ingredient.id,
+            itemName: ingredient.name,
+            currentStock: '1 day left',
+            minThreshold: 'Manual Kitchen Flag',
+            unit: ingredient.baseUnit?.symbol || '',
+            locationName: 'Kitchen Store',
+        });
+        await this.notificationsService.notifyRoles({
+            type: 'STOCK_ALERT',
+            title: 'Kitchen Low Stock Flag (1 Day Left)',
+            message: `${ingredient.name} flagged as 1 Day Left by Kitchen and needs purchase.`,
+            url: '/inventory#low_stock',
+            targetRoles: ['OWNER', 'MANAGER'],
+            excludeUserId: userId,
+            dedupKey: `FLAG-1DAY-${ingredient.id}-${Date.now()}`,
+        });
+        return next;
+    }
+    async giveNonCountableToKitchen(ingredientId, quantity, userId, notes) {
+        const qty = Number(quantity);
+        if (!Number.isFinite(qty) || qty <= 0) {
+            throw new common_1.BadRequestException('Quantity given to kitchen must be greater than zero');
+        }
+        const ingredient = await this.prisma.ingredient.findUnique({
+            where: { id: ingredientId },
+            include: { baseUnit: true },
+        });
+        if (!ingredient)
+            throw new common_1.NotFoundException('Ingredient not found');
+        const resolvedUserId = await this.resolveSystemUserId(userId);
+        const nowIso = new Date().toISOString();
+        const next = await this.setIngredientMeta(ingredientId, { isCountable: false, manualLowStockFlag: false, lastGivenAt: nowIso, lastGivenQty: qty }, resolvedUserId);
+        const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+            where: { type: shared_types_1.LocationType.KITCHEN_STORE },
+        });
+        if (kitchenStore) {
+            await this.prisma.inventoryTransaction.create({
+                data: {
+                    transactionType: shared_types_1.InventoryTransactionType.TRANSFER_RECEIVE,
+                    destLocationId: kitchenStore.id,
+                    ingredientId,
+                    quantity: qty,
+                    unitCost: ingredient.currentCostPerBaseUnit,
+                    totalCost: new client_1.Prisma.Decimal(qty).mul(ingredient.currentCostPerBaseUnit),
+                    reason: notes?.trim()
+                        ? `Non-countable issued to Kitchen: ${notes.trim()}`
+                        : `Non-countable issued to Kitchen (${qty} ${ingredient.baseUnit?.symbol || ''})`,
+                    userId: resolvedUserId,
+                },
+            });
+        }
+        this.eventsGateway.broadcastInventoryUpdated();
+        return next;
+    }
+    async createStockAddRequest(userId, items, notes) {
+        if (!Array.isArray(items) || items.length === 0) {
+            throw new common_1.BadRequestException('At least one stock item is required');
+        }
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        if (!user)
+            throw new common_1.NotFoundException('Submitting user not found');
+        const ingIds = items.map((i) => i.ingredientId);
+        const ings = await this.prisma.ingredient.findMany({
+            where: { id: { in: ingIds } },
+            include: { baseUnit: true },
+        });
+        const ingMap = new Map(ings.map((i) => [i.id, i]));
+        const enrichedItems = items.map((i) => {
+            const ing = ingMap.get(i.ingredientId);
+            return {
+                ingredientId: i.ingredientId,
+                ingredientName: ing?.name || 'Unknown',
+                unitSymbol: ing?.baseUnit?.symbol || '',
+                quantity: Number(i.quantity),
+                notes: i.notes || '',
+            };
+        });
+        const log = await this.prisma.auditLog.create({
+            data: {
+                userId: user.id,
+                action: 'PENDING',
+                entityName: 'STOCK_ADD_REQUEST',
+                entityId: user.id,
+                reason: notes || 'Head Chef portioned stock classification',
+                newValue: {
+                    status: 'PENDING',
+                    requestedById: user.id,
+                    requestedByName: user.name,
+                    requestedByRole: user.role,
+                    notes: notes || '',
+                    items: enrichedItems,
+                },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        const summary = enrichedItems.map((i) => `+${i.quantity} ${i.unitSymbol} ${i.ingredientName}`).join(', ');
+        await this.notificationsService.notifyRoles({
+            type: 'CHEF_STOCK_REQUEST',
+            title: 'Chef Stock Addition Request',
+            message: `${user.name} requested ${summary} for confirmation.`,
+            url: '/inventory#catalog',
+            targetRoles: ['OWNER', 'MANAGER'],
+            excludeUserId: user.id,
+            dedupKey: `CHEF-REQ-${log.id}`,
+        });
+        return { id: log.id, status: 'PENDING', items: enrichedItems };
+    }
+    async getStockAddRequests() {
+        const logs = await this.prisma.auditLog.findMany({
+            where: { entityName: 'STOCK_ADD_REQUEST' },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+        });
+        return logs.map((log) => {
+            const val = log.newValue || {};
+            return {
+                id: log.id,
+                status: val.status || 'PENDING',
+                requestedById: val.requestedById || log.userId,
+                requestedByName: val.requestedByName || 'Head Chef',
+                requestedByRole: val.requestedByRole || 'HEAD_CHEF',
+                notes: val.notes || log.reason || '',
+                items: Array.isArray(val.items) ? val.items : [],
+                reviewedByName: val.reviewedByName || null,
+                createdAt: log.createdAt,
+            };
+        });
+    }
+    async reviewStockAddRequest(requestId, ownerUserId, approve) {
+        const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+        if (!log || log.entityName !== 'STOCK_ADD_REQUEST') {
+            throw new common_1.NotFoundException('Stock add request not found');
+        }
+        const val = log.newValue || {};
+        if (val.status !== 'PENDING') {
+            throw new common_1.BadRequestException(`Request is already ${val.status}`);
+        }
+        const owner = await this.prisma.user.findUnique({ where: { id: ownerUserId } });
+        if (!owner || (owner.role !== 'OWNER' && owner.role !== 'MANAGER')) {
+            throw new common_1.BadRequestException('Only Owner or Manager can review stock add requests');
+        }
+        if (approve) {
+            const kitchenStore = await this.prisma.inventoryLocation.findUnique({
+                where: { type: shared_types_1.LocationType.KITCHEN_STORE },
+            });
+            if (!kitchenStore)
+                throw new common_1.BadRequestException('Kitchen store not found');
+            await this.prisma.$transaction(async (tx) => {
+                for (const item of val.items || []) {
+                    const qty = Number(item.quantity || 0);
+                    if (qty <= 0)
+                        continue;
+                    const existing = await tx.inventoryBalance.findUnique({
+                        where: { locationId_ingredientId: { locationId: kitchenStore.id, ingredientId: item.ingredientId } },
+                    });
+                    if (existing) {
+                        await tx.inventoryBalance.update({
+                            where: { id: existing.id },
+                            data: { quantity: { increment: qty } },
+                        });
+                    }
+                    else {
+                        await tx.inventoryBalance.create({
+                            data: { locationId: kitchenStore.id, ingredientId: item.ingredientId, quantity: qty },
+                        });
+                    }
+                    await tx.inventoryTransaction.create({
+                        data: {
+                            transactionType: shared_types_1.InventoryTransactionType.ADJUSTMENT,
+                            destLocationId: kitchenStore.id,
+                            ingredientId: item.ingredientId,
+                            quantity: qty,
+                            unitCost: new client_1.Prisma.Decimal(0),
+                            totalCost: new client_1.Prisma.Decimal(0),
+                            reason: `Chef Chicken/Portion Stock Add Approved by ${owner.name}`,
+                            userId: owner.id,
+                        },
+                    });
+                }
+            });
+        }
+        await this.prisma.auditLog.update({
+            where: { id: requestId },
+            data: {
+                action: approve ? 'APPROVED' : 'REJECTED',
+                newValue: {
+                    ...val,
+                    status: approve ? 'APPROVED' : 'REJECTED',
+                    reviewedById: owner.id,
+                    reviewedByName: owner.name,
+                    reviewedAt: new Date().toISOString(),
+                },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { status: approve ? 'APPROVED' : 'REJECTED' };
     }
     async requestTransfer(requestedById, items, notes) {
         const mainStore = await this.prisma.inventoryLocation.findUnique({
@@ -102,7 +967,7 @@ let InventoryService = class InventoryService {
             approver = await this.prisma.user.findFirst({ where: { role: 'MAIN_STOREKEEPER', isActive: true } });
         }
         const resolvedApproverId = approver ? approver.id : approvedById;
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             const transfer = await tx.stockTransfer.findUnique({
                 where: { id: transferId },
                 include: { items: { include: { ingredient: true } }, sourceLocation: true },
@@ -179,7 +1044,7 @@ let InventoryService = class InventoryService {
             });
         }
         const resolvedReceiverId = receiver ? receiver.id : (receivedById || '');
-        return this.prisma.$transaction(async (tx) => {
+        const transferResult = await this.prisma.$transaction(async (tx) => {
             const transfer = await tx.stockTransfer.findUnique({
                 where: { id: transferId },
                 include: { items: { include: { ingredient: true } }, destLocation: true },
@@ -239,8 +1104,27 @@ let InventoryService = class InventoryService {
                 },
             });
             this.eventsGateway.broadcastTransferUpdated(updated);
+            await this.notificationsService.notifyRoles({
+                type: 'TRANSFER_ALERT',
+                title: 'Inventory Transfer Received',
+                message: `Transfer ${updated.transferNumber || ''} was received by Kitchen.`,
+                url: '/inventory#transfers',
+                targetRoles: ['MANAGER', 'OWNER'],
+                excludeUserId: receivedById,
+                dedupKey: `TR-RECV-${updated.id}`,
+            });
             return updated;
         });
+        const nowIso = new Date().toISOString();
+        for (const item of receivedItems || []) {
+            const qty = Number(item.receivedQty || 0);
+            const tItem = (transferResult.items || []).find((ti) => ti.id === item.itemId || ti.ingredientId === item.itemId);
+            const ingId = tItem?.ingredientId;
+            if (ingId && qty > 0) {
+                await this.setIngredientMeta(ingId, { lastGivenAt: nowIso, lastGivenQty: qty }, receivedById).catch(() => { });
+            }
+        }
+        return transferResult;
     }
     async rejectTransfer(transferId, rejectedById, reason) {
         let rejector = null;
@@ -256,7 +1140,7 @@ let InventoryService = class InventoryService {
             });
         }
         const resolvedRejectorId = rejector ? rejector.id : (rejectedById || '');
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             const transfer = await tx.stockTransfer.findUnique({
                 where: { id: transferId },
                 include: { items: { include: { ingredient: true } }, sourceLocation: true },
@@ -313,6 +1197,15 @@ let InventoryService = class InventoryService {
                 },
             });
             this.eventsGateway.broadcastTransferUpdated(updated);
+            await this.notificationsService.notifyRoles({
+                type: 'TRANSFER_ALERT',
+                title: 'Inventory Transfer Rejected',
+                message: `Transfer ${updated.transferNumber || ''} was rejected by Kitchen and returned to Main Store.`,
+                url: '/inventory#transfers',
+                targetRoles: ['MANAGER', 'OWNER'],
+                excludeUserId: rejectedById,
+                dedupKey: `TR-REJ-${updated.id}`,
+            });
             return updated;
         });
     }
@@ -336,7 +1229,7 @@ let InventoryService = class InventoryService {
             });
         }
         const resolvedSenderId = sender ? sender.id : senderId;
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             const transferCount = await tx.stockTransfer.count();
             const transferNumber = `TR-${String(transferCount + 1).padStart(5, '0')}`;
             const transfer = await tx.stockTransfer.create({
@@ -412,6 +1305,15 @@ let InventoryService = class InventoryService {
                 },
             });
             this.eventsGateway.broadcastTransferUpdated(completeTransfer);
+            await this.notificationsService.notifyRoles({
+                type: 'TRANSFER_ALERT',
+                title: 'Inventory Transfer Dispatched',
+                message: `Transfer ${completeTransfer?.transferNumber || ''} (${(completeTransfer?.items || []).length} items) dispatched to Kitchen — awaiting confirmation.`,
+                url: '/inventory#transfers',
+                targetRoles: ['HEAD_CHEF', 'OWNER', 'MANAGER'],
+                excludeUserId: senderId,
+                dedupKey: `TR-DISP-${completeTransfer?.id || Date.now()}`,
+            });
             return completeTransfer;
         });
     }
@@ -435,32 +1337,293 @@ let InventoryService = class InventoryService {
         });
         return updated;
     }
-    async recordWastage(userId, ingredientId, quantity, reason) {
+    async recordWastage(userId, ingredientId, quantity, reason, requestedLocationType) {
         const qty = Number(quantity);
         if (!Number.isFinite(qty) || qty <= 0) {
             throw new common_1.BadRequestException('Wastage quantity must be greater than zero');
         }
-        const trimmedReason = (reason || 'Kitchen wastage').trim();
+        const trimmedReason = (reason || 'Wastage').trim();
         const now = Date.now();
         for (const [k, v] of this.recentWastageSubmissions.entries()) {
             if (now - v.timestamp > 5000)
                 this.recentWastageSubmissions.delete(k);
         }
-        const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}`;
+        const dedupKey = `${userId}:${ingredientId}:${qty}:${trimmedReason}:${requestedLocationType || 'AUTO'}`;
         const existingSubmission = this.recentWastageSubmissions.get(dedupKey);
         if (existingSubmission && now - existingSubmission.timestamp < 5000) {
             return existingSubmission.promise;
         }
-        const task = this.executeRecordWastage(userId, ingredientId, qty, trimmedReason);
+        const task = this.submitOrExecuteWastage(userId, ingredientId, qty, trimmedReason, requestedLocationType);
         this.recentWastageSubmissions.set(dedupKey, { timestamp: now, promise: task });
         return task;
     }
-    async executeRecordWastage(userId, ingredientId, quantity, reason) {
-        const kitchenStore = await this.prisma.inventoryLocation.findUnique({
-            where: { type: shared_types_1.LocationType.KITCHEN_STORE },
+    async recordDishWastage(userId, menuItemId, quantity, reason) {
+        const qty = Number(quantity);
+        if (!Number.isFinite(qty) || qty <= 0) {
+            throw new common_1.BadRequestException('Quantity must be greater than zero');
+        }
+        const menuItem = await this.prisma.menuItem.findUnique({
+            where: { id: menuItemId },
+            include: {
+                recipe: {
+                    include: {
+                        ingredients: {
+                            include: {
+                                ingredient: { include: { baseUnit: true } },
+                                unit: true,
+                            },
+                        },
+                    },
+                },
+            },
         });
-        if (!kitchenStore)
-            throw new common_1.BadRequestException('Kitchen store not found');
+        if (!menuItem)
+            throw new common_1.NotFoundException('Menu item not found');
+        const metaLogs = await this.prisma.auditLog.findMany({
+            where: { entityName: 'INGREDIENT_META' },
+            orderBy: { createdAt: 'asc' },
+        });
+        const nonCountableIds = new Set();
+        for (const m of metaLogs) {
+            const val = m.newValue || {};
+            if (val.isCountable === false)
+                nonCountableIds.add(m.entityId);
+            else
+                nonCountableIds.delete(m.entityId);
+        }
+        const targets = [];
+        if (menuItem.recipe && menuItem.recipe.ingredients.length > 0) {
+            const yieldPortions = Math.max(1, Number(menuItem.recipe.yieldPortions || 1));
+            for (const ri of menuItem.recipe.ingredients) {
+                if (nonCountableIds.has(ri.ingredientId))
+                    continue;
+                const recipeUnitMult = Number(ri.unit?.baseMultiplier || 1);
+                const ingBaseMult = Math.max(0.000001, Number(ri.ingredient?.baseUnit?.baseMultiplier || 1));
+                const baseQtyPerYield = Number(ri.quantity || 0) * (recipeUnitMult / ingBaseMult);
+                const qtyToDeduct = Number(((baseQtyPerYield / yieldPortions) * qty).toFixed(4));
+                if (qtyToDeduct > 0) {
+                    targets.push({ ingredientId: ri.ingredientId, name: ri.ingredient.name, qty: qtyToDeduct });
+                }
+            }
+        }
+        else if (menuItem.isDirectSale && menuItem.directIngredientId && !nonCountableIds.has(menuItem.directIngredientId)) {
+            targets.push({ ingredientId: menuItem.directIngredientId, name: menuItem.name, qty });
+        }
+        if (targets.length === 0) {
+            throw new common_1.BadRequestException(`No countable recipe ingredients configured for ${menuItem.name}`);
+        }
+        const trimmedReason = `[Dish Wastage: ${menuItem.name} x${qty}] ${(reason || 'Overcooked / Removed').trim()}`;
+        let submittedCount = 0;
+        let pendingApproval = false;
+        const skipped = [];
+        for (const t of targets) {
+            try {
+                const res = await this.submitOrExecuteWastage(userId, t.ingredientId, t.qty, trimmedReason, shared_types_1.LocationType.KITCHEN_STORE);
+                submittedCount += 1;
+                if (res?.status === 'PENDING_APPROVAL')
+                    pendingApproval = true;
+            }
+            catch (err) {
+                skipped.push(`${t.name}: ${err?.message || 'insufficient kitchen stock'}`);
+            }
+        }
+        if (submittedCount === 0) {
+            throw new common_1.BadRequestException(skipped[0] || 'No kitchen stock could be reduced');
+        }
+        return {
+            dishName: menuItem.name,
+            quantity: qty,
+            submittedCount,
+            pendingApproval,
+            skipped,
+        };
+    }
+    resolveWastageLocationForRole(role, requested) {
+        if (role === 'MAIN_STOREKEEPER')
+            return shared_types_1.LocationType.MAIN_STORE;
+        if (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF') {
+            return shared_types_1.LocationType.KITCHEN_STORE;
+        }
+        return requested === shared_types_1.LocationType.MAIN_STORE ? shared_types_1.LocationType.MAIN_STORE : shared_types_1.LocationType.KITCHEN_STORE;
+    }
+    async submitOrExecuteWastage(userId, ingredientId, quantity, reason, requestedLocationType) {
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        if (!user)
+            throw new common_1.NotFoundException('Submitting user not found');
+        const locationType = this.resolveWastageLocationForRole(user.role, requestedLocationType);
+        const store = await this.prisma.inventoryLocation.findUnique({
+            where: { type: locationType },
+        });
+        if (!store)
+            throw new common_1.BadRequestException(`${locationType} store not found`);
+        const ingredient = await this.prisma.ingredient.findUnique({
+            where: { id: ingredientId },
+            include: { baseUnit: true },
+        });
+        if (!ingredient)
+            throw new common_1.NotFoundException('Ingredient not found');
+        const balance = await this.prisma.inventoryBalance.findUnique({
+            where: {
+                locationId_ingredientId: {
+                    locationId: store.id,
+                    ingredientId,
+                },
+            },
+        });
+        if (!balance || Number(balance.quantity) < quantity) {
+            throw new common_1.BadRequestException(`Cannot waste more than current ${locationType === shared_types_1.LocationType.MAIN_STORE ? 'main' : 'kitchen'} stock (${balance?.quantity || 0})`);
+        }
+        if (user.role === 'OWNER') {
+            const txn = await this.executeRecordWastage(user.id, ingredientId, quantity, reason, locationType);
+            return { status: 'APPROVED', transaction: txn };
+        }
+        const requiredApproverRole = user.role === 'MANAGER' ? 'OWNER' : 'MANAGER';
+        const requestLog = await this.prisma.auditLog.create({
+            data: {
+                userId: user.id,
+                action: 'WASTAGE_PENDING',
+                entityName: 'WASTAGE_REQUEST',
+                entityId: ingredientId,
+                reason,
+                newValue: {
+                    status: 'PENDING',
+                    ingredientId,
+                    ingredientName: ingredient.name,
+                    unitSymbol: ingredient.baseUnit?.symbol || '',
+                    quantity,
+                    locationType,
+                    reason,
+                    requestedById: user.id,
+                    requestedByName: user.name,
+                    requestedByRole: user.role,
+                    requiredApproverRole,
+                },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        await this.notificationsService.notifyRoles({
+            type: 'WASTAGE_REQUEST',
+            title: 'Wastage Approval Needed',
+            message: `${user.name} logged ${quantity} ${ingredient.baseUnit?.symbol || ''} ${ingredient.name} wastage (${reason}) — awaiting confirmation.`,
+            url: '/inventory#wastage',
+            targetRoles: requiredApproverRole === 'OWNER' ? ['OWNER'] : ['OWNER', 'MANAGER'],
+            excludeUserId: user.id,
+            dedupKey: `WASTE-REQ-${requestLog.id}`,
+        });
+        return {
+            status: 'PENDING',
+            requiredApproverRole,
+            requestId: requestLog.id,
+            locationType,
+        };
+    }
+    async getWastageRequests() {
+        const logs = await this.prisma.auditLog.findMany({
+            where: { entityName: 'WASTAGE_REQUEST' },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+        });
+        return logs.map((log) => {
+            const val = log.newValue || {};
+            return {
+                id: log.id,
+                status: val.status || 'PENDING',
+                ingredientId: val.ingredientId || log.entityId,
+                ingredientName: val.ingredientName || 'Unknown',
+                unitSymbol: val.unitSymbol || '',
+                quantity: Number(val.quantity || 0),
+                locationType: val.locationType || shared_types_1.LocationType.KITCHEN_STORE,
+                reason: val.reason || log.reason || '',
+                requestedById: val.requestedById || log.userId,
+                requestedByName: val.requestedByName || 'Staff',
+                requestedByRole: val.requestedByRole || '',
+                requiredApproverRole: val.requiredApproverRole || 'MANAGER',
+                reviewedByName: val.reviewedByName || null,
+                reviewedAt: val.reviewedAt || null,
+                createdAt: log.createdAt,
+            };
+        });
+    }
+    async confirmWastageRequest(requestId, approverUserId) {
+        const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+        if (!log || log.entityName !== 'WASTAGE_REQUEST') {
+            throw new common_1.NotFoundException('Wastage request not found');
+        }
+        const val = log.newValue || {};
+        if (val.status !== 'PENDING') {
+            throw new common_1.BadRequestException(`Wastage request is already ${val.status}`);
+        }
+        const approver = await this.prisma.user.findUnique({ where: { id: approverUserId } });
+        if (!approver || !approver.isActive) {
+            throw new common_1.NotFoundException('Approver not found or inactive');
+        }
+        if (approver.id === val.requestedById) {
+            throw new common_1.BadRequestException('You cannot confirm your own wastage request');
+        }
+        if (val.requiredApproverRole === 'OWNER' && approver.role !== 'OWNER') {
+            throw new common_1.BadRequestException('Only the Owner can confirm Manager wastage requests');
+        }
+        if (val.requiredApproverRole === 'MANAGER' && approver.role !== 'MANAGER' && approver.role !== 'OWNER') {
+            throw new common_1.BadRequestException('Only a Manager or Owner can confirm this wastage request');
+        }
+        const txn = await this.executeRecordWastage(val.requestedById, val.ingredientId, Number(val.quantity), val.reason || 'Confirmed wastage', val.locationType || shared_types_1.LocationType.KITCHEN_STORE);
+        await this.prisma.auditLog.update({
+            where: { id: requestId },
+            data: {
+                action: 'WASTAGE_APPROVED',
+                newValue: {
+                    ...val,
+                    status: 'APPROVED',
+                    reviewedById: approver.id,
+                    reviewedByName: approver.name,
+                    reviewedAt: new Date().toISOString(),
+                },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { status: 'APPROVED', transaction: txn };
+    }
+    async rejectWastageRequest(requestId, approverUserId) {
+        const log = await this.prisma.auditLog.findUnique({ where: { id: requestId } });
+        if (!log || log.entityName !== 'WASTAGE_REQUEST') {
+            throw new common_1.NotFoundException('Wastage request not found');
+        }
+        const val = log.newValue || {};
+        if (val.status !== 'PENDING') {
+            throw new common_1.BadRequestException(`Wastage request is already ${val.status}`);
+        }
+        const approver = await this.prisma.user.findUnique({ where: { id: approverUserId } });
+        if (!approver || !approver.isActive) {
+            throw new common_1.NotFoundException('Approver not found or inactive');
+        }
+        if (val.requiredApproverRole === 'OWNER' && approver.role !== 'OWNER') {
+            throw new common_1.BadRequestException('Only the Owner can reject Manager wastage requests');
+        }
+        if (val.requiredApproverRole === 'MANAGER' && approver.role !== 'MANAGER' && approver.role !== 'OWNER') {
+            throw new common_1.BadRequestException('Only a Manager or Owner can reject this wastage request');
+        }
+        await this.prisma.auditLog.update({
+            where: { id: requestId },
+            data: {
+                action: 'WASTAGE_REJECTED',
+                newValue: {
+                    ...val,
+                    status: 'REJECTED',
+                    reviewedById: approver.id,
+                    reviewedByName: approver.name,
+                    reviewedAt: new Date().toISOString(),
+                },
+            },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { status: 'REJECTED' };
+    }
+    async executeRecordWastage(userId, ingredientId, quantity, reason, locationType = shared_types_1.LocationType.KITCHEN_STORE) {
+        const store = await this.prisma.inventoryLocation.findUnique({
+            where: { type: locationType },
+        });
+        if (!store)
+            throw new common_1.BadRequestException(`${locationType} store not found`);
         const ingredient = await this.prisma.ingredient.findUnique({
             where: { id: ingredientId },
             include: { baseUnit: true },
@@ -476,13 +1639,13 @@ let InventoryService = class InventoryService {
             const balance = await tx.inventoryBalance.findUnique({
                 where: {
                     locationId_ingredientId: {
-                        locationId: kitchenStore.id,
+                        locationId: store.id,
                         ingredientId,
                     },
                 },
             });
             if (!balance || Number(balance.quantity) < quantity) {
-                throw new common_1.BadRequestException(`Cannot waste more than current kitchen stock (${balance?.quantity || 0})`);
+                throw new common_1.BadRequestException(`Cannot waste more than current ${locationType === shared_types_1.LocationType.MAIN_STORE ? 'main' : 'kitchen'} stock (${balance?.quantity || 0})`);
             }
             await tx.inventoryBalance.update({
                 where: { id: balance.id },
@@ -493,7 +1656,7 @@ let InventoryService = class InventoryService {
             return tx.inventoryTransaction.create({
                 data: {
                     transactionType: shared_types_1.InventoryTransactionType.WASTAGE,
-                    sourceLocationId: kitchenStore.id,
+                    sourceLocationId: store.id,
                     ingredientId,
                     quantity,
                     unitCost,
@@ -504,6 +1667,7 @@ let InventoryService = class InventoryService {
             });
         });
         this.eventsGateway.broadcastInventoryUpdated();
+        await this.checkAndEmitLowStockAlert(ingredientId, locationType);
         return txn;
     }
     async getTransfers() {
@@ -516,8 +1680,13 @@ let InventoryService = class InventoryService {
             orderBy: { createdAt: 'desc' },
         });
     }
-    async getLedger(limit, page = 1, type, search) {
+    async getLedger(limit, page = 1, type, search, date) {
         const where = {};
+        if (date && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+            const start = new Date(`${date.trim()}T00:00:00.000Z`);
+            const end = new Date(`${date.trim()}T23:59:59.999Z`);
+            where.createdAt = { gte: start, lte: end };
+        }
         if (type && type !== 'ALL') {
             if (type === 'TRANSFER') {
                 where.transactionType = {
@@ -575,6 +1744,34 @@ let InventoryService = class InventoryService {
     async createSupplier(data) {
         return this.prisma.supplier.create({ data });
     }
+    async updateSupplier(id, data) {
+        const existing = await this.prisma.supplier.findUnique({ where: { id } });
+        if (!existing)
+            throw new common_1.NotFoundException('Supplier not found');
+        return this.prisma.supplier.update({
+            where: { id },
+            data: {
+                ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+                ...(data.contactPerson !== undefined ? { contactPerson: data.contactPerson.trim() || null } : {}),
+                ...(data.phone !== undefined ? { phone: data.phone.trim() || null } : {}),
+                ...(data.email !== undefined ? { email: data.email.trim() || null } : {}),
+                ...(data.address !== undefined ? { address: data.address.trim() || null } : {}),
+            },
+        });
+    }
+    async deleteSupplier(id) {
+        const existing = await this.prisma.supplier.findUnique({
+            where: { id },
+            include: { _count: { select: { purchases: true } } },
+        });
+        if (!existing)
+            throw new common_1.NotFoundException('Supplier not found');
+        if (existing._count.purchases > 0) {
+            throw new common_1.BadRequestException(`Cannot delete "${existing.name}" because it has ${existing._count.purchases} recorded delivery(s). Please edit it instead.`);
+        }
+        await this.prisma.supplier.delete({ where: { id } });
+        return { success: true, id };
+    }
     async recordPurchaseReceipt(data) {
         const locationType = data.destinationLocationType === 'KITCHEN_STORE' ? shared_types_1.LocationType.KITCHEN_STORE : shared_types_1.LocationType.MAIN_STORE;
         const targetStore = await this.prisma.inventoryLocation.findUnique({
@@ -591,7 +1788,7 @@ let InventoryService = class InventoryService {
         const poCount = await this.prisma.purchaseOrder.count();
         const poNumber = `PO-${new Date().getFullYear()}-${String(poCount + 1).padStart(4, '0')}`;
         const totalOrderCost = data.items.reduce((s, i) => s + i.totalCost, 0);
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             const po = await tx.purchaseOrder.create({
                 data: {
                     poNumber,
@@ -671,7 +1868,7 @@ let InventoryService = class InventoryService {
         });
     }
     async updateRecipe(menuItemId, yieldPortions, ingredientsList) {
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             let recipe = await tx.recipe.findUnique({ where: { menuItemId } });
             if (!recipe) {
                 recipe = await tx.recipe.create({
@@ -718,6 +1915,9 @@ let InventoryService = class InventoryService {
             throw new common_1.ForbiddenException('Authenticated user record not found for stock adjustment.');
         }
         const actorRole = options?.actorRole || user.role;
+        if (actorRole === 'HEAD_CHEF' && deltaQuantity !== undefined && Number(deltaQuantity) > 0) {
+            return this.createStockAddRequest(user.id, [{ ingredientId, quantity: Number(deltaQuantity) }], trimmedReason);
+        }
         const result = await this.prisma.$transaction(async (tx) => {
             const location = await tx.inventoryLocation.findFirst({ where: { type: locationType } });
             if (!location)
@@ -816,6 +2016,10 @@ let InventoryService = class InventoryService {
             return { balance: updatedBalance, transaction: txn };
         });
         this.eventsGateway.broadcastInventoryUpdated();
+        if (result?.transaction && Number(result.transaction.quantity) > 0) {
+            await this.setIngredientMeta(ingredientId, { manualLowStockFlag: false }, userId).catch(() => { });
+        }
+        await this.checkAndEmitLowStockAlert(ingredientId, locationType);
         return result;
     }
     async directDispatchTransfer(sentById, items, notes) {
@@ -827,7 +2031,7 @@ let InventoryService = class InventoryService {
             sender = await this.prisma.user.findFirst({ where: { role: 'MAIN_STOREKEEPER', isActive: true } });
         }
         const resolvedSenderId = sender ? sender.id : sentById;
-        return this.prisma.$transaction(async (tx) => {
+        const fullResult = await this.prisma.$transaction(async (tx) => {
             const mainStore = await tx.inventoryLocation.findFirst({ where: { type: shared_types_1.LocationType.MAIN_STORE } });
             const kitchenStore = await tx.inventoryLocation.findFirst({ where: { type: shared_types_1.LocationType.KITCHEN_STORE } });
             if (!mainStore || !kitchenStore)
@@ -902,8 +2106,25 @@ let InventoryService = class InventoryService {
                 },
             });
             this.eventsGateway.broadcastTransferUpdated(fullTransfer);
+            await this.notificationsService.notifyRoles({
+                type: 'TRANSFER_ALERT',
+                title: 'Inventory Transfer Dispatched',
+                message: `Transfer ${fullTransfer?.transferNumber || ''} dispatched to Kitchen — awaiting confirmation.`,
+                url: '/inventory#transfers',
+                targetRoles: ['HEAD_CHEF', 'OWNER', 'MANAGER'],
+                excludeUserId: sentById,
+                dedupKey: `TR-SEND-${fullTransfer?.id || Date.now()}`,
+            });
             return fullTransfer;
         });
+        const nowIso = new Date().toISOString();
+        for (const item of items || []) {
+            const qty = Number(item.quantity || 0);
+            if (item.ingredientId && qty > 0) {
+                await this.setIngredientMeta(item.ingredientId, { lastGivenAt: nowIso, lastGivenQty: qty }, sentById).catch(() => { });
+            }
+        }
+        return fullResult;
     }
     async getIngredients() {
         return this.prisma.ingredient.findMany({
@@ -928,7 +2149,7 @@ let InventoryService = class InventoryService {
             const sanitized = data.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
             sku = `ING-${sanitized}-${Math.floor(100 + Math.random() * 900)}`;
         }
-        return this.prisma.$transaction(async (tx) => {
+        return await this.prisma.$transaction(async (tx) => {
             const mainStore = await tx.inventoryLocation.findUnique({
                 where: { type: shared_types_1.LocationType.MAIN_STORE },
             });
@@ -1006,14 +2227,24 @@ let InventoryService = class InventoryService {
         this.eventsGateway.broadcastInventoryUpdated();
         return updated;
     }
-    async deleteIngredient(_id) {
-        throw new common_1.ForbiddenException('Deleting stock items is disabled to protect stock balances and audit history. Please edit the stock item instead.');
+    async deleteIngredient(id) {
+        const existing = await this.prisma.ingredient.findUnique({ where: { id } });
+        if (!existing) {
+            throw new common_1.NotFoundException('Stock item not found');
+        }
+        await this.prisma.ingredient.update({
+            where: { id },
+            data: { isActive: false },
+        });
+        this.eventsGateway.broadcastInventoryUpdated();
+        return { success: true, id };
     }
 };
 exports.InventoryService = InventoryService;
 exports.InventoryService = InventoryService = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService,
-        events_gateway_1.EventsGateway])
+        events_gateway_1.EventsGateway,
+        notifications_service_1.NotificationsService])
 ], InventoryService);
 //# sourceMappingURL=inventory.service.js.map

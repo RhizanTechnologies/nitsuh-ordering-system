@@ -42,6 +42,20 @@ export declare class AnalyticsService {
             imageUrl: string;
             cogs: number;
         }[];
+        topWaiters: {
+            name: string;
+            orderCount: number;
+            totalRevenue: number;
+        }[];
+        foodTiming: {
+            avgPreFireSeconds: number;
+            avgPrepSeconds: number;
+            perItemTiming: {
+                name: string;
+                avgPrepSeconds: number;
+                orders: number;
+            }[];
+        };
         weeklyTrend: {
             day: string;
             label: string;

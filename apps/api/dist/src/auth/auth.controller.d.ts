@@ -2,7 +2,7 @@ import { AuthService } from './auth.service';
 export declare class AuthController {
     private authService;
     constructor(authService: AuthService);
-    login(body: {
+    login(req: any, body: {
         email?: string;
         identifier?: string;
         password: string;
@@ -17,9 +17,9 @@ export declare class AuthController {
             avatarUrl: string;
         };
     }>;
-    loginWithPin(body: {
+    loginWithPin(req: any, body: {
         pin: string;
-        userId?: string;
+        userId: string;
     }): Promise<{
         accessToken: string;
         user: {
@@ -37,7 +37,6 @@ export declare class AuthController {
         id: string;
         name: string;
         employeeCode: string;
-        email: string;
         customRole: string;
         avatarUrl: string;
     }[]>;

@@ -2,7 +2,7 @@ import { AnalyticsService } from './analytics.service';
 export declare class AnalyticsController {
     private analyticsService;
     constructor(analyticsService: AnalyticsService);
-    getDashboard(timeframe?: 'day' | 'week' | 'month' | 'year', role?: string): Promise<{
+    getDashboard(timeframe?: 'day' | 'week' | 'month' | 'year'): Promise<{
         kpis: {
             totalRevenue: number;
             totalOrdersToday: number;
@@ -42,6 +42,20 @@ export declare class AnalyticsController {
             imageUrl: string;
             cogs: number;
         }[];
+        topWaiters: {
+            name: string;
+            orderCount: number;
+            totalRevenue: number;
+        }[];
+        foodTiming: {
+            avgPreFireSeconds: number;
+            avgPrepSeconds: number;
+            perItemTiming: {
+                name: string;
+                avgPrepSeconds: number;
+                orders: number;
+            }[];
+        };
         weeklyTrend: {
             day: string;
             label: string;

@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import { NotificationsService } from './notifications.service';
 
+@UseGuards(AuthGuard('jwt'))
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
@@ -11,12 +13,10 @@ export class NotificationsController {
   }
 
   @Post('subscribe')
-  subscribe(
-    @Body() body: { userId: string; role: string; subscription: any },
-  ) {
+  subscribe(@Req() req: any, @Body() body: { subscription: any }) {
     return this.notificationsService.saveSubscription(
-      body.userId,
-      body.role,
+      req.user.id,
+      req.user.role,
       body.subscription,
     );
   }
@@ -27,12 +27,8 @@ export class NotificationsController {
   }
 
   @Get()
-  getForRole(
-    @Query('role') role: string,
-    @Query('userId') userId?: string,
-    @Query('since') since?: string,
-  ) {
+  getForRole(@Req() req: any, @Query('since') since?: string) {
     const parsedSince = since ? parseInt(since, 10) : undefined;
-    return this.notificationsService.getNotificationsForRole(role, userId, parsedSince);
+    return this.notificationsService.getNotificationsForRole(req.user.role, req.user.id, parsedSince);
   }
 }

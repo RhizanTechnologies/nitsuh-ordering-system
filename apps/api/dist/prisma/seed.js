@@ -35,9 +35,11 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const client_1 = require("@prisma/client");
 const bcrypt = __importStar(require("bcryptjs"));
+const confirm_database_1 = require("./confirm-database");
 const seed_real_menu_1 = require("./seed-real-menu");
 const prisma = new client_1.PrismaClient();
 async function main() {
+    (0, confirm_database_1.confirmDatabase)('creates demo accounts with known PINs and replaces the whole menu');
     console.log('🌱 Starting comprehensive seed with Nitsuh Foods & Cafe data...');
     const defaultPassword = await bcrypt.hash('password123', 10);
     const selamawitPassword = await bcrypt.hash('nitsuh123', 10);

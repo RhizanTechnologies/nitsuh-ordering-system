@@ -100,8 +100,10 @@ export function getDefaultRouteForRole(role?: UserRole | null): string {
     case 'MANAGER':
       return '/waiter';
     case 'OWNER':
-    default:
       return '/dashboard';
+    default:
+      // Custom roles start on the first page the Owner gave them
+      return STATION_ROUTES.find((r) => isRouteAllowed(r.path, role))?.path || '/dashboard';
   }
 }
 

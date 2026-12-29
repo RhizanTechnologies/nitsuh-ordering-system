@@ -23,7 +23,7 @@ let MenuService = class MenuService {
             where: { isActive: true },
             orderBy: { displayOrder: 'asc' },
             include: {
-                _count: { select: { menuItems: true, addons: true } },
+                _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
             },
         });
     }
@@ -52,7 +52,7 @@ let MenuService = class MenuService {
                 isActive: true,
             },
             include: {
-                _count: { select: { menuItems: true, addons: true } },
+                _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
             },
         });
     }
@@ -79,14 +79,14 @@ let MenuService = class MenuService {
                 ...(data.badgeColor !== undefined ? { badgeColor: data.badgeColor } : {}),
             },
             include: {
-                _count: { select: { menuItems: true, addons: true } },
+                _count: { select: { menuItems: { where: { isAvailable: true } }, addons: true } },
             },
         });
     }
     async deleteCategory(id) {
         const category = await this.prisma.category.findUnique({
             where: { id },
-            include: { _count: { select: { menuItems: true } } },
+            include: { _count: { select: { menuItems: { where: { isAvailable: true } } } } },
         });
         if (!category)
             throw new common_1.NotFoundException('Category not found');
@@ -341,7 +341,7 @@ let MenuService = class MenuService {
             await this.prisma.order.updateMany({
                 where: {
                     tableId: id,
-                    status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+                    status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
                 },
                 data: {
                     tableId: null,
@@ -366,7 +366,7 @@ let MenuService = class MenuService {
             include: {
                 orders: {
                     where: {
-                        status: { in: ['CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
+                        status: { in: ['DRAFT_NOTE', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'SERVED'] },
                     },
                 },
             },

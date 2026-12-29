@@ -15,6 +15,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MenuController = void 0;
 const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
+const access_guard_1 = require("../auth/access.guard");
 const menu_service_1 = require("./menu.service");
 let MenuController = class MenuController {
     constructor(menuService) {
@@ -81,6 +82,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "getCategories", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Post)('categories'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -88,6 +90,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "createCategory", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Patch)('categories/:id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -96,6 +99,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "updateCategory", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Delete)('categories/:id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -110,6 +114,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "getItems", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Post)('items'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -117,6 +122,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "createMenuItem", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Patch)('items/:id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -125,6 +131,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "updateMenuItem", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Delete)('items/:id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -132,6 +139,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "deleteMenuItem", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products', 'inventory'),
     (0, common_1.Post)('items/:id/recipe'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -146,6 +154,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "getTables", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('tables'),
     (0, common_1.Post)('tables'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -153,6 +162,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "createTable", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('tables'),
     (0, common_1.Patch)('tables/:id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -161,6 +171,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "updateTable", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('tables'),
     (0, common_1.Delete)('tables/:id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -174,6 +185,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "getAddons", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Post)('addons'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -181,6 +193,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "createAddon", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Patch)('addons/:id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -189,6 +202,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "updateAddon", null);
 __decorate([
+    (0, access_guard_1.RequirePage)('products'),
     (0, common_1.Delete)('addons/:id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -196,7 +210,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MenuController.prototype, "deleteAddon", null);
 exports.MenuController = MenuController = __decorate([
-    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt')),
+    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt'), access_guard_1.AccessGuard),
     (0, common_1.Controller)('menu'),
     __metadata("design:paramtypes", [menu_service_1.MenuService])
 ], MenuController);

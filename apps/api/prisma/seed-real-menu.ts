@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import { confirmDatabase } from './confirm-database';
 
 const prisma = new PrismaClient();
 
@@ -50,6 +51,7 @@ const categoryMeta: Record<string, { badgeColor: string; iconName: string; prepS
 };
 
 export async function seedRealMenu() {
+  confirmDatabase('deletes and replaces the whole menu and its recipes');
   console.log('🔄 Loading authentic menu from extracted_menu/menu_data.json...');
   const possiblePaths = [
     path.resolve(process.cwd(), 'extracted_menu/menu_data.json'),

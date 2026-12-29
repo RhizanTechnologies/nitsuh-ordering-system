@@ -15,30 +15,27 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AnalyticsController = void 0;
 const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
+const access_guard_1 = require("../auth/access.guard");
 const analytics_service_1 = require("./analytics.service");
 let AnalyticsController = class AnalyticsController {
     constructor(analyticsService) {
         this.analyticsService = analyticsService;
     }
-    async getDashboard(timeframe, role) {
-        const norm = role?.trim().toUpperCase();
-        if (norm && norm !== 'OWNER' && norm !== 'MANAGER' && norm !== 'ADMIN') {
-            throw new common_1.ForbiddenException('Executive profit and financial analytics are strictly restricted to the Owner and Management.');
-        }
+    async getDashboard(timeframe) {
         return this.analyticsService.getExecutiveDashboard(timeframe);
     }
 };
 exports.AnalyticsController = AnalyticsController;
 __decorate([
+    (0, access_guard_1.RequirePage)('profit'),
     (0, common_1.Get)('dashboard'),
     __param(0, (0, common_1.Query)('timeframe')),
-    __param(1, (0, common_1.Query)('role')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], AnalyticsController.prototype, "getDashboard", null);
 exports.AnalyticsController = AnalyticsController = __decorate([
-    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt')),
+    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt'), access_guard_1.AccessGuard),
     (0, common_1.Controller)('analytics'),
     __metadata("design:paramtypes", [analytics_service_1.AnalyticsService])
 ], AnalyticsController);

@@ -13,13 +13,14 @@ exports.JwtStrategy = void 0;
 const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
 const passport_jwt_1 = require("passport-jwt");
+const jwt_secret_1 = require("./jwt-secret");
 const prisma_service_1 = require("../prisma.service");
 let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(passport_jwt_1.Strategy) {
     constructor(prisma) {
         super({
             jwtFromRequest: passport_jwt_1.ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: process.env.JWT_SECRET || 'nitsuh_cafe_jwt_super_secret_key_2026_xyz',
+            secretOrKey: (0, jwt_secret_1.getJwtSecret)(),
         });
         this.prisma = prisma;
     }
@@ -34,6 +35,7 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
                 name: true,
                 email: true,
                 role: true,
+                customRole: true,
                 avatarUrl: true,
                 isActive: true,
             },
@@ -41,7 +43,7 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
         if (!user || !user.isActive) {
             throw new common_1.UnauthorizedException('User is not active or does not exist');
         }
-        return user;
+        return { ...user, role: user.customRole || user.role };
     }
 };
 exports.JwtStrategy = JwtStrategy;

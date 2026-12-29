@@ -22,65 +22,71 @@ export declare class UsersService {
     private eventsGateway;
     private readonly logger;
     constructor(prisma: PrismaService, eventsGateway: EventsGateway);
+    getStaffDirectory(): Promise<{
+        id: string;
+        name: string;
+        isActive: boolean;
+        role: import("@prisma/client").$Enums.UserRole;
+    }[]>;
     getAllUsers(requesterRole?: string): Promise<{
         role: any;
         id: string;
+        name: string;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
+        employeeCode: string;
+        email: string;
+        pinCode: string;
+        customRole: string;
+        avatarUrl: string;
         _count: {
             ordersCreated: number;
             ordersWaitered: number;
             shifts: number;
         };
-        name: string;
-        employeeCode: string;
-        email: string;
-        pinCode: string;
-        customRole: string;
-        isActive: boolean;
-        avatarUrl: string;
     }[]>;
     getUserById(id: string, requesterRole?: string): Promise<{
         role: any;
         id: string;
+        name: string;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
-        name: string;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     createUser(dto: CreateUserDto, creatorId?: string): Promise<{
         role: any;
         id: string;
-        createdAt: Date;
         name: string;
+        isActive: boolean;
+        createdAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     updateUser(id: string, dto: UpdateUserDto, updaterId?: string, updaterRole?: string): Promise<{
         role: any;
         id: string;
-        updatedAt: Date;
         name: string;
+        isActive: boolean;
+        updatedAt: Date;
         employeeCode: string;
         email: string;
         pinCode: string;
         customRole: string;
-        isActive: boolean;
         avatarUrl: string;
     }>;
     resetPin(id: string, newPin: string, modifierId?: string, modifierRole?: string): Promise<{
         id: string;
-        updatedAt: Date;
         name: string;
+        updatedAt: Date;
         employeeCode: string;
         pinCode: string;
         role: import("@prisma/client").$Enums.UserRole;
@@ -91,24 +97,12 @@ export declare class UsersService {
     toggleStatus(id: string, requesterId: string, requesterRole?: string): Promise<{
         id: string;
         name: string;
+        isActive: boolean;
         employeeCode: string;
         role: import("@prisma/client").$Enums.UserRole;
-        isActive: boolean;
     }>;
     deleteUser(id: string, requesterId: string, requesterRole?: string): Promise<{
         message: string;
-    }>;
-    managerOverrideResetPin(managerCred: string, targetUserId: string, newPin: string): Promise<{
-        success: boolean;
-        message: string;
-        user: {
-            id: string;
-            name: string;
-            employeeCode: string;
-            pinCode: string;
-            role: import("@prisma/client").$Enums.UserRole;
-        };
-        authorizedBy: string;
     }>;
     createResetRequest(dto: {
         userId?: string;
@@ -129,10 +123,10 @@ export declare class UsersService {
         user: {
             id: string;
             name: string;
+            isActive: boolean;
             employeeCode: string;
             pinCode: string;
             role: import("@prisma/client").$Enums.UserRole;
-            isActive: boolean;
             avatarUrl: string;
         };
         status: any;

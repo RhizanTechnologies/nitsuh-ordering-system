@@ -5,11 +5,12 @@ export declare class JwtStrategy extends JwtStrategy_base {
     private prisma;
     constructor(prisma: PrismaService);
     validate(payload: any): Promise<{
+        role: string;
         id: string;
         name: string;
-        email: string;
-        role: import("@prisma/client").$Enums.UserRole;
         isActive: boolean;
+        email: string;
+        customRole: string;
         avatarUrl: string;
     }>;
 }

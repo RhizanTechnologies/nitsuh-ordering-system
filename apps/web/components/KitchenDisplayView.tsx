@@ -1146,7 +1146,9 @@ export function KitchenDisplayView() {
                     setCookingWasteTarget(null);
                     loadActiveOrders(true);
                     setToastSuccess(
-                      `Removed ${res.dishName} x${res.quantity} from Cooking & reduced ${res.deductedCount} stock item(s)`,
+                      res.keptOnPaidOrder
+                        ? `Waste recorded for ${res.dishName} x${res.quantity}. The guest already paid, so it stays here to be cooked again.`
+                        : `Removed ${res.dishName} x${res.quantity} from Cooking & reduced ${res.deductedCount} stock item(s)`,
                     );
                     setTimeout(() => setToastSuccess(null), 5000);
                   } catch (err: any) {

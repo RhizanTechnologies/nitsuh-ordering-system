@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "prisma generate && nest build",
-    "vercel-build": "prisma generate && prisma db push --accept-data-loss && nest build",
+    "vercel-build": "prisma generate && prisma db push && nest build",
     "postinstall": "prisma generate",
     "format": "prettier --write \"src/**/*.ts\"",
     "start": "nest start",
@@ -13,7 +13,7 @@
     "start:prod": "node dist/src/main",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:push": "prisma db push --accept-data-loss",
+    "prisma:push": "prisma db push",
     "prisma:seed": "ts-node prisma/seed.ts",
     "clean:data": "ts-node prisma/clean-data.ts"
   },

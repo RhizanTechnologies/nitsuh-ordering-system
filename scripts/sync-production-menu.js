@@ -24,11 +24,16 @@ const categoryMeta = {
 };
 
 async function main() {
+  const { SYNC_USER_ID, SYNC_PIN } = process.env;
+  if (!SYNC_USER_ID || !SYNC_PIN) {
+    throw new Error('Set SYNC_USER_ID and SYNC_PIN (an account allowed to edit the menu) before running this script.');
+  }
+
   console.log('🚀 Logging in to production API...');
   const loginRes = await fetch(`${API_BASE}/auth/login-pin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userId: '15be38f9-0208-444b-ad6b-41abddce52a8', pin: '2222' }),
+    body: JSON.stringify({ userId: SYNC_USER_ID, pin: SYNC_PIN }),
   });
 
   const loginData = await loginRes.json();

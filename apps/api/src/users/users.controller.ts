@@ -45,6 +45,7 @@ export class UsersController {
   }
 
   // Get system-wide role permissions (available for all authenticated terminals to sync)
+  @UseGuards(AuthGuard('jwt'))
   @Get('permissions')
   async getRolePermissions() {
     return this.usersService.getRolePermissions();
@@ -68,24 +69,6 @@ export class UsersController {
       throw new ForbiddenException('Only Owner and General Manager can view reset requests');
     }
     return this.usersService.getResetRequests(req.user.role);
-  }
-
-  // Terminal Forgotten PIN Reset (Called from Login Screen)
-  // Shift Manager or Owner enters their manager PIN/password to authorize instant PIN reset on the spot
-  @Post('terminal-reset-pin')
-  async terminalResetPin(
-    @Body()
-    body: {
-      managerCredential: string;
-      targetUserId: string;
-      newPin: string;
-    },
-  ) {
-    return this.usersService.managerOverrideResetPin(
-      body.managerCredential,
-      body.targetUserId,
-      body.newPin,
-    );
   }
 
   // Public: Submit PIN / Password reset request from login screen

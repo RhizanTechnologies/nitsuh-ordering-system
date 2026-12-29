@@ -1,13 +1,15 @@
-import { Controller, Get, Post, Put, Body, Param, Query, Patch, BadRequestException, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Param, Query, Patch, BadRequestException, ForbiddenException, HttpException, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { OrdersService } from './orders.service';
+import { AccessGuard, RequirePage } from '../auth/access.guard';
+import { OrderItemInput, OrdersService } from './orders.service';
 import { OrderStatus, OrderType, PaymentMethod } from '@cafe/shared-types';
 
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), AccessGuard)
 @Controller('orders')
 export class OrdersController {
   constructor(private ordersService: OrdersService) {}
 
+  @RequirePage('pos', 'kds', 'barista', 'waiter', 'tables')
   @Get()
   async getOrders(
     @Query('statuses') statuses?: string,
@@ -20,8 +22,10 @@ export class OrdersController {
     return this.ordersService.getOrders({ statuses: statusArray, tableId, waiterId, limit: parsedLimit });
   }
 
+  @RequirePage('kds', 'pos')
   @Post('beu')
   async createBeuOrder(
+    @Req() req: any,
     @Body()
     body: {
       userId: string;
@@ -31,9 +35,10 @@ export class OrdersController {
       items: { menuItemId: string; quantity: number; notes?: string }[];
     },
   ) {
-    return this.ordersService.createBeuOrder(body);
+    return this.ordersService.createBeuOrder({ ...body, userId: req.user.id });
   }
 
+  @RequirePage('profit')
   @Get('beu')
   async getBeuOrders(
     @Query('timeframe') timeframe?: 'day' | 'week' | 'month' | 'year',
@@ -41,45 +46,59 @@ export class OrdersController {
     return this.ordersService.getBeuOrders(timeframe);
   }
 
+  @RequirePage('profit', 'kds', 'pos')
   @Get('beu-settings')
   async getBeuSettings() {
     return this.ordersService.getBeuSettings();
   }
 
+  @RequirePage('profit')
   @Patch('beu-settings')
   async updateBeuSettings(
+    @Req() req: any,
     @Body() body: { discountPercent: number; userId?: string },
   ) {
-    return this.ordersService.updateBeuSettings(body.discountPercent, body.userId);
+    return this.ordersService.updateBeuSettings(body.discountPercent, req.user.id);
   }
 
+  @RequirePage('pos', 'waiter')
   @Get('waiter-slips')
   async getWaiterSlips() {
     return this.ordersService.getWaiterDraftSlips();
   }
 
+  @RequirePage('waiter', 'pos')
   @Post('waiter-note')
   async createWaiterDraftNote(
+    @Req() req: any,
     @Body()
     body: {
       tableId?: string;
       customerName?: string;
+      clientRequestId?: string;
       waiterId: string;
       orderType?: OrderType;
       notes?: string;
       discount?: number;
       discountPercent?: number;
-      items: { menuItemId: string; quantity: number; specialInstructions?: string; selectedAddonIds?: string[]; selectedAddons?: any[] }[];
+      items: OrderItemInput[];
     },
   ) {
     try {
-      return await this.ordersService.createWaiterDraftNote(body);
+      return await this.ordersService.createWaiterDraftNote({
+        ...body,
+        // A waiter always files orders under their own name
+        waiterId: req.access.hasPage('pos') ? body.waiterId : req.user.id,
+        access: req.access,
+      });
     } catch (err: any) {
+      if (err instanceof HttpException) throw err;
       console.error('ERROR in createWaiterDraftNote:', err);
       throw new BadRequestException(err?.message || 'Failed to create waiter draft note');
     }
   }
 
+  @RequirePage('waiter', 'pos')
   @Put(':id/draft-note')
   async updateWaiterDraftNotePut(
     @Param('id') id: string,
@@ -89,23 +108,19 @@ export class OrdersController {
       tableId?: string;
       customerName?: string;
       notes?: string;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
+      items: OrderItemInput[];
     },
   ) {
     try {
       return await this.ordersService.updateWaiterDraftNote(id, body);
     } catch (err: any) {
+      if (err instanceof HttpException) throw err;
       console.error('ERROR in updateWaiterDraftNotePut:', err);
       throw new BadRequestException(err?.message || 'Failed to update waiter draft note');
     }
   }
 
+  @RequirePage('waiter', 'pos')
   @Patch(':id/draft-note')
   async updateWaiterDraftNotePatch(
     @Param('id') id: string,
@@ -115,31 +130,29 @@ export class OrdersController {
       tableId?: string;
       customerName?: string;
       notes?: string;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
+      items: OrderItemInput[];
     },
   ) {
     try {
       return await this.ordersService.updateWaiterDraftNote(id, body);
     } catch (err: any) {
+      if (err instanceof HttpException) throw err;
       console.error('ERROR in updateWaiterDraftNotePatch:', err);
       throw new BadRequestException(err?.message || 'Failed to update waiter draft note');
     }
   }
 
+  @RequirePage('pos')
   @Post('pos')
   async createPosOrder(
+    @Req() req: any,
     @Body()
     body: {
       cashierId: string;
       confirm?: boolean;
       tableId?: string;
       customerName?: string;
+      clientRequestId?: string;
       waiterId?: string;
       orderType: OrderType;
       discount?: number;
@@ -147,19 +160,22 @@ export class OrdersController {
       items: { menuItemId: string; quantity: number; specialInstructions?: string }[];
     },
   ) {
-    return this.ordersService.createPosOrder(body);
+    return this.ordersService.createPosOrder({ ...body, cashierId: req.user.id }, req.access);
   }
 
+  @RequirePage('pos')
   @Post(':id/confirm')
   async confirmOrder(
+    @Req() req: any,
     @Param('id') id: string,
-    @Body() body: { cashierId: string },
   ) {
-    return this.ordersService.confirmOrder(id, body.cashierId);
+    return this.ordersService.confirmOrder(id, req.user.id);
   }
 
+  @RequirePage('pos')
   @Put(':id/update-and-confirm')
   async updateAndConfirmOrderPut(
+    @Req() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -170,26 +186,22 @@ export class OrdersController {
       orderType?: OrderType;
       discount?: number;
       discountPercent?: number;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        tip?: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
+      items: OrderItemInput[];
     },
   ) {
     try {
-      return await this.ordersService.updateAndConfirmDraftNote(id, body);
+      return await this.ordersService.updateAndConfirmDraftNote(id, { ...body, cashierId: req.user.id }, req.access);
     } catch (err: any) {
+      if (err instanceof HttpException) throw err;
       console.error('ERROR in updateAndConfirmOrderPut:', err);
       throw new BadRequestException(err?.message || 'Failed to update and confirm order');
     }
   }
 
+  @RequirePage('pos')
   @Post(':id/update-and-confirm')
   async updateAndConfirmOrderPost(
+    @Req() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -200,26 +212,22 @@ export class OrdersController {
       orderType?: OrderType;
       discount?: number;
       discountPercent?: number;
-      items: {
-        menuItemId: string;
-        quantity: number;
-        tip?: number;
-        specialInstructions?: string;
-        selectedAddonIds?: string[];
-        selectedAddons?: any[];
-      }[];
+      items: OrderItemInput[];
     },
   ) {
     try {
-      return await this.ordersService.updateAndConfirmDraftNote(id, body);
+      return await this.ordersService.updateAndConfirmDraftNote(id, { ...body, cashierId: req.user.id }, req.access);
     } catch (err: any) {
+      if (err instanceof HttpException) throw err;
       console.error('ERROR in updateAndConfirmOrderPost:', err);
       throw new BadRequestException(err?.message || 'Failed to update and confirm order');
     }
   }
 
+  @RequirePage('pos', 'waiter')
   @Post(':id/append-items')
   async appendItems(
+    @Req() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -227,27 +235,36 @@ export class OrdersController {
       items: { menuItemId: string; quantity: number; specialInstructions?: string }[];
     },
   ) {
-    return this.ordersService.appendItemsToOrder(id, body);
+    return this.ordersService.appendItemsToOrder(id, { ...body, cashierId: req.user.id });
   }
 
+  @RequirePage('pos', 'kds', 'barista', 'waiter')
   @Patch(':id/status')
   async updateStatus(
+    @Req() req: any,
     @Param('id') id: string,
-    @Body() body: { status: OrderStatus; actorUserId?: string },
+    @Body() body: { status: OrderStatus; actorUserId?: string; reason?: string },
   ) {
-    return this.ordersService.updateOrderStatus(id, body.status, body.actorUserId);
+    return this.ordersService.updateOrderStatus(id, body.status, req.user.id, req.access, body.reason);
   }
 
+  @RequirePage('kds', 'barista')
   @Patch(':id/station-status')
   async updateStationStatus(
+    @Req() req: any,
     @Param('id') id: string,
     @Body() body: { station: 'KITCHEN' | 'BARISTA'; status: 'PENDING' | 'PREPARING' | 'READY' | 'SERVED'; actorUserId?: string },
   ) {
-    return this.ordersService.updateStationOrderStatus(id, body.station, body.status, body.actorUserId);
+    if (!req.access.hasPage(body.station === 'BARISTA' ? 'barista' : 'kds')) {
+      throw new ForbiddenException('Your role does not run this station.');
+    }
+    return this.ordersService.updateStationOrderStatus(id, body.station, body.status, req.user.id);
   }
 
+  @RequirePage('kds')
   @Post(':id/cooking-waste')
   async recordCookingWaste(
+    @Req() req: any,
     @Param('id') id: string,
     @Body()
     body: {
@@ -258,9 +275,10 @@ export class OrdersController {
       removeFromCooking?: boolean;
     },
   ) {
-    return this.ordersService.recordCookingStageWaste(id, body);
+    return this.ordersService.recordCookingStageWaste(id, { ...body, userId: req.user.id });
   }
 
+  @RequirePage('pos')
   @Post(':id/payment')
   async recordPayment(
     @Param('id') id: string,

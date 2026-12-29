@@ -1,8 +1,9 @@
 import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { AccessGuard, RequirePage } from '../auth/access.guard';
 import { MenuService } from './menu.service';
 
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), AccessGuard)
 @Controller('menu')
 export class MenuController {
   constructor(private menuService: MenuService) {}
@@ -12,6 +13,7 @@ export class MenuController {
     return this.menuService.getCategories();
   }
 
+  @RequirePage('products')
   @Post('categories')
   async createCategory(
     @Body()
@@ -25,6 +27,7 @@ export class MenuController {
     return this.menuService.createCategory(body);
   }
 
+  @RequirePage('products')
   @Patch('categories/:id')
   async updateCategory(
     @Param('id') id: string,
@@ -39,6 +42,7 @@ export class MenuController {
     return this.menuService.updateCategory(id, body);
   }
 
+  @RequirePage('products')
   @Delete('categories/:id')
   async deleteCategory(@Param('id') id: string) {
     return this.menuService.deleteCategory(id);
@@ -49,6 +53,7 @@ export class MenuController {
     return this.menuService.getMenuItems(categoryId);
   }
 
+  @RequirePage('products')
   @Post('items')
   async createMenuItem(
     @Body()
@@ -65,6 +70,7 @@ export class MenuController {
     return this.menuService.createMenuItem(body);
   }
 
+  @RequirePage('products')
   @Patch('items/:id')
   async updateMenuItem(
     @Param('id') id: string,
@@ -83,11 +89,13 @@ export class MenuController {
     return this.menuService.updateMenuItem(id, body);
   }
 
+  @RequirePage('products')
   @Delete('items/:id')
   async deleteMenuItem(@Param('id') id: string) {
     return this.menuService.deleteMenuItem(id);
   }
 
+  @RequirePage('products', 'inventory')
   @Post('items/:id/recipe')
   async saveItemRecipe(
     @Param('id') id: string,
@@ -107,6 +115,7 @@ export class MenuController {
     return this.menuService.getTables();
   }
 
+  @RequirePage('tables')
   @Post('tables')
   async createTable(
     @Body() body: { tableNumber: string; capacity?: number; status?: 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' },
@@ -114,6 +123,7 @@ export class MenuController {
     return this.menuService.createTable(body);
   }
 
+  @RequirePage('tables')
   @Patch('tables/:id')
   async updateTable(
     @Param('id') id: string,
@@ -122,6 +132,7 @@ export class MenuController {
     return this.menuService.updateTable(id, body);
   }
 
+  @RequirePage('tables')
   @Delete('tables/:id')
   async deleteTable(@Param('id') id: string) {
     return this.menuService.deleteTable(id);
@@ -133,6 +144,7 @@ export class MenuController {
     return this.menuService.getAllAddons();
   }
 
+  @RequirePage('products')
   @Post('addons')
   async createAddon(
     @Body()
@@ -149,6 +161,7 @@ export class MenuController {
     return this.menuService.createAddon(body);
   }
 
+  @RequirePage('products')
   @Patch('addons/:id')
   async updateAddon(
     @Param('id') id: string,
@@ -167,6 +180,7 @@ export class MenuController {
     return this.menuService.updateAddon(id, body);
   }
 
+  @RequirePage('products')
   @Delete('addons/:id')
   async deleteAddon(@Param('id') id: string) {
     return this.menuService.deleteAddon(id);

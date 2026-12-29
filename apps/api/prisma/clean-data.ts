@@ -1,8 +1,20 @@
 import { PrismaClient, TableStatus } from '@prisma/client';
+import { confirmDatabase } from './confirm-database';
 
 const prisma = new PrismaClient();
 
+// The owner's settings are stored as audit log rows, so these must survive a clean-up.
+const SETTINGS_ENTITIES = [
+  'SYSTEM_CONFIG',
+  'BusinessSettings',
+  'INGREDIENT_META',
+  'STOCK_CATEGORY',
+  'PUSH_SUBSCRIPTION',
+  'User',
+];
+
 async function cleanData() {
+  confirmDatabase('deletes every order, payment, expense and stock movement');
   console.log('🧹 Purging operational, transactional, and mock test data...');
 
   // 1. Delete Order-related data
@@ -41,8 +53,10 @@ async function cleanData() {
   const deletedShifts = await prisma.cashierShift.deleteMany({});
   console.log(`Deleted ${deletedShifts.count} cashier shifts`);
 
-  const deletedAuditLogs = await prisma.auditLog.deleteMany({});
-  console.log(`Deleted ${deletedAuditLogs.count} audit logs`);
+  const deletedAuditLogs = await prisma.auditLog.deleteMany({
+    where: { entityName: { notIn: SETTINGS_ENTITIES } },
+  });
+  console.log(`Deleted ${deletedAuditLogs.count} audit logs (settings kept)`);
 
   // 7. Reset all Dining Tables to AVAILABLE
   const updatedTables = await prisma.diningTable.updateMany({
