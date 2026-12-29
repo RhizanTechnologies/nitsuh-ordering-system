@@ -10,6 +10,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrismaService = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
+const clean_test_data_1 = require("./clean-test-data");
 let PrismaService = PrismaService_1 = class PrismaService extends client_1.PrismaClient {
     constructor() {
         super(...arguments);
@@ -34,6 +35,7 @@ let PrismaService = PrismaService_1 = class PrismaService extends client_1.Prism
             catch (idxErr) {
                 this.logger.warn(`Could not update orderNumber index: ${idxErr?.message}`);
             }
+            await (0, clean_test_data_1.cleanTestDataOnce)(this);
         }
         catch (err) {
             this.logger.error('Database connection error on boot:', err?.message || err);
