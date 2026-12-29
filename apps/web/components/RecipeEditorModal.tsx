@@ -5,6 +5,7 @@ import { X, Plus, Trash2, Check, ChefHat, ArrowLeft } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 interface RecipeEditorWorkspaceProps {
   mode?: 'modal' | 'page';
@@ -156,7 +157,7 @@ export function RecipeEditorWorkspace({
   // Save recipe
   const handleSave = async () => {
     if (recipeLines.length === 0) {
-      setError('Please add at least one ingredient to this recipe.');
+      setError(tr("Please add at least one ingredient to this recipe."));
       return;
     }
     setSaving(true);
@@ -177,7 +178,7 @@ export function RecipeEditorWorkspace({
       onRecipeSaved();
       onClose();
     } catch (e: any) {
-      setError(e.message || 'Error saving recipe');
+      setError(e.message || tr("Error saving recipe"));
     } finally {
       setSaving(false);
     }
@@ -221,7 +222,7 @@ export function RecipeEditorWorkspace({
             {t('recipe_studio_title', 'Recipe Studio')}
           </div>
           <h1 className="text-base sm:text-xl font-heading font-extrabold text-stone-900 tracking-tight truncate">
-            {activeItem.name}
+            {tr(activeItem.name)}
           </h1>
         </div>
       </div>
@@ -235,7 +236,7 @@ export function RecipeEditorWorkspace({
           >
             {allMenuItems.map((item) => (
               <option key={item.id} value={item.id} className="bg-white text-stone-900">
-                {item.name} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
+                {tr(item.name)} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
               </option>
             ))}
           </select>
@@ -262,12 +263,12 @@ export function RecipeEditorWorkspace({
                 >
                   {allMenuItems.map((item) => (
                     <option key={item.id} value={item.id} className="bg-white text-stone-900">
-                      {item.name} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
+                      {tr(item.name)} ({Number(item.price).toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}) {item.recipe?.ingredients?.length ? '✓' : t('recipe_no_recipe', '(No Recipe)')}
                     </option>
                   ))}
                 </select>
               ) : (
-                <span className="text-sm sm:text-base font-bold text-emerald-700 truncate">{activeItem.name}</span>
+                <span className="text-sm sm:text-base font-bold text-emerald-700 truncate">{tr(activeItem.name)}</span>
               )}
             </div>
           </div>
@@ -276,7 +277,7 @@ export function RecipeEditorWorkspace({
           type="button"
           onClick={onClose}
           className="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center transition text-stone-500 hover:text-stone-900 cursor-pointer flex-shrink-0"
-          aria-label="Close"
+          aria-label={tr("Close")}
         >
           <X className="w-4 h-4" />
         </button>
@@ -410,7 +411,7 @@ export function RecipeEditorWorkspace({
                 <option value="" className="bg-white text-stone-500">{t('recipe_add_from_inventory', '+ Add an ingredient from inventory...')}</option>
                 {availableIngredients.map((ing) => (
                   <option key={ing.id} value={ing.id} className="bg-white text-stone-900">
-                    {ing.name} ({ing.category || 'General'}) • {Number(ing.currentCostPerBaseUnit).toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {ing.baseUnit?.symbol || 'g'}
+                    {ing.name} ({tr(ing.category) || tr("General")}) • {Number(ing.currentCostPerBaseUnit).toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(ing.baseUnit?.symbol) || tr('g')}
                   </option>
                 ))}
               </select>
@@ -423,7 +424,7 @@ export function RecipeEditorWorkspace({
               <div className="py-12 text-center text-xs text-stone-500 bg-stone-50/80 border border-dashed border-stone-200 rounded-3xl p-6">
                 <ChefHat className="w-8 h-8 text-emerald-600/50 mx-auto mb-2" />
                 <div className="font-bold text-stone-900 text-sm">{t('recipe_no_ingredients', 'No ingredients in this recipe yet')}</div>
-                <div className="text-xs text-stone-500 mt-1">Select an ingredient above to start calculating portion cost.</div>
+                <div className="text-xs text-stone-500 mt-1">{tr("Select an ingredient above to start calculating portion cost.")}</div>
               </div>
             ) : (
               recipeLines.map((line) => {
@@ -438,7 +439,7 @@ export function RecipeEditorWorkspace({
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-sm text-stone-900 truncate">{line.name}</div>
                       <div className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                        {lang === 'am' ? 'ዋጋ' : 'Unit Cost'}: <span className="text-stone-700 font-semibold">{line.unitCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {line.symbol}</span>
+                        {lang === 'am' ? 'ዋጋ' : 'Unit Cost'}: <span className="text-stone-700 font-semibold">{line.unitCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(line.symbol)}</span>
                       </div>
                     </div>
 
@@ -472,7 +473,7 @@ export function RecipeEditorWorkspace({
                           }
                           className="w-20 bg-transparent text-xs font-black text-stone-900 tabular-nums focus:outline-none text-right"
                         />
-                        <span className="text-stone-500 font-bold text-xs">{line.symbol}</span>
+                        <span className="text-stone-500 font-bold text-xs">{tr(line.symbol)}</span>
                       </div>
 
                       {/* Line Cost */}

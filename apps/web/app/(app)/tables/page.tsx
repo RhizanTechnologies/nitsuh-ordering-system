@@ -24,6 +24,7 @@ import { calculatePrepTime } from '@/lib/timer-utils';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
+import { tr } from '@/lib/tr';
 
 export default function TablesPage() {
   const { currentUser } = useAppStore();
@@ -121,10 +122,10 @@ export default function TablesPage() {
           status: 'AVAILABLE',
         }),
       });
-      showToast(`"${nextNum}" automatically created!`, 'success');
+      showToast(tr("\"{0}\" automatically created!", nextNum), 'success');
       loadTables();
     } catch (err: any) {
-      showToast(err.message || 'Failed to auto-add table', 'error');
+      showToast(err.message || tr("Failed to auto-add table"), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -141,7 +142,7 @@ export default function TablesPage() {
   const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tableNumber.trim()) {
-      showToast('Table name or identifier is required', 'error');
+      showToast(tr("Table name or identifier is required"), 'error');
       return;
     }
     setFormLoading(true);
@@ -154,12 +155,12 @@ export default function TablesPage() {
           status,
         }),
       });
-      showToast(`Table "${tableNumber}" added successfully!`, 'success');
+      showToast(tr("Table \"{0}\" added successfully!", tableNumber), 'success');
       setShowAddForm(false);
       setTableNumber('');
       loadTables();
     } catch (err: any) {
-      showToast(err.message || 'Failed to add table', 'error');
+      showToast(err.message || tr("Failed to add table"), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -178,11 +179,11 @@ export default function TablesPage() {
           status,
         }),
       });
-      showToast(`Table "${tableNumber}" updated successfully!`, 'success');
+      showToast(tr("Table \"{0}\" updated successfully!", tableNumber), 'success');
       setEditingTableId(null);
       loadTables();
     } catch (err: any) {
-      showToast(err.message || 'Failed to update table', 'error');
+      showToast(err.message || tr("Failed to update table"), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -203,10 +204,10 @@ export default function TablesPage() {
         method: 'PATCH',
         body: JSON.stringify({ status: 'AVAILABLE' }),
       });
-      showToast(`Table "${name}" has been released and is now Available.`, 'success');
+      showToast(tr("Table \"{0}\" has been released and is now Available.", name), 'success');
       await loadTables();
     } catch (err: any) {
-      showToast(err.message || 'Failed to release table', 'error');
+      showToast(err.message || tr("Failed to release table"), 'error');
     } finally {
       setLoading(false);
     }
@@ -218,7 +219,7 @@ export default function TablesPage() {
     const hasActiveOrders = activeOrders.some((o) => o.tableId === tableId);
     if (table?.status === 'OCCUPIED' || hasActiveOrders) {
       showToast(
-        `Cannot delete table "${name}" while it is occupied. Please release or settle the table before deleting.`,
+        tr("Cannot delete table \"{0}\" while it is occupied. Please release or settle the table before deleting.", name),
         'error',
       );
       return;
@@ -234,11 +235,11 @@ export default function TablesPage() {
       await fetchApi(`/menu/tables/${id}`, {
         method: 'DELETE',
       });
-      showToast(`Table "${name}" removed.`, 'success');
+      showToast(tr("Table \"{0}\" removed.", name), 'success');
       setDeleteModal(null);
       loadTables();
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete table. Check if table has active orders.', 'error');
+      showToast(err.message || tr("Failed to delete table. Check if table has active orders."), 'error');
     } finally {
       setDeletingTable(false);
     }
@@ -268,7 +269,7 @@ export default function TablesPage() {
               <button
                 onClick={loadTables}
                 className="p-2 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer shadow-xs"
-                title="Refresh tables"
+                title={tr("Refresh tables")}
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -278,7 +279,7 @@ export default function TablesPage() {
                   <button
                     onClick={handleInstantAutoAddNext}
                     className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 active:scale-95 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-                    title="1-Click Auto-Number & Create Next Table"
+                    title={tr("1-Click Auto-Number & Create Next Table")}
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
                     <span>{t('tables_auto_next', '+ Auto Next')}</span>
@@ -312,7 +313,7 @@ export default function TablesPage() {
                 ) : (
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
                 )}
-                <span>{toast.message}</span>
+                <span>{tr(toast.message)}</span>
               </div>
               <button
                 onClick={() => setToast(null)}
@@ -446,7 +447,7 @@ export default function TablesPage() {
                         type="button"
                         onClick={() => setEditingTableId(null)}
                         className="w-6 h-6 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition text-xs font-bold cursor-pointer"
-                        title="Cancel"
+                        title={tr("Cancel")}
                       >
                         ✕
                       </button>
@@ -460,7 +461,7 @@ export default function TablesPage() {
                         type="text"
                         value={tableNumber}
                         onChange={(e) => setTableNumber(e.target.value)}
-                        placeholder="e.g. T06 - VIP Lounge"
+                        placeholder={tr("e.g. T06 - VIP Lounge")}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-stone-50 text-stone-900 placeholder-stone-400 font-bold"
                         required
                         autoFocus
@@ -600,7 +601,7 @@ export default function TablesPage() {
                               type="button"
                               onClick={() => handleFreeTable(tableItem.id, tableItem.tableNumber)}
                               className="py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] rounded-xl transition cursor-pointer"
-                              title="Force clear table and set to Available"
+                              title={tr("Force clear table and set to Available")}
                             >
                               {t('tables_free_button', 'Free Table')}
                             </button>
@@ -616,7 +617,7 @@ export default function TablesPage() {
                     <button
                       onClick={() => handleStartEdit(tableItem)}
                       className="p-1.5 text-stone-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                      title="Edit table"
+                      title={tr("Edit table")}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -629,8 +630,8 @@ export default function TablesPage() {
                       }`}
                       title={
                         tableItem.status === 'OCCUPIED'
-                          ? 'Occupied table cannot be deleted (release or settle first)'
-                          : 'Delete table'
+                          ? tr("Occupied table cannot be deleted (release or settle first)")
+                          : tr("Delete table")
                       }
                     >
                       <Trash2 className="w-3.5 h-3.5" />

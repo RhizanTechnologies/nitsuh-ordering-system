@@ -1,5 +1,6 @@
 import { playReadyChime, playSlipChime, playKitchenChime } from './audio';
 import { fetchApi } from './api';
+import { tr } from './tr';
 
 export type NotificationType =
   | 'ORDER_CREATED'
@@ -162,7 +163,7 @@ export function dispatchNotification(
   ) {
     try {
       const notifOpts: NotificationOptions = {
-        body: item.message,
+        body: tr(item.message),
         icon: '/nitsuh-logo-circular.png',
         badge: '/nitsuh-logo.png',
         tag: item.dedupKey || item.type,
@@ -170,12 +171,12 @@ export function dispatchNotification(
       };
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification(item.title, notifOpts))
+          .then((reg) => reg.showNotification(tr(item.title), notifOpts))
           .catch(() => {
-            new Notification(item.title, notifOpts);
+            new Notification(tr(item.title), notifOpts);
           });
       } else {
-        new Notification(item.title, notifOpts);
+        new Notification(tr(item.title), notifOpts);
       }
     } catch (e) {}
   }

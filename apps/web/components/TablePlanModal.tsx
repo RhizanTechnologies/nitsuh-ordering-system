@@ -21,6 +21,7 @@ import { Button, Badge, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { useModalBackHandler } from '@/lib/useModalBackHandler';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { tr } from '@/lib/tr';
 
 interface TablePlanModalProps {
   isOpen: boolean;
@@ -118,7 +119,7 @@ export function TablePlanModal({
   const handleSaveTable = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tableNumber.trim()) {
-      setError('Please provide a table number or name.');
+      setError(tr("Please provide a table number or name."));
       return;
     }
     setLoading(true);
@@ -134,7 +135,7 @@ export function TablePlanModal({
             status,
           }),
         });
-        setSuccessMsg(`Table ${tableNumber} updated successfully.`);
+        setSuccessMsg(tr("Table {0} updated successfully.", tableNumber));
       } else {
         await fetchApi('/menu/tables', {
           method: 'POST',
@@ -144,14 +145,14 @@ export function TablePlanModal({
             status,
           }),
         });
-        setSuccessMsg(`Table ${tableNumber} created successfully.`);
+        setSuccessMsg(tr("Table {0} created successfully.", tableNumber));
       }
 
       handleCancelForm();
       await refreshTables();
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
-      setError(err.message || 'Failed to save table.');
+      setError(err.message || tr("Failed to save table."));
     } finally {
       setLoading(false);
     }
@@ -159,7 +160,7 @@ export function TablePlanModal({
 
   const handleDeleteTable = (tbl: any) => {
     if (tbl.orders && tbl.orders.length > 0) {
-      setError(`Cannot delete Table ${tbl.tableNumber} while it has an active dining bill.`);
+      setError(tr("Cannot delete Table {0} while it has an active dining bill.", tbl.tableNumber));
       return;
     }
     setTableToDelete(tbl);
@@ -170,12 +171,12 @@ export function TablePlanModal({
     setDeletingTable(true);
     try {
       await fetchApi(`/menu/tables/${tableToDelete.id}`, { method: 'DELETE' });
-      setSuccessMsg(`Table ${tableToDelete.tableNumber} deleted.`);
+      setSuccessMsg(tr("Table {0} deleted.", tableToDelete.tableNumber));
       setTableToDelete(null);
       await refreshTables();
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
-      setError(err.message || 'Failed to delete table.');
+      setError(err.message || tr("Failed to delete table."));
     } finally {
       setDeletingTable(false);
     }
@@ -404,11 +405,11 @@ export function TablePlanModal({
                 onClick={() => {
                   if (activeTab === 'floor' && onSelectTable) {
                     if (isReserved) {
-                      setError(`Table "${tableItem.tableNumber}" is currently reserved. Please select an available Open table.`);
+                      setError(tr("Table \"{0}\" is currently reserved. Please select an available Open table.", tableItem.tableNumber));
                       return;
                     }
                     if (isOccupied) {
-                      setError(`Table "${tableItem.tableNumber}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
+                      setError(tr("Table \"{0}\" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.", tableItem.tableNumber));
                       return;
                     }
                     onSelectTable(tableItem.tableNumber, tableItem);
@@ -441,7 +442,7 @@ export function TablePlanModal({
                       </span>
                       {zoneName && (
                         <span className="text-[11px] font-semibold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded-md">
-                          {zoneName}
+                          {tr(zoneName)}
                         </span>
                       )}
                     </div>
@@ -467,8 +468,8 @@ export function TablePlanModal({
                   <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1 text-[11px] font-bold border-t border-amber-500/20 pt-1.5 mb-2 text-amber-800">
                     <span className="truncate">
                       {hasActiveOrder
-                        ? `Active: #${String(tableItem.orders[0].orderNumber).replace(/^#+/, '')} • ${Number(tableItem.orders[0].totalAmount).toFixed(2)} ETB`
-                        : 'Occupied'}
+                        ? tr("Active: #{0} • {1} ETB", String(tableItem.orders[0].orderNumber).replace(/^#+/, ''), Number(tableItem.orders[0].totalAmount).toFixed(2))
+                        : tr("Occupied")}
                     </span>
                     <div className="flex items-center gap-1 shrink-0 self-end xs:self-auto">
                       <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-amber-200/90 text-amber-950 whitespace-nowrap shadow-2xs">
@@ -486,15 +487,15 @@ export function TablePlanModal({
                                 method: 'PATCH',
                                 body: JSON.stringify({ status: 'AVAILABLE' }),
                               });
-                              setSuccessMsg(`Table ${tableItem.tableNumber} is now Open.`);
+                              setSuccessMsg(tr("Table {0} is now Open.", tableItem.tableNumber));
                               await refreshTables();
                               setTimeout(() => setSuccessMsg(null), 2500);
                             } catch (err: any) {
-                              setError(err.message || 'Failed to release table');
+                              setError(err.message || tr("Failed to release table"));
                             }
                           }}
                           className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 hover:bg-emerald-600 hover:text-white text-amber-900 transition flex-shrink-0 cursor-pointer"
-                          title="Clear table and set to Open"
+                          title={tr("Clear table and set to Open")}
                         >
                           {t('tables_free', 'Free')}
                         </button>
@@ -513,7 +514,7 @@ export function TablePlanModal({
                         e.stopPropagation();
                         handleStartEdit(tableItem);
                       }}
-                      title="Edit Table"
+                      title={tr("Edit Table")}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </Button>
@@ -526,7 +527,7 @@ export function TablePlanModal({
                         handleDeleteTable(tableItem);
                       }}
                       className="text-stone-500 hover:text-[#C11221]"
-                      title={hasActiveOrder ? 'Cannot delete table with active order' : 'Delete Table'}
+                      title={hasActiveOrder ? tr("Cannot delete table with active order") : tr("Delete Table")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -539,7 +540,7 @@ export function TablePlanModal({
 
         {filteredTables.length === 0 && (
           <div className="py-12 text-center text-xs text-zinc-500">
-            No tables match the selected filter.
+            {tr("No tables match the selected filter.")}
           </div>
         )}
       </div>
@@ -553,9 +554,9 @@ export function TablePlanModal({
             </div>
 
             <div>
-              <h3 className="text-base font-black text-stone-900">Delete Table</h3>
+              <h3 className="text-base font-black text-stone-900">{tr("Delete Table")}</h3>
               <p className="text-xs text-stone-500 mt-1 leading-relaxed">
-                Are you sure you want to delete table <strong className="text-stone-800 font-bold">&quot;{tableToDelete.tableNumber}&quot;</strong>? This action will remove it from the floor plan.
+                {tr("Are you sure you want to delete table")} <strong className="text-stone-800 font-bold">&quot;{tableToDelete.tableNumber}&quot;</strong>{tr("? This action will remove it from the floor plan.")}
               </p>
             </div>
 
@@ -566,7 +567,7 @@ export function TablePlanModal({
                 onClick={() => setTableToDelete(null)}
                 className="px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -575,7 +576,7 @@ export function TablePlanModal({
                 className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-black text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 {deletingTable && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{deletingTable ? 'Deleting...' : 'Delete Table'}</span>
+                <span>{deletingTable ? tr("Deleting...") : tr("Delete Table")}</span>
               </button>
             </div>
           </div>

@@ -1,5 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export type SkeletonCardVariant =
   | 'stock'
@@ -38,11 +40,12 @@ export function Skeleton({ className, rounded = 'xl', ...props }: SkeletonProps)
 
 /** Subtle non-blocking top progress bar shown during background refreshes. */
 export function TopRefreshBar({ active, className }: { active: boolean; className?: string }) {
+  useTranslation();
   if (!active) return null;
   return (
     <div
       role="progressbar"
-      aria-label="Refreshing data"
+      aria-label={tr("Refreshing data")}
       aria-busy="true"
       className={cn('w-full h-0.5 bg-emerald-100 overflow-hidden relative flex-shrink-0', className)}
     >
@@ -297,7 +300,7 @@ export function CardGridSkeleton({
       : 'p-4 sm:p-5 bg-white border border-stone-200/90 rounded-3xl shadow-xs flex flex-col justify-between gap-3';
 
   return (
-    <div aria-busy="true" aria-label="Loading content" className={cn(gridClassName || defaultGrid)}>
+    <div aria-busy="true" aria-label={tr("Loading content")} className={cn(gridClassName || defaultGrid)}>
       {Array.from({ length: count }).map((_, idx) => (
         <div key={idx} className={cardChrome}>
           {renderCardBody(variant)}

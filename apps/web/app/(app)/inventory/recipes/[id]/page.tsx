@@ -7,8 +7,11 @@ import { fetchApi } from '@/lib/api';
 import { RecipeEditorWorkspace } from '@/components/RecipeEditorModal';
 import { StockItemModal } from '@/components/StockItemModal';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export default function RecipeEditorPage() {
+  useTranslation();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const dishId = params?.id;
@@ -33,7 +36,7 @@ export default function RecipeEditorPage() {
         setUnits(unitsData);
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to load recipe data');
+      setError(err?.message || tr("Failed to load recipe data"));
     } finally {
       setLoading(false);
     }
@@ -71,10 +74,10 @@ export default function RecipeEditorPage() {
           </div>
           <div className="space-y-1.5">
             <h1 className="text-lg font-heading font-extrabold text-stone-900">
-              {error ? 'Could not load recipe' : 'Dish not found'}
+              {error ? tr("Could not load recipe") : tr("Dish not found")}
             </h1>
             <p className="text-xs text-stone-500 leading-relaxed">
-              {error || 'The selected menu item could not be found.'}
+              {error || tr("The selected menu item could not be found.")}
             </p>
           </div>
           <button
@@ -83,7 +86,7 @@ export default function RecipeEditorPage() {
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Recipes</span>
+            <span>{tr("Back to Recipes")}</span>
           </button>
         </div>
       </div>

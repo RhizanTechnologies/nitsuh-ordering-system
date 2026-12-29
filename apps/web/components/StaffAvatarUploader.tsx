@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150', // Female Exec
@@ -55,7 +56,7 @@ export function StaffAvatarUploader({
   // Center-crop and optimize image to a crisp 256x256 square JPEG (~15-25 KB)
   const processImageFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setUploadError('Please select a valid image file (PNG, JPG, WebP, or HEIC).');
+      setUploadError(tr("Please select a valid image file (PNG, JPG, WebP, or HEIC)."));
       return;
     }
 
@@ -76,7 +77,7 @@ export function StaffAvatarUploader({
           const ctx = canvas.getContext('2d');
 
           if (!ctx) {
-            setUploadError('Could not initialize image processing canvas.');
+            setUploadError(tr("Could not initialize image processing canvas."));
             setProcessing(false);
             return;
           }
@@ -97,14 +98,14 @@ export function StaffAvatarUploader({
           setCustomSizeInfo(`Optimized: ${optimizedSizeKb} KB (${TARGET_SIZE}×${TARGET_SIZE}px)`);
         } catch (err: any) {
           console.error('Image compression error:', err);
-          setUploadError('Failed to process image. Please try another image.');
+          setUploadError(tr("Failed to process image. Please try another image."));
         } finally {
           setProcessing(false);
         }
       };
 
       img.onerror = () => {
-        setUploadError('Failed to load image file. Please try another.');
+        setUploadError(tr("Failed to load image file. Please try another."));
         setProcessing(false);
       };
 
@@ -112,7 +113,7 @@ export function StaffAvatarUploader({
     };
 
     reader.onerror = () => {
-      setUploadError('Failed to read selected file.');
+      setUploadError(tr("Failed to read selected file."));
       setProcessing(false);
     };
 
@@ -167,11 +168,11 @@ export function StaffAvatarUploader({
       {/* Section Header */}
       <div className="flex items-center justify-between">
         <label className="block text-xs font-bold text-stone-700">
-          {label}
+          {tr(label)}
         </label>
         {isCustomUpload && (
           <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-500/20">
-            <Check className="w-3 h-3" /> Custom Photo
+            <Check className="w-3 h-3" /> {tr("Custom Photo")}
           </span>
         )}
       </div>
@@ -183,7 +184,7 @@ export function StaffAvatarUploader({
           {value ? (
             <img
               src={value}
-              alt={staffName || 'Staff Avatar'}
+              alt={staffName || tr("Staff Avatar")}
               className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-emerald-500/50 shadow-md shadow-emerald-500/10"
             />
           ) : (
@@ -203,15 +204,15 @@ export function StaffAvatarUploader({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-xs font-black text-stone-900 truncate">
-              {staffName ? staffName : 'Profile Image'}
+              {staffName ? staffName : tr("Profile Image")}
             </span>
             <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-600">
-              {isCustomUpload ? 'Uploaded Photo' : isPreset ? 'Stock Preset' : 'Custom URL'}
+              {isCustomUpload ? tr("Uploaded Photo") : isPreset ? tr("Stock Preset") : tr("Custom URL")}
             </span>
           </div>
 
           <p className="text-[11px] text-stone-500 truncate mt-0.5">
-            {customSizeInfo || (isCustomUpload ? 'Square profile photo optimized for terminals' : 'Used for touch POS badges, waiter pad & receipts')}
+            {tr(customSizeInfo) || (isCustomUpload ? tr("Square profile photo optimized for terminals") : tr("Used for touch POS badges, waiter pad & receipts"))}
           </p>
 
           <div className="flex items-center gap-2 mt-1.5">
@@ -221,7 +222,7 @@ export function StaffAvatarUploader({
               className="text-[11px] font-bold text-emerald-700 hover:text-emerald-600 flex items-center gap-1 cursor-pointer"
             >
               <Upload className="w-3 h-3" />
-              <span>Change Photo</span>
+              <span>{tr("Change Photo")}</span>
             </button>
 
             {isCustomUpload && (
@@ -346,7 +347,7 @@ export function StaffAvatarUploader({
                   disabled={processing}
                   onClick={() => cameraInputRef.current?.click()}
                   className="px-3.5 py-1.5 bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  title="Take photo using mobile or laptop camera"
+                  title={tr("Take photo using mobile or laptop camera")}
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>{t('avatar_take_photo', 'Take Photo')}</span>
@@ -385,7 +386,7 @@ export function StaffAvatarUploader({
                 >
                   <img
                     src={url}
-                    alt={`Preset ${idx + 1}`}
+                    alt={tr("Preset {0}", idx + 1)}
                     className="w-full h-full object-cover"
                   />
                   {isSelected && (

@@ -5,6 +5,7 @@ import { X, CreditCard, Banknote, Smartphone, Check, Sparkles } from 'lucide-rea
 import { playPaymentChime } from '@/lib/audio';
 import { Button, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -45,7 +46,7 @@ export function PaymentModal({
       onClose();
       onShowReceipt();
     } catch (e: any) {
-      setErrorMsg(`Payment failed: ${e.message}`);
+      setErrorMsg(tr("Payment failed: {0}", e.message));
     } finally {
       setProcessing(false);
     }
@@ -83,7 +84,7 @@ export function PaymentModal({
           </div>
           {tipNumber > 0 && (
             <div className="text-[11px] text-emerald-700 font-bold mt-1">
-              Base: {orderTotal.toFixed(2)} + Tip: {tipNumber.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}
+              {tr("Base:")} {orderTotal.toFixed(2)} {tr("+ Tip:")} {tipNumber.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}
             </div>
           )}
         </div>
@@ -183,7 +184,7 @@ export function PaymentModal({
               type="text"
               value={transactionRef}
               onChange={(e) => setTransactionRef(e.target.value)}
-              placeholder="e.g. TXN-9482701..."
+              placeholder={tr("e.g. TXN-9482701...")}
             />
           </div>
         )}
@@ -205,7 +206,7 @@ export function PaymentModal({
               step="any"
               value={cashReceived}
               onChange={(e) => setCashReceived(e.target.value)}
-              placeholder={`e.g. ${Math.ceil(totalPayable)} ${lang === 'am' ? 'ብር' : 'ETB'}`}
+              placeholder={tr("e.g. {0}", `${Math.ceil(totalPayable)} ${lang === 'am' ? 'ብር' : 'ETB'}`)}
             />
           </div>
         )}

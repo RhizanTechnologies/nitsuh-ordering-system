@@ -4,6 +4,7 @@ import React from 'react';
 import { MenuImage } from '@/components/MenuImage';
 import { Plus, Minus } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export interface MenuItemCardProps {
   item: {
@@ -66,7 +67,7 @@ export function MenuItemCard({
         {/* Station Tag */}
         {item.prepSection && (
           <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 bg-black/60 backdrop-blur-xs text-white text-[8px] sm:text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider">
-            {item.prepSection}
+            {tr(item.prepSection)}
           </div>
         )}
       </div>
@@ -76,14 +77,14 @@ export function MenuItemCard({
         <div>
           <div className="flex items-center justify-between gap-1 mb-0.5">
             <span className="text-[9px] sm:text-[10px] font-bold text-stone-400 uppercase tracking-wider block truncate">
-              {item.category?.name || t('menu_products', 'Dish')}
+              {tr(item.category?.name) || t('menu_products', 'Dish')}
             </span>
           </div>
           <h3
             className="font-heading font-black text-xs sm:text-base text-stone-900 leading-snug group-hover:text-emerald-700 transition line-clamp-1"
             title={item.name}
           >
-            {item.name}
+            {tr(item.name)}
           </h3>
         </div>
 
@@ -109,7 +110,7 @@ export function MenuItemCard({
                   onUpdateQuantity?.(item, -1);
                 }}
                 className="w-5 h-5 sm:w-6 sm:h-6 rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90"
-                title="Decrease quantity"
+                title={tr("Decrease quantity")}
               >
                 <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
               </button>
@@ -123,7 +124,7 @@ export function MenuItemCard({
                   onUpdateQuantity?.(item, 1);
                 }}
                 className="w-5 h-5 sm:w-6 sm:h-6 rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90"
-                title="Increase quantity"
+                title={tr("Increase quantity")}
               >
                 <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
               </button>

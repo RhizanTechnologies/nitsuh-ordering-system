@@ -26,6 +26,7 @@ import { NotificationCenter } from '@/components/NotificationCenter';
 import { canRoleAccessPage } from '@/lib/permissions';
 import { useTranslation } from '@/lib/i18n';
 import { Globe } from 'lucide-react';
+import { tr } from '@/lib/tr';
 
 export function Navbar() {
   const router = useRouter();
@@ -283,11 +284,11 @@ export function Navbar() {
               type="button"
               onClick={toggleLanguage}
               className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-full text-xs font-black text-stone-800 transition shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap"
-              title={lang === 'en' ? 'ወደ አማርኛ ቀይር (Switch to Amharic)' : 'Switch to English'}
+              title={lang === 'en' ? 'ወደ አማርኛ ቀይር (Switch to Amharic)' : tr("Switch to English")}
             >
               <Globe className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
               <span className="sm:hidden">{lang === 'en' ? 'አማ' : 'EN'}</span>
-              <span className="hidden sm:inline">{lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}</span>
+              <span className="hidden sm:inline">{lang === 'en' ? '🇪🇹 አማ' : tr("🇬🇧 EN")}</span>
             </button>
 
             {/* User Profile Pill matching reference */}
@@ -295,7 +296,7 @@ export function Navbar() {
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-full shadow-xs transition cursor-pointer text-stone-900 font-sans"
-                title="View active session"
+                title={tr("View active session")}
               >
                 {currentUser.avatarUrl ? (
                   <img
@@ -339,11 +340,11 @@ export function Navbar() {
                           {currentUser.name}
                         </div>
                         <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-                          {currentUser.role.replace(/_/g, ' ')}
+                          {tr(currentUser.role.replace(/_/g, ' '))}
                         </div>
                         {currentUser.employeeCode && (
                           <div className="text-[10px] font-mono text-stone-500">
-                            ID: {currentUser.employeeCode}
+                            {tr("ID:")} {currentUser.employeeCode}
                           </div>
                         )}
                       </div>

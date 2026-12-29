@@ -33,6 +33,7 @@ import {
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
+import { tr } from '@/lib/tr';
 
 export function ProductManagementView() {
   const { t, lang } = useTranslation();
@@ -135,7 +136,7 @@ export function ProductManagementView() {
 
   const processAndSetImage = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      showToast('Please upload a valid image file (PNG, JPG, WebP).', 'error');
+      showToast(tr("Please upload a valid image file (PNG, JPG, WebP)."), 'error');
       return;
     }
 
@@ -265,21 +266,21 @@ export function ProductManagementView() {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        setActionMessage(`Add-on "${formAddonName}" updated successfully!`);
+        setActionMessage(tr("Add-on \"{0}\" updated successfully!", formAddonName));
       } else {
         await fetchApi('/menu/addons', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setActionMessage(`New Add-on "${formAddonName}" created!`);
+        setActionMessage(tr("New Add-on \"{0}\" created!", formAddonName));
       }
 
       setAddonModalOpen(false);
       loadData();
-      showToast(isEditingAddon ? `Add-on updated successfully!` : `New Add-on "${formAddonName}" created!`, 'success');
+      showToast(isEditingAddon ? tr("Add-on updated successfully!") : tr("New Add-on \"{0}\" created!", formAddonName), 'success');
       setTimeout(() => setActionMessage(null), 4000);
     } catch (err: any) {
-      showToast(`Error saving add-on: ${err.message}`, 'error');
+      showToast(tr("Error saving add-on: {0}", err.message), 'error');
     } finally {
       setSavingAddon(false);
     }
@@ -297,10 +298,10 @@ export function ProductManagementView() {
       const createdName = newCatName.trim();
       setNewCatName('');
       setCategoryModalOpen(false);
-      showToast(`Category "${createdName}" created successfully!`, 'success');
+      showToast(tr("Category \"{0}\" created successfully!", createdName), 'success');
       loadData();
     } catch (err: any) {
-      showToast(err.message || 'Failed to create category', 'error');
+      showToast(err.message || tr("Failed to create category"), 'error');
     } finally {
       setSavingCat(false);
     }
@@ -328,24 +329,24 @@ export function ProductManagementView() {
   const handleDeleteCategory = (cat: any) => {
     if (cat._count?.menuItems > 0 || cat._count?.addons > 0) {
       showToast(
-        `Cannot delete "${cat.name}" because it has ${cat._count?.menuItems || 0} items assigned. Reassign items first.`,
+        tr("Cannot delete \"{0}\" because it has {1} items assigned. Reassign items first.", cat.name, cat._count?.menuItems || 0),
         'error',
       );
       return;
     }
     setConfirmModal({
-      title: 'Delete Category',
-      description: `Are you sure you want to delete category "${cat.name}"?`,
+      title: tr("Delete Category"),
+      description: tr("Are you sure you want to delete category \"{0}\"?", cat.name),
       confirmText: 'Delete Category',
       isDanger: true,
       onConfirm: async () => {
         try {
           await fetchApi(`/menu/categories/${cat.id}`, { method: 'DELETE' });
           setCategories((prev) => prev.filter((c) => c.id !== cat.id));
-          showToast(`Category "${cat.name}" deleted.`, 'success');
+          showToast(tr("Category \"{0}\" deleted.", cat.name), 'success');
           loadData();
         } catch (err: any) {
-          showToast(err.message || 'Failed to delete category', 'error');
+          showToast(err.message || tr("Failed to delete category"), 'error');
         }
       },
     });
@@ -353,17 +354,17 @@ export function ProductManagementView() {
 
   const handleDeleteAddon = (addon: any) => {
     setConfirmModal({
-      title: 'Delete Add-on',
-      description: `Are you sure you want to delete add-on "${addon.name}"?`,
+      title: tr("Delete Add-on"),
+      description: tr("Are you sure you want to delete add-on \"{0}\"?", addon.name),
       confirmText: 'Delete Add-on',
       isDanger: true,
       onConfirm: async () => {
         try {
           await fetchApi(`/menu/addons/${addon.id}`, { method: 'DELETE' });
-          showToast(`Add-on "${addon.name}" removed.`, 'success');
+          showToast(tr("Add-on \"{0}\" removed.", addon.name), 'success');
           loadData();
         } catch (err: any) {
-          showToast(`Failed to delete add-on: ${err.message}`, 'error');
+          showToast(tr("Failed to delete add-on: {0}", err.message), 'error');
         }
       },
     });
@@ -377,7 +378,7 @@ export function ProductManagementView() {
       });
       loadData();
     } catch (err: any) {
-      showToast(`Failed to update add-on status: ${err.message}`, 'error');
+      showToast(tr("Failed to update add-on status: {0}", err.message), 'error');
     }
   };
 
@@ -485,21 +486,21 @@ export function ProductManagementView() {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        setActionMessage(`Product "${formName}" updated successfully!`);
+        setActionMessage(tr("Product \"{0}\" updated successfully!", formName));
       } else {
         await fetchApi('/menu/items', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setActionMessage(`New product "${formName}" added to menu!`);
+        setActionMessage(tr("New product \"{0}\" added to menu!", formName));
       }
 
       setProductModalOpen(false);
       loadData();
-      showToast(editingId ? `Product updated successfully!` : `New product "${formName}" added to menu!`, 'success');
+      showToast(editingId ? tr("Product updated successfully!") : tr("New product \"{0}\" added to menu!", formName), 'success');
       setTimeout(() => setActionMessage(null), 4000);
     } catch (err: any) {
-      showToast(`Error saving product: ${err.message}`, 'error');
+      showToast(tr("Error saving product: {0}", err.message), 'error');
     } finally {
       setSavingProduct(false);
     }
@@ -507,17 +508,17 @@ export function ProductManagementView() {
 
   const handleDeleteProduct = (item: any) => {
     setConfirmModal({
-      title: 'Remove Product',
-      description: `Are you sure you want to remove "${item.name}" from the menu?`,
+      title: tr("Remove Product"),
+      description: tr("Are you sure you want to remove \"{0}\" from the menu?", item.name),
       confirmText: 'Remove Product',
       isDanger: true,
       onConfirm: async () => {
         try {
           await fetchApi(`/menu/items/${item.id}`, { method: 'DELETE' });
-          showToast(`Product "${item.name}" removed.`, 'success');
+          showToast(tr("Product \"{0}\" removed.", item.name), 'success');
           loadData();
         } catch (err: any) {
-          showToast(`Failed to delete product: ${err.message}`, 'error');
+          showToast(tr("Failed to delete product: {0}", err.message), 'error');
         }
       },
     });
@@ -549,7 +550,7 @@ export function ProductManagementView() {
               ) : (
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
               )}
-              <span>{toast.message}</span>
+              <span>{tr(toast.message)}</span>
             </div>
             <button
               onClick={() => setToast(null)}
@@ -606,7 +607,7 @@ export function ProductManagementView() {
                 }`}
               >
                 {confirmLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{confirmLoading ? t('common_loading', 'Deleting...') : confirmModal.confirmText}</span>
+                <span>{confirmLoading ? t('common_loading', 'Deleting...') : tr(confirmModal.confirmText)}</span>
               </button>
             </div>
           </div>
@@ -626,7 +627,7 @@ export function ProductManagementView() {
             <button
               onClick={loadData}
               className="p-2.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl text-stone-700 transition cursor-pointer"
-              title="Refresh product list"
+              title={tr("Refresh product list")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -635,7 +636,7 @@ export function ProductManagementView() {
                 <button
                   onClick={() => setCategoryModalOpen(true)}
                   className="flex items-center gap-1.5 px-3.5 py-2.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-800 font-bold text-xs rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
-                  title="Create or manage product categories"
+                  title={tr("Create or manage product categories")}
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>{t('menu_add_category')}</span>
@@ -675,7 +676,7 @@ export function ProductManagementView() {
         {/* Feedback Alert Toast */}
         {actionMessage && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 font-bold flex items-center justify-between animate-in fade-in">
-            <span>{actionMessage}</span>
+            <span>{tr(actionMessage)}</span>
             <button onClick={() => setActionMessage(null)} className="text-emerald-700 hover:text-stone-900 cursor-pointer">
               <X className="w-3.5 h-3.5" />
             </button>
@@ -726,7 +727,7 @@ export function ProductManagementView() {
                   </option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c._count?.menuItems || 0})
+                      {tr(c.name)} ({c._count?.menuItems || 0})
                     </option>
                   ))}
                 </select>
@@ -749,7 +750,7 @@ export function ProductManagementView() {
             <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search add-ons..."
+              placeholder={tr("Search add-ons...")}
               value={addonSearch}
               onChange={(e) => setAddonSearch(e.target.value)}
               className="w-full bg-stone-50 border border-stone-200 focus:border-emerald-600 rounded-xl pl-10 pr-9 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none transition"
@@ -780,10 +781,10 @@ export function ProductManagementView() {
                     ? 'bg-emerald-600 text-white font-black shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
-                title="View products in responsive grid"
+                title={tr("View products in responsive grid")}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Grid</span>
+                <span>{tr("Grid")}</span>
               </button>
               <button
                 onClick={() => setViewMode('list')}
@@ -792,23 +793,23 @@ export function ProductManagementView() {
                     ? 'bg-emerald-600 text-white font-black shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
-                title="View products in clean 1-per-row list"
+                title={tr("View products in clean 1-per-row list")}
               >
                 <LayoutList className="w-3.5 h-3.5" />
-                <span>List (1 Per Row)</span>
+                <span>{tr("List (1 Per Row)")}</span>
               </button>
             </div>
 
             <div className="text-xs font-bold text-stone-500">
-              Showing{' '}
+              {tr("Showing")}{' '}
               <strong className="text-stone-900 font-black">
                 {filteredItems.length === 0
                   ? 0
                   : `${(productPage - 1) * productLimit + 1}–${Math.min(productPage * productLimit, filteredItems.length)}`}
               </strong>{' '}
-              of <strong className="text-stone-900 font-black">{filteredItems.length}</strong> products
+              {tr("of")} <strong className="text-stone-900 font-black">{filteredItems.length}</strong> {tr("products")}
               {selectedCatId && (
-                <span> in <strong className="text-emerald-700 font-black">{categories.find((c) => c.id === selectedCatId)?.name}</strong></span>
+                <span> {tr("in")} <strong className="text-emerald-700 font-black">{categories.find((c) => c.id === selectedCatId)?.name}</strong></span>
               )}
             </div>
           </div>
@@ -821,7 +822,7 @@ export function ProductManagementView() {
             <div className="space-y-2.5">
               {paginatedItems.length === 0 ? (
                 <div className="py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
-                  No products found matching your search.
+                  {tr("No products found matching your search.")}
                 </div>
               ) : (
                 paginatedItems.map((item) => {
@@ -844,10 +845,10 @@ export function ProductManagementView() {
 
                         <div className="min-w-0">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block mb-0.5">
-                            {item.category?.name || 'General'}
+                            {tr(item.category?.name) || tr("General")}
                           </span>
                           <h3 className="font-extrabold text-sm sm:text-base text-stone-900 truncate">
-                            {item.name}
+                            {tr(item.name)}
                           </h3>
                         </div>
                       </div>
@@ -855,7 +856,7 @@ export function ProductManagementView() {
                       <div className="flex items-center gap-4 shrink-0">
                         <div className="text-right">
                           <span className="text-sm sm:text-base font-black text-stone-900">
-                            {price.toFixed(2)} ETB
+                            {price.toFixed(2)} {tr("ETB")}
                           </span>
                         </div>
 
@@ -863,14 +864,14 @@ export function ProductManagementView() {
                           <button
                             onClick={() => openEditModal(item)}
                             className="p-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition border border-stone-200 cursor-pointer"
-                            title="Edit product"
+                            title={tr("Edit product")}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteProduct(item)}
                             className="p-2 text-stone-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                            title="Delete product"
+                            title={tr("Delete product")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -892,7 +893,7 @@ export function ProductManagementView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {paginatedItems.length === 0 ? (
                 <div className="col-span-full py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
-                  No products found matching your search.
+                  {tr("No products found matching your search.")}
                 </div>
               ) : (
                 paginatedItems.map((item) => {
@@ -914,13 +915,13 @@ export function ProductManagementView() {
                         </div>
 
                         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
-                          {item.category?.name || 'General'}
+                          {tr(item.category?.name) || tr("General")}
                         </span>
                         <h3 className="font-extrabold text-sm sm:text-base text-stone-900 truncate" title={item.name}>
-                          {item.name}
+                          {tr(item.name)}
                         </h3>
                         <div className="text-base font-black text-stone-900 mt-1">
-                          {price.toFixed(2)} ETB
+                          {price.toFixed(2)} {tr("ETB")}
                         </div>
                       </div>
 
@@ -930,12 +931,12 @@ export function ProductManagementView() {
                           className="flex-1 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl transition border border-stone-200 cursor-pointer flex items-center justify-center gap-1"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
-                          <span>Edit</span>
+                          <span>{tr("Edit")}</span>
                         </button>
                         <button
                           onClick={() => handleDeleteProduct(item)}
                           className="p-1.5 text-stone-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                          title="Delete product"
+                          title={tr("Delete product")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1018,12 +1019,12 @@ export function ProductManagementView() {
             {filteredAddons.length === 0 ? (
               <div className="col-span-full py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl p-6 shadow-xs">
                 <Layers className="w-8 h-8 text-emerald-600/40 mx-auto mb-2" />
-                <div className="font-bold text-stone-900 text-sm mb-1">No add-ons found</div>
+                <div className="font-bold text-stone-900 text-sm mb-1">{tr("No add-ons found")}</div>
                 <button
                   onClick={openAddAddonModal}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer mt-3 shadow-xs"
                 >
-                  + Add Modifier
+                  {tr("+ Add Modifier")}
                 </button>
               </div>
             ) : (
@@ -1032,7 +1033,7 @@ export function ProductManagementView() {
                   ? addon.menuItem.name
                   : addon.category
                   ? addon.category.name
-                  : 'All Dishes';
+                  : tr("All Dishes");
 
                 return (
                   <div
@@ -1044,15 +1045,15 @@ export function ProductManagementView() {
                     }`}
                   >
                     <div>
-                      <h3 className="font-extrabold text-sm sm:text-base text-stone-900">{addon.name}</h3>
+                      <h3 className="font-extrabold text-sm sm:text-base text-stone-900">{tr(addon.name)}</h3>
                       <span className="text-[10px] font-bold text-stone-500">
-                        {scopeLabel}
+                        {tr(scopeLabel)}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3">
                       <span className="text-sm sm:text-base font-black text-stone-900 whitespace-nowrap">
-                        +{Number(addon.price).toFixed(2)} ETB
+                        +{Number(addon.price).toFixed(2)} {tr("ETB")}
                       </span>
 
                       <button
@@ -1063,20 +1064,20 @@ export function ProductManagementView() {
                             : 'bg-stone-100 text-stone-500 border border-stone-200'
                         }`}
                       >
-                        {addon.isActive ? 'Active' : 'Paused'}
+                        {addon.isActive ? tr("Active") : tr("Paused")}
                       </button>
 
                       <button
                         onClick={() => openEditAddonModal(addon)}
                         className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg transition border border-stone-200 cursor-pointer"
-                        title="Edit add-on"
+                        title={tr("Edit add-on")}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteAddon(addon)}
                         className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        title="Delete add-on"
+                        title={tr("Delete add-on")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1155,7 +1156,7 @@ export function ProductManagementView() {
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base text-stone-900 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-emerald-600" />
-                  <span>{isEditingAddon ? 'Edit Kitchen Add-on' : 'New Kitchen Add-on'}</span>
+                  <span>{isEditingAddon ? tr("Edit Kitchen Add-on") : tr("New Kitchen Add-on")}</span>
                 </h3>
               </div>
               <button
@@ -1170,12 +1171,12 @@ export function ProductManagementView() {
               {/* Add-on Name */}
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Add-on Name *
+                  {tr("Add-on Name *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Extra Mozzarella Cheese, Extra Beef Patty (100g)"
+                  placeholder={tr("e.g. Extra Mozzarella Cheese, Extra Beef Patty (100g)")}
                   value={formAddonName}
                   onChange={(e) => setFormAddonName(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1185,14 +1186,14 @@ export function ProductManagementView() {
               {/* Selling Price */}
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Extra Selling Price (ETB charged to guest) *
+                  {tr("Extra Selling Price (ETB charged to guest) *")}
                 </label>
                 <input
                   type="number"
                   step="any"
                   min="0"
                   required
-                  placeholder="e.g. 35.00"
+                  placeholder={tr("e.g. {0}", "35.00")}
                   value={formAddonPrice}
                   onChange={(e) => setFormAddonPrice(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-black text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1202,13 +1203,13 @@ export function ProductManagementView() {
               {/* Scope Selector */}
               <div>
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Applicable Products Scope
+                  {tr("Applicable Products Scope")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: 'GLOBAL', label: 'All Dishes' },
-                    { id: 'CATEGORY', label: 'Category' },
-                    { id: 'ITEM', label: 'Single Item' },
+                    { id: 'GLOBAL', label: tr("All Dishes") },
+                    { id: 'CATEGORY', label: tr("Category") },
+                    { id: 'ITEM', label: tr("Single Item") },
                   ].map((s) => (
                     <button
                       key={s.id}
@@ -1230,7 +1231,7 @@ export function ProductManagementView() {
               {formAddonTargetType === 'CATEGORY' && (
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    Select Target Category
+                    {tr("Select Target Category")}
                   </label>
                   <select
                     value={formAddonCategoryId}
@@ -1239,7 +1240,7 @@ export function ProductManagementView() {
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id} className="bg-white text-stone-900">
-                        {c.name}
+                        {tr(c.name)}
                       </option>
                     ))}
                   </select>
@@ -1250,7 +1251,7 @@ export function ProductManagementView() {
               {formAddonTargetType === 'ITEM' && (
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    Select Target Product
+                    {tr("Select Target Product")}
                   </label>
                   <select
                     value={formAddonItemId}
@@ -1259,7 +1260,7 @@ export function ProductManagementView() {
                   >
                     {items.map((i) => (
                       <option key={i.id} value={i.id} className="bg-white text-stone-900">
-                        {i.name} ({Number(i.price).toFixed(2)} ETB)
+                        {tr(i.name)} ({Number(i.price).toFixed(2)} {tr("ETB)")}
                       </option>
                     ))}
                   </select>
@@ -1269,17 +1270,17 @@ export function ProductManagementView() {
               {/* Linked Ingredient Selector */}
               <div className="pt-2 border-t border-stone-200">
                 <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                  Linked Inventory Ingredient (for stock deduction)
+                  {tr("Linked Inventory Ingredient (for stock deduction)")}
                 </label>
                 <select
                   value={formAddonIngredientId}
                   onChange={(e) => setFormAddonIngredientId(e.target.value)}
                   className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600 cursor-pointer"
                 >
-                  <option value="" className="bg-white text-stone-500">No stock deduction (price bump only)</option>
+                  <option value="" className="bg-white text-stone-500">{tr("No stock deduction (price bump only)")}</option>
                   {ingredientsPool.map((ing) => (
                     <option key={ing.id} value={ing.id} className="bg-white text-stone-900">
-                      {ing.name} ({ing.category}) • Cost: {Number(ing.currentCostPerBaseUnit).toFixed(4)} ETB / {ing.baseUnit?.symbol || 'g'}
+                      {ing.name} ({tr(ing.category)}{tr(") • Cost:")} {Number(ing.currentCostPerBaseUnit).toFixed(4)} {tr("ETB /")} {tr(ing.baseUnit?.symbol) || tr('g')}
                     </option>
                   ))}
                 </select>
@@ -1289,7 +1290,7 @@ export function ProductManagementView() {
               {formAddonIngredientId && (
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 uppercase mb-1">
-                    Portion Deduction Quantity ({selectedIngredient?.baseUnit?.symbol || 'g'}) *
+                    {tr("Portion Deduction Quantity (")}{tr(selectedIngredient?.baseUnit?.symbol) || tr('g')}) *
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -1297,13 +1298,13 @@ export function ProductManagementView() {
                       step="any"
                       min="0"
                       required
-                      placeholder="e.g. 40"
+                      placeholder={tr("e.g. {0}", "40")}
                       value={formAddonQty}
                       onChange={(e) => setFormAddonQty(e.target.value)}
                       className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none"
                     />
                     <span className="text-xs font-bold text-stone-700 bg-stone-100 px-3 py-2 rounded-xl">
-                      {selectedIngredient?.baseUnit?.symbol || 'g'}
+                      {tr(selectedIngredient?.baseUnit?.symbol) || tr('g')}
                     </span>
                   </div>
                 </div>
@@ -1312,23 +1313,23 @@ export function ProductManagementView() {
               {/* Live Financial Calculation Card */}
               <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 space-y-2 text-xs">
                 <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                  Live Cost & Margin Analysis
+                  {tr("Live Cost & Margin Analysis")}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="bg-white p-2 rounded-xl border border-stone-200">
-                    <div className="text-[9px] text-stone-500 uppercase font-bold">Selling Price</div>
+                    <div className="text-[9px] text-stone-500 uppercase font-bold">{tr("Selling Price")}</div>
                     <div className="text-xs font-black text-stone-900 mt-0.5">
-                      {addonPriceNum.toFixed(2)} ETB
+                      {addonPriceNum.toFixed(2)} {tr("ETB")}
                     </div>
                   </div>
                   <div className="bg-white p-2 rounded-xl border border-stone-200">
-                    <div className="text-[9px] text-stone-500 uppercase font-bold">Stock Cost</div>
+                    <div className="text-[9px] text-stone-500 uppercase font-bold">{tr("Stock Cost")}</div>
                     <div className="text-xs font-black text-rose-600 mt-0.5">
-                      {addonEstimatedCost.toFixed(2)} ETB
+                      {addonEstimatedCost.toFixed(2)} {tr("ETB")}
                     </div>
                   </div>
                   <div className="bg-white p-2 rounded-xl border border-stone-200">
-                    <div className="text-[9px] text-stone-500 uppercase font-bold">Gross Margin</div>
+                    <div className="text-[9px] text-stone-500 uppercase font-bold">{tr("Gross Margin")}</div>
                     <div className={`text-xs font-black mt-0.5 ${addonMarginPercent >= 50 ? 'text-emerald-700' : 'text-stone-700'}`}>
                       {addonMarginPercent.toFixed(1)}%
                     </div>
@@ -1343,14 +1344,14 @@ export function ProductManagementView() {
                   onClick={() => setAddonModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={savingAddon}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition disabled:opacity-50 cursor-pointer active:scale-95"
                 >
-                  {savingAddon ? 'Saving...' : isEditingAddon ? 'Update Add-on' : 'Create Add-on'}
+                  {savingAddon ? tr("Saving...") : isEditingAddon ? tr("Update Add-on") : tr("Create Add-on")}
                 </button>
               </div>
             </form>
@@ -1376,7 +1377,7 @@ export function ProductManagementView() {
           <div className="bg-white text-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200/90 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <h3 className="text-base font-black text-stone-900">
-                {isEditing ? `${t('prod_edit_title', 'Edit Product')}: ${formName}` : t('prod_add_title', 'Add New Menu Product')}
+                {isEditing ? `${t('prod_edit_title', 'Edit Product')}: ${tr(formName)}` : t('prod_add_title', 'Add New Menu Product')}
               </h3>
               <button
                 onClick={() => setProductModalOpen(false)}
@@ -1392,7 +1393,7 @@ export function ProductManagementView() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Special Club Sandwich / ስፔሻል ክለብ ሳንድዊች"
+                  placeholder={tr("e.g. {0}", "Special Club Sandwich / ስፔሻል ክለብ ሳንድዊች")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2.5 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1409,7 +1410,7 @@ export function ProductManagementView() {
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id} className="bg-white text-stone-900">
-                        {c.name}
+                        {tr(c.name)}
                       </option>
                     ))}
                   </select>
@@ -1422,7 +1423,7 @@ export function ProductManagementView() {
                     step="0.01"
                     min="0"
                     required
-                    placeholder="e.g. 750"
+                    placeholder={tr("e.g. {0}", "750")}
                     value={formPrice}
                     onChange={(e) => setFormPrice(e.target.value)}
                     className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2.5 text-xs font-black text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1438,10 +1439,10 @@ export function ProductManagementView() {
                     onChange={(e) => setFormPrepSection(e.target.value)}
                     className="w-full bg-white border border-stone-300 focus:border-emerald-600 rounded-xl px-3 py-2.5 text-xs font-bold text-stone-900 focus:outline-none cursor-pointer"
                   >
-                    <option value="HOT_KITCHEN" className="bg-white text-stone-900">Kitchen - Hot (Burgers, Pastas, Eggs)</option>
-                    <option value="COLD_KITCHEN" className="bg-white text-stone-900">Kitchen - Cold (Salads, Wraps)</option>
-                    <option value="BAKERY" className="bg-white text-stone-900">Kitchen - Bakery &amp; Desserts</option>
-                    <option value="BAR_COFFEE" className="bg-white text-stone-900">Barista / Coffee Bar (Coffee, Tea, Juices, Drinks)</option>
+                    <option value="HOT_KITCHEN" className="bg-white text-stone-900">{tr("Kitchen - Hot (Burgers, Pastas, Eggs)")}</option>
+                    <option value="COLD_KITCHEN" className="bg-white text-stone-900">{tr("Kitchen - Cold (Salads, Wraps)")}</option>
+                    <option value="BAKERY" className="bg-white text-stone-900">{tr("Kitchen - Bakery & Desserts")}</option>
+                    <option value="BAR_COFFEE" className="bg-white text-stone-900">{tr("Barista / Coffee Bar (Coffee, Tea, Juices, Drinks)")}</option>
                   </select>
                 </div>
 
@@ -1462,7 +1463,7 @@ export function ProductManagementView() {
                 <label className="block font-bold text-stone-700 mb-1">{t('prod_desc_label', 'Ingredients / Description')}</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Double Beef, Double Cheese, Egg, House Mayo, tomato, onion, lettuce & Fries"
+                  placeholder={tr("e.g. Double Beef, Double Cheese, Egg, House Mayo, tomato, onion, lettuce & Fries")}
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl p-3 text-xs font-medium text-stone-900 placeholder-stone-400 focus:outline-none"
@@ -1473,14 +1474,14 @@ export function ProductManagementView() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-stone-700 text-xs uppercase tracking-wider">
-                    Product Photo (Upload File)
+                    {tr("Product Photo (Upload File)")}
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowUrlFallback(!showUrlFallback)}
                     className="text-[10px] font-semibold text-emerald-700 hover:underline transition cursor-pointer"
                   >
-                    {showUrlFallback ? 'Hide URL link' : 'Or paste web link'}
+                    {showUrlFallback ? tr("Hide URL link") : tr("Or paste web link")}
                   </button>
                 </div>
 
@@ -1490,7 +1491,7 @@ export function ProductManagementView() {
                     <div className="w-20 h-20 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 flex-shrink-0 relative">
                       <img
                         src={formImageUrl}
-                        alt="Product Preview"
+                        alt={tr("Product Preview")}
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -1498,10 +1499,10 @@ export function ProductManagementView() {
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
                         <Check className="w-4 h-4 text-emerald-600" />
-                        <span>Photo Uploaded & Ready</span>
+                        <span>{tr("Photo Uploaded & Ready")}</span>
                       </div>
                       {imageSizeInfo && (
-                        <div className="text-[10px] text-stone-500 mt-0.5 font-mono">{imageSizeInfo}</div>
+                        <div className="text-[10px] text-stone-500 mt-0.5 font-mono">{tr(imageSizeInfo)}</div>
                       )}
                       <div className="flex items-center gap-2 mt-2">
                         <button
@@ -1510,7 +1511,7 @@ export function ProductManagementView() {
                           className="px-3 py-1 bg-stone-200 hover:bg-stone-300 text-stone-900 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
                         >
                           <UploadCloud className="w-3.5 h-3.5 text-emerald-700" />
-                          Change Photo
+                          {tr("Change Photo")}
                         </button>
                         <button
                           type="button"
@@ -1521,7 +1522,7 @@ export function ProductManagementView() {
                           className="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                          Remove
+                          {tr("Remove")}
                         </button>
                       </div>
                     </div>
@@ -1543,7 +1544,7 @@ export function ProductManagementView() {
                     </div>
                     <div>
                       <div className="text-xs font-bold text-stone-900">
-                        {uploadingImage ? 'Optimizing & Processing Photo...' : 'Upload Product Photo'}
+                        {uploadingImage ? tr("Optimizing & Processing Photo...") : tr("Upload Product Photo")}
                       </div>
                     </div>
                   </div>
@@ -1553,7 +1554,7 @@ export function ProductManagementView() {
                 {showUrlFallback && (
                   <div className="pt-2 animate-in fade-in duration-150">
                     <label className="block text-[10px] font-bold text-stone-600 uppercase mb-1">
-                      Web Image URL (Optional Fallback)
+                      {tr("Web Image URL (Optional Fallback)")}
                     </label>
                     <input
                       type="url"
@@ -1581,14 +1582,14 @@ export function ProductManagementView() {
                   onClick={() => setProductModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={savingProduct}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition disabled:opacity-50 cursor-pointer active:scale-95"
                 >
-                  {savingProduct ? 'Saving...' : isEditing ? 'Update Product' : 'Add Product'}
+                  {savingProduct ? tr("Saving...") : isEditing ? tr("Update Product") : tr("Add Product")}
                 </button>
               </div>
             </form>
@@ -1650,7 +1651,7 @@ export function ProductManagementView() {
             {!categories.some((c) => c.name.toLowerCase().includes('add-on') || c.name.toLowerCase().includes('addon')) && (
               <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-amber-900">
-                  💡 Tip: Add an "Add-ons" category for extras & toppings.
+                  {tr("💡 Tip: Add an \"Add-ons\" category for extras & toppings.")}
                 </span>
                 <button
                   type="button"
@@ -1661,17 +1662,17 @@ export function ProductManagementView() {
                         method: 'POST',
                         body: JSON.stringify({ name: 'Add-ons' }),
                       });
-                      showToast('Category "Add-ons" created!', 'success');
+                      showToast(tr("Category \"Add-ons\" created!"), 'success');
                       loadData();
                     } catch (e: any) {
-                      showToast(e.message || 'Failed to add', 'error');
+                      showToast(e.message || tr("Failed to add"), 'error');
                     } finally {
                       setSavingCat(false);
                     }
                   }}
                   className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-black shrink-0 cursor-pointer"
                 >
-                  Create "Add-ons"
+                  {tr("Create \"Add-ons\"")}
                 </button>
               </div>
             )}
@@ -1724,7 +1725,7 @@ export function ProductManagementView() {
                       ) : (
                         <>
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-bold text-stone-900 truncate">{c.name}</span>
+                            <span className="font-bold text-stone-900 truncate">{tr(c.name)}</span>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-200/80 text-stone-700 shrink-0">
                               {c._count?.menuItems || 0} {t('menu_products', 'products')}
                             </span>

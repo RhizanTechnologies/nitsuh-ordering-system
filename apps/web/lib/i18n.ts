@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { setActiveLanguage } from './tr';
 
 export type Language = 'en' | 'am';
 
@@ -1504,6 +1505,10 @@ export const translations: Record<Language, Record<string, string>> = {
     inv_modal_items_desc: 'ዝርዝሩን ለማጣራት ከታች ካሉት አንዱን ይጫኑ።',
     inv_total_worth: 'ጠቅላላ ዋጋ',
     inv_items_unit: 'እቃዎች',
+    pos_takeaway: 'ይዞ መሄድ',
+    pos_search_menu: 'ሜኑ ፈልግ...',
+    tables_available: 'ነፃ',
+    waiter_cashier_orders_only: 'አዲስ ትዕዛዝ የሚገባው በካሸር (POS) ነው',
   },
 };
 
@@ -1528,6 +1533,7 @@ export function setLanguage(lang: Language) {
   if (typeof window !== 'undefined') {
     localStorage.setItem(LANG_STORAGE_KEY, lang);
     syncDocumentLanguage(lang);
+    setActiveLanguage(lang);
     window.dispatchEvent(new CustomEvent('nitsuh_lang_changed', { detail: lang }));
   }
 }
@@ -1535,13 +1541,19 @@ export function setLanguage(lang: Language) {
 export function useTranslation() {
   const [lang, setLangState] = useState<Language>('en');
 
+  // tr() follows the language this component is rendering in, so a part of the page that is still
+  // loading keeps matching the server's English until its own effect below switches it.
+  setActiveLanguage(lang);
+
   useEffect(() => {
     const initial = getLanguage();
+    setActiveLanguage(initial);
     setLangState(initial);
     syncDocumentLanguage(initial);
 
     const handleLangChange = (e: any) => {
       const next = (e.detail === 'am' ? 'am' : e.detail === 'en' ? 'en' : getLanguage()) as Language;
+      setActiveLanguage(next);
       setLangState(next);
       syncDocumentLanguage(next);
     };

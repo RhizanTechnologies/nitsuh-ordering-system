@@ -58,6 +58,9 @@ export class OrdersController {
     @Req() req: any,
     @Body() body: { discountPercent: number; userId?: string },
   ) {
+    if (req.access.role !== 'OWNER') {
+      throw new ForbiddenException('Only the Owner can change the beU discount.');
+    }
     return this.ordersService.updateBeuSettings(body.discountPercent, req.user.id);
   }
 

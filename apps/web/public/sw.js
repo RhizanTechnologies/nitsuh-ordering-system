@@ -1,5 +1,6 @@
 // Nitsuh Cafe Operations PWA Service Worker
 const CACHE_NAME = 'nitsuh-pwa-v2';
+const LANGUAGE_CACHE = 'nitsuh-language'; // written by savePushLanguage() in lib/tr.ts
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_ASSETS = [
@@ -29,7 +30,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key !== CACHE_NAME && key !== LANGUAGE_CACHE)
             .map((key) => caches.delete(key))
         )
       )
@@ -91,6 +92,42 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Amharic for notification text (same matching as lib/tr.ts); returns the text unchanged in English mode
+async function getTranslator() {
+  let dictionary = {};
+  try {
+    const saved = await (await caches.open(LANGUAGE_CACHE)).match('/push-dictionary');
+    if (saved) dictionary = await saved.json();
+  } catch (e) {}
+  const literal = (key) => key.replace(/\{\d+\}/g, '');
+  const templates = Object.keys(dictionary)
+    .filter((key) => /\{\d+\}/.test(key) && (literal(key).match(/[A-Za-z]/g) || []).length >= 3)
+    .sort((a, b) => literal(b).length - literal(a).length);
+
+  const translate = (text) => {
+    if (!text || Object.prototype.hasOwnProperty.call(dictionary, text)) return text ? dictionary[text] : text;
+    for (const key of templates) {
+      const slots = [];
+      const source = key
+        .split(/(\{\d+\})/)
+        .map((part) => {
+          const slot = part.match(/^\{(\d+)\}$/);
+          if (!slot) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          slots.push(Number(slot[1]));
+          return '([\\s\\S]*?)';
+        })
+        .join('');
+      const match = text.match(new RegExp(`^${source}$`));
+      if (!match) continue;
+      const values = {};
+      slots.forEach((slot, i) => (values[slot] = translate(match[i + 1])));
+      return dictionary[key].replace(/\{(\d+)\}/g, (_, i) => values[i] || '');
+    }
+    return text;
+  };
+  return translate;
+}
+
 // Handle incoming Web Push Notifications
 self.addEventListener('push', (event) => {
   let data = { title: 'Nitsuh Order Alert', body: 'New restaurant activity update', url: '/' };
@@ -102,8 +139,8 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const options = {
-    body: data.body,
+  const buildOptions = (tr) => ({
+    body: tr(data.body),
     icon: '/icons/icon-192x192.png',
     badge: '/icons/icon-192x192.png',
     vibrate: [150, 80, 150],
@@ -114,13 +151,15 @@ self.addEventListener('push', (event) => {
       dateOfArrival: Date.now(),
     },
     actions: [
-      { action: 'open', title: 'Open View' },
-      { action: 'close', title: 'Dismiss' },
+      { action: 'open', title: tr('Open View') },
+      { action: 'close', title: tr('Dismiss') },
     ],
-  };
+  });
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Nitsuh Foods', options)
+    getTranslator()
+      .catch(() => (text) => text)
+      .then((tr) => self.registration.showNotification(tr(data.title) || 'Nitsuh Foods', buildOptions(tr)))
   );
 });
 

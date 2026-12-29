@@ -24,6 +24,7 @@ import { playKitchenChime, playReadyChime } from '@/lib/audio';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 const formatOrderNumber = (num: any) => {
   const str = String(num || '').trim().replace(/^#+/, '');
@@ -32,7 +33,7 @@ const formatOrderNumber = (num: any) => {
 
 const getTableBadge = (order: any) => {
   if (order.orderType === 'TAKEAWAY' || !order.table?.tableNumber) {
-    return { isTakeaway: true, number: 'T/A' };
+    return { isTakeaway: true, number: tr('T/A') };
   }
   const cleaned = String(order.table.tableNumber)
     .trim()
@@ -207,7 +208,7 @@ export function BaristaDisplayView() {
       });
       setToastError(null);
     } catch (err: any) {
-      setToastError(err?.message || 'Error');
+      setToastError(err?.message || tr("Error"));
       setTimeout(() => setToastError(null), 4000);
     } finally {
       setLoadingOrderIds((prev) => ({ ...prev, [orderId]: false }));
@@ -228,7 +229,7 @@ export function BaristaDisplayView() {
       setUndoToast(null);
       loadBaristaOrders();
     } catch {
-      setToastError('Error');
+      setToastError(tr("Error"));
     }
   };
 
@@ -295,7 +296,7 @@ export function BaristaDisplayView() {
             )}`}
           >
             <Clock className="w-4 h-4" />
-            <span>{prep.minutes}m</span>
+            <span>{tr("{0}m", prep.minutes)}</span>
           </div>
         </div>
 
@@ -321,7 +322,7 @@ export function BaristaDisplayView() {
                   {imgUrl ? (
                     <img
                       src={imgUrl}
-                      alt={itm.menuItem?.name || 'Drink'}
+                      alt={itm.menuItem?.name || tr("Drink")}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -338,7 +339,7 @@ export function BaristaDisplayView() {
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm sm:text-base font-extrabold text-stone-900 line-clamp-2">
-                      {itm.menuItem?.name || 'Drink'}
+                      {tr(itm.menuItem?.name) || tr("Drink")}
                     </div>
                     {itm.specialInstructions && (
                       <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">
@@ -442,7 +443,7 @@ export function BaristaDisplayView() {
               type="button"
               onClick={enableAudio}
               className="p-2.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer"
-              aria-label="Enable audio"
+              aria-label={tr("Enable audio")}
             >
               <Volume2 className="w-4 h-4" />
             </button>
@@ -453,7 +454,7 @@ export function BaristaDisplayView() {
             onClick={() => loadBaristaOrders()}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 cursor-pointer"
-            aria-label="Refresh"
+            aria-label={tr("Refresh")}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>

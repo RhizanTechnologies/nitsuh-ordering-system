@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, WifiOff, X } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { savePushLanguage, tr } from '@/lib/tr';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -38,7 +39,12 @@ function isAtTopOfScroll(target: EventTarget | null): boolean {
 }
 
 export function PwaManager() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+
+  useEffect(() => {
+    savePushLanguage();
+  }, [lang]);
+
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -256,7 +262,7 @@ export function PwaManager() {
         <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 text-stone-900 shadow-xl border border-stone-200 backdrop-blur-md max-w-[calc(100vw-2rem)]">
           <img
             src="/icons/icon-192x192.png"
-            alt="Nitsuh"
+            alt={tr("Nitsuh")}
             className="h-9 w-9 rounded-xl flex-shrink-0"
           />
           <div className="min-w-0">
@@ -274,7 +280,7 @@ export function PwaManager() {
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Dismiss install prompt"
+            aria-label={tr("Dismiss install prompt")}
             className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition cursor-pointer"
           >
             <X className="h-4 w-4" />

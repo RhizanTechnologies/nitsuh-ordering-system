@@ -16,6 +16,7 @@ import {
 import { Button, Badge, Input } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { dateLocale, tr } from '@/lib/tr';
 
 interface ActiveOrdersModalProps {
   isOpen: boolean;
@@ -181,12 +182,12 @@ export function ActiveOrdersModal({
                       {isTakeaway ? (
                         <Badge variant="purple">
                           <ShoppingBag className="w-3 h-3" />
-                          TAKEAWAY ({order.customerName || 'Pickup'})
+                          {tr("TAKEAWAY (")}{tr(order.customerName) || tr("Pickup")})
                         </Badge>
                       ) : (
                         <Badge variant="info">
                           <Utensils className="w-3 h-3" />
-                          Table {order.table?.tableNumber || 'Counter'}
+                          {tr("Table")} {order.table?.tableNumber || tr("Counter")}
                         </Badge>
                       )}
 
@@ -202,12 +203,12 @@ export function ActiveOrdersModal({
                             : 'default'
                         }
                       >
-                        {order.status}
+                        {tr(order.status)}
                       </Badge>
 
                       {/* Payment Status */}
                       <Badge variant={isPaid ? 'success' : 'destructive'}>
-                        {isPaid ? 'PAID' : 'UNPAID'}
+                        {isPaid ? tr('PAID') : tr('UNPAID')}
                       </Badge>
                     </div>
 
@@ -215,29 +216,29 @@ export function ActiveOrdersModal({
                     <div className="flex items-center gap-3 text-[11px] text-stone-500 flex-wrap">
                       <div className="flex items-center gap-1 font-semibold text-stone-700">
                         <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Cashier:</span>
+                        <span>{tr("Cashier:")}</span>
                         <span className="font-bold text-emerald-700">
-                          {order.cashier?.name || 'Assigned Station'}
+                          {order.cashier?.name || tr("Assigned Station")}
                         </span>
                       </div>
 
                       {order.waiter && (
                         <div className="flex items-center gap-1 text-stone-700">
                           <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Server:</span>
+                          <span>{tr("Server:")}</span>
                           <span className="font-semibold">{order.waiter.name}</span>
                         </div>
                       )}
 
                       <div className="flex items-center gap-1 text-stone-400">
                         <Clock className="w-3 h-3" />
-                        <span>{new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span>{new Date(order.createdAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                     </div>
 
                     {/* Items Summary Line */}
                     <div className="text-xs text-stone-600 font-medium truncate pt-1">
-                      {order.items?.map((itm: any) => `${itm.quantity}x ${itm.menuItem?.name || itm.name}`).join(', ')}
+                      {order.items?.map((itm: any) => `${itm.quantity}x ${tr(itm.menuItem?.name || itm.name)}`).join(', ')}
                     </div>
                   </div>
 
@@ -262,7 +263,7 @@ export function ActiveOrdersModal({
                             onAppendItems(order);
                             onClose();
                           }}
-                          title="Add more items to this order"
+                          title={tr("Add more items to this order")}
                         >
                           <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
                           <span>{t('active_orders_add_items', '+ Items')}</span>

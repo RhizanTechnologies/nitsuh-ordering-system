@@ -17,6 +17,7 @@ import {
   X,
   FileText,
 } from 'lucide-react';
+import { tr } from '@/lib/tr';
 
 export function NotificationToastContainer() {
   const router = useRouter();
@@ -128,16 +129,16 @@ export function NotificationToastContainer() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
                   <span className="font-heading font-black text-xs sm:text-sm leading-tight text-white">
-                    {toast.title}
+                    {tr(toast.title)}
                   </span>
                   {toast.tableNumber && (
                     <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-md ${style.badge}`}>
-                      {toast.tableNumber}
+                      {tr(toast.tableNumber)}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-stone-200 leading-snug line-clamp-2">
-                  {toast.message}
+                  {tr(toast.message)}
                 </p>
               </div>
 
@@ -145,7 +146,7 @@ export function NotificationToastContainer() {
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 className="p-1 rounded-lg text-stone-400 hover:text-white hover:bg-white/10 transition shrink-0 cursor-pointer"
-                title="Dismiss"
+                title={tr("Dismiss")}
               >
                 <X className="w-3.5 h-3.5" />
               </button>

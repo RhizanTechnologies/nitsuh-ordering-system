@@ -6,6 +6,7 @@ import { fetchApi } from '@/lib/api';
 import { KeyRound, Lock, X, Check, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { Button, Input, Card } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 interface ChangeCredentialsModalProps {
   isOpen: boolean;
@@ -58,15 +59,15 @@ export function ChangeCredentialsModal({ isOpen, onClose }: ChangeCredentialsMod
     setError(null);
 
     if (currentUser.role !== 'OWNER' && !currentPin.trim()) {
-      setError('Please enter your current 4-digit PIN');
+      setError(tr("Please enter your current 4-digit PIN"));
       return;
     }
     if (!newPin.trim() || !/^\d{4,6}$/.test(newPin.trim())) {
-      setError('New PIN must be 4 to 6 numeric digits');
+      setError(tr("New PIN must be 4 to 6 numeric digits"));
       return;
     }
     if (newPin !== confirmPin) {
-      setError('New PIN and Confirm PIN do not match');
+      setError(tr("New PIN and Confirm PIN do not match"));
       return;
     }
 
@@ -85,12 +86,12 @@ export function ChangeCredentialsModal({ isOpen, onClose }: ChangeCredentialsMod
         login(storedToken, { ...currentUser, ...res.user });
       }
 
-      setSuccessMsg(res.message || 'Your PIN has been changed successfully!');
+      setSuccessMsg(tr(res.message) || tr("Your PIN has been changed successfully!"));
       setTimeout(() => {
         handleClose();
       }, 1800);
     } catch (err: any) {
-      setError(err.message || 'Failed to update PIN. Please verify your current PIN.');
+      setError(err.message || tr("Failed to update PIN. Please verify your current PIN."));
     } finally {
       setSubmitting(false);
     }
@@ -101,15 +102,15 @@ export function ChangeCredentialsModal({ isOpen, onClose }: ChangeCredentialsMod
     setError(null);
 
     if (!currentPassword) {
-      setError('Please enter your current password');
+      setError(tr("Please enter your current password"));
       return;
     }
     if (!newPassword || newPassword.length < 6) {
-      setError('New password must be at least 6 characters long');
+      setError(tr("New password must be at least 6 characters long"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('New password and Confirm Password do not match');
+      setError(tr("New password and Confirm Password do not match"));
       return;
     }
 
@@ -128,12 +129,12 @@ export function ChangeCredentialsModal({ isOpen, onClose }: ChangeCredentialsMod
         login(storedToken, { ...currentUser, ...res.user });
       }
 
-      setSuccessMsg(res.message || 'Your password has been changed successfully!');
+      setSuccessMsg(tr(res.message) || tr("Your password has been changed successfully!"));
       setTimeout(() => {
         handleClose();
       }, 1800);
     } catch (err: any) {
-      setError(err.message || 'Failed to update password. Please check your current password.');
+      setError(err.message || tr("Failed to update password. Please check your current password."));
     } finally {
       setSubmitting(false);
     }
@@ -199,7 +200,7 @@ export function ChangeCredentialsModal({ isOpen, onClose }: ChangeCredentialsMod
           </div>
         ) : (
           <div className="mt-3 text-[11px] text-stone-600">
-            Enter your current 4-digit PIN to choose a new PIN code for terminal authentication.
+            {tr("Enter your current 4-digit PIN to choose a new PIN code for terminal authentication.")}
           </div>
         )}
 

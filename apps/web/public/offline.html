@@ -84,5 +84,17 @@
       </p>
       <button type="button" onclick="window.location.reload()">Retry Connection</button>
     </main>
+    <script>
+      try {
+        if (localStorage.getItem('nitsuh_lang') === 'am') {
+          document.documentElement.lang = 'am';
+          document.querySelector('.badge').textContent = 'ከመስመር ውጭ';
+          document.querySelector('h1').textContent = 'ግንኙነት የለም';
+          document.querySelector('p').textContent =
+            'የቀጥታ ትዕዛዞችን፣ የኩሽና ትዕዛዞችን እና ክምችትን ለማዘመን የኢንተርኔት ግንኙነት ያስፈልጋል።';
+          document.querySelector('button').textContent = 'እንደገና ሞክር';
+        }
+      } catch (e) {}
+    </script>
   </body>
 </html>

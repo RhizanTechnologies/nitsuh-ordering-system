@@ -4,6 +4,7 @@ import React from 'react';
 import { Printer, X } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { dateLocale, tr } from '@/lib/tr';
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -77,7 +78,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
           <div className="text-center space-y-1">
             <div className="flex justify-center mb-1">
               <div className="w-12 h-12 rounded-full border border-stone-200 overflow-hidden flex items-center justify-center shadow-xs">
-                <img src="/nitsuh-logo.png" alt="Nitsuh Logo" className="w-full h-full object-cover" />
+                <img src="/nitsuh-logo.png" alt={tr("Nitsuh Logo")} className="w-full h-full object-cover" />
               </div>
             </div>
             <div className="font-black text-sm uppercase tracking-wider text-black">
@@ -101,7 +102,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
               <span className="font-bold">{order.orderNumber}</span>
             </div>
             <div className="flex justify-between">
-              <span>{lang === 'am' ? 'የትዕዛዝ ዓይነት:' : 'Order Type:'}</span>
+              <span>{lang === 'am' ? 'የትዕዛዝ ዓይነት:' : tr("Order Type:")}</span>
               <span className="font-bold">
                 {order.orderType === 'TAKEAWAY'
                   ? `🛍️ ${t('waiter_takeaway_label', 'TAKEAWAY')}`
@@ -109,25 +110,25 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
               </span>
             </div>
             <div className="flex justify-between">
-              <span>{lang === 'am' ? 'ደንበኛ:' : 'Customer:'}</span>
-              <span>{order.customerName || (lang === 'am' ? 'እንግዳ' : 'Guest')}</span>
+              <span>{lang === 'am' ? 'ደንበኛ:' : tr("Customer:")}</span>
+              <span>{tr(order.customerName) || (lang === 'am' ? 'እንግዳ' : 'Guest')}</span>
             </div>
             <div className="flex justify-between">
               <span>{t('receipt_date', 'Date & Time:')}</span>
-              <span>{new Date(order.createdAt || Date.now()).toLocaleString()}</span>
+              <span>{new Date(order.createdAt || Date.now()).toLocaleString(dateLocale())}</span>
             </div>
             <div className="flex justify-between">
               <span>{t('receipt_cashier', 'Cashier:')}</span>
-              <span className="font-bold text-gray-800">{order.cashier?.name || (lang === 'am' ? 'ካሸር' : 'Cashier Station')}</span>
+              <span className="font-bold text-gray-800">{order.cashier?.name || (lang === 'am' ? 'ካሸር' : tr('Cashier Station'))}</span>
             </div>
             {order.waiter?.name && (
               <div className="flex justify-between">
-                <span>{lang === 'am' ? 'አስተናጋጅ:' : 'Waiter / Server:'}</span>
+                <span>{lang === 'am' ? 'አስተናጋጅ:' : tr("Waiter / Server:")}</span>
                 <span className="font-bold text-gray-800">{order.waiter.name}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span>{lang === 'am' ? 'የክፍያ ዘዴ:' : 'Payment Method:'}</span>
+              <span>{lang === 'am' ? 'የክፍያ ዘዴ:' : tr("Payment Method:")}</span>
               <span className={`font-bold uppercase ${isPaid ? 'text-emerald-800' : 'text-black'}`}>{paymentLabel}</span>
             </div>
           </div>
@@ -140,7 +141,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
               <span className="w-1/3 text-right">{t('receipt_amount', 'Price')}</span>
             </div>
             {order.items?.map((item: any, idx: number) => {
-              const name = item.menuItem?.name || item.name || 'Item';
+              const name = tr(item.menuItem?.name || item.name || tr('Item'));
               const price = Number(item.unitPrice || item.price || 0);
               const qty = item.quantity || 1;
               const lineTotal = Number(item.subtotal || price * qty);
@@ -207,7 +208,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
             <p className="font-bold">{t('receipt_thank_you', 'Thank you for dining with Nitsuh Foods!')}</p>
             <p>{lang === 'am' ? 'እባክዎ ይህን ሂሳብ ለመረጃ ያስቀምጡ።' : 'Please keep this bill for your records.'}</p>
             <p className="text-[9px] text-gray-400 font-sans mt-2">
-              System powered by Nitsuh POS &bull; www.nitsuh.et
+              {tr("System powered by Nitsuh POS • www.nitsuh.et")}
             </p>
           </div>
         </div>
@@ -226,7 +227,7 @@ export function ReceiptModal({ isOpen, onClose, order }: ReceiptModalProps) {
             variant="secondary"
             onClick={onClose}
           >
-            Done
+            {tr("Done")}
           </Button>
         </div>
       </div>

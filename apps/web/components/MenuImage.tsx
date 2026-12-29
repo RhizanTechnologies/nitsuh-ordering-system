@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Utensils, Coffee, Pizza, Wine, Cake, Sandwich, Sparkles, Soup, CupSoda } from 'lucide-react';
+import { tr } from '@/lib/tr';
 
 interface MenuImageProps {
   src?: string | null;
@@ -80,7 +81,7 @@ export function MenuImage({
           {fallback.icon}
         </div>
         <span className="text-[11px] font-black text-stone-700 dark:text-zinc-300 mt-2 truncate max-w-[85%] text-center px-2">
-          {alt.split('/')[0].trim()}
+          {tr(alt).split('/')[0].trim()}
         </span>
       </div>
     );
@@ -89,7 +90,7 @@ export function MenuImage({
   return (
     <img
       src={src}
-      alt={alt}
+      alt={tr(alt)}
       loading="lazy"
       onError={() => setHasError(true)}
       className={className}

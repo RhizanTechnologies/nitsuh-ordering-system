@@ -58,6 +58,7 @@ import {
 
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
+import { dateLocale, tr } from '@/lib/tr';
 
 const formatOrderNumber = (num?: string | number | null) => {
   if (!num) return '';
@@ -83,7 +84,7 @@ const getAmountDue = (order: any) =>
 export function PosView() {
   const { t, lang } = useTranslation();
 
-  const formatTableDisplay = (tableNum?: string | null, fallback = 'Assigned') => {
+  const formatTableDisplay = (tableNum?: string | null, fallback = tr("Assigned")) => {
     if (!tableNum) return fallback;
     const num = formatTableNumber(tableNum);
     return `${t('waiter_table_label', 'Table')} ${num}`;
@@ -235,7 +236,7 @@ export function PosView() {
               const filtered = usersData.filter(
                 (u: any) =>
                   u.isActive !== false &&
-                  (u.role === 'WAITER' || u.role === 'CASHIER' || (currentUser?.id && u.id === currentUser.id))
+                  (u.role === 'OWNER' || u.role === 'WAITER' || u.role === 'CASHIER' || (currentUser?.id && u.id === currentUser.id))
               );
               setStaffList(filtered);
               if (currentUser?.id) {
@@ -494,8 +495,8 @@ export function PosView() {
   const dayBeforeDateLabel = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() - 2);
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  }, []);
+    return d.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
+  }, [lang]);
 
   // Breakdown counts for the past 3 days and all-time
   const dayCounts = useMemo(() => {
@@ -589,7 +590,7 @@ export function PosView() {
       if (!customSpecificDate) return t('pos_specific_date', 'Specific Date');
       try {
         const [y, m, d] = customSpecificDate.split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
       } catch {
         return customSpecificDate;
       }
@@ -705,18 +706,18 @@ export function PosView() {
     try {
       const date = new Date(dateStr);
       const dayKey = getOrderDayKey(date);
-      const timeStr = date.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const timeStr = date.toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
       if (dayKey === 'today') {
         const diffMins = Math.floor((Date.now() - date.getTime()) / 60000);
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
+        if (diffMins < 1) return tr("Just now");
+        if (diffMins < 60) return tr("{0}m ago", diffMins);
         return timeStr;
       }
       if (dayKey === 'yesterday') {
-        return `Yesterday, ${timeStr}`;
+        return tr("Yesterday, {0}", timeStr);
       }
-      return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${timeStr}`;
+      return `${date.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}, ${timeStr}`;
     } catch {
       return '';
     }
@@ -790,7 +791,7 @@ export function PosView() {
         const res = await submitAppendItems(appendOrderTarget);
 
         setLastCompletedOrder(res);
-        setSuccessOrder(`Appended to ${formatOrderNumber(res.orderNumber)}`);
+        setSuccessOrder(tr("Appended to {0}", formatOrderNumber(res.orderNumber)));
         resetCart();
         setAppendOrderTarget(null);
         setPosTab('orders');
@@ -832,9 +833,9 @@ export function PosView() {
 
         const orderNum = formatOrderNumber(res.orderNumber);
         if (fireToKitchen) {
-          setSuccessOrder(`Order ${orderNum} fired to Kitchen!`);
+          setSuccessOrder(tr("Order {0} fired to Kitchen!", orderNum));
         } else {
-          setSuccessOrder(`Draft note ${orderNum} saved (Pending Firing)`);
+          setSuccessOrder(tr("Draft note {0} saved (Pending Firing)", orderNum));
         }
         resetCart();
         setEditingSlipTarget(null);
@@ -864,9 +865,9 @@ export function PosView() {
 
       const orderNum = formatOrderNumber(res.orderNumber);
       if (fireToKitchen) {
-        setSuccessOrder(`Order ${orderNum} fired to Kitchen!`);
+        setSuccessOrder(tr("Order {0} fired to Kitchen!", orderNum));
       } else {
-        setSuccessOrder(`Draft note ${orderNum} saved (Pending Firing)`);
+        setSuccessOrder(tr("Draft note {0} saved (Pending Firing)", orderNum));
       }
       resetCart();
       setPosTab('orders');
@@ -874,7 +875,7 @@ export function PosView() {
       loadData();
       loadActiveOrders();
     } catch (err: any) {
-      showError(`Error placing order: ${err.message}`);
+      showError(tr("Error placing order: {0}", err.message));
     } finally {
       setLoading(false);
       setTimeout(() => {
@@ -942,7 +943,7 @@ export function PosView() {
       loadData(true);
       setTimeout(() => setSuccessOrder(null), 4000);
     } catch (err: any) {
-      showError(`Error sending order to kitchen: ${err.message}`);
+      showError(tr("Error sending order to kitchen: {0}", err.message));
     } finally {
       setFiringSlipId((curr) => (curr === slipId ? null : curr));
     }
@@ -968,7 +969,7 @@ export function PosView() {
       setWaiterSlipsCount(Math.max(0, incomingSlips.length - 1));
       setRejectSlipConfirm(null);
     } catch (e: any) {
-      showError(e.message || 'Error rejecting slip');
+      showError(e.message || tr("Error rejecting slip"));
     } finally {
       setRejectingSlip(false);
     }
@@ -995,7 +996,7 @@ export function PosView() {
       loadActiveOrders();
       loadData(true);
     } catch (e: any) {
-      showError(e.message || 'Error cancelling order');
+      showError(e.message || tr("Error cancelling order"));
     } finally {
       setCancellingOrder(false);
     }
@@ -1015,7 +1016,7 @@ export function PosView() {
   const handleConfirmPayment = async (paymentMethod: string, amount: number, transactionRef?: string) => {
     let order = orderToSettle;
     if (!order) {
-      if (cart.length === 0) throw new Error('The cart is empty.');
+      if (cart.length === 0) throw new Error(tr("The cart is empty."));
       const expectedTotal = paymentTotal;
       order = appendOrderTarget ? await submitAppendItems(appendOrderTarget) : await submitNewOrder(true);
 
@@ -1027,7 +1028,7 @@ export function PosView() {
       loadActiveOrders();
       const due = getAmountDue(order);
       if (Math.abs(due - expectedTotal) > 0.01) {
-        throw new Error(`The total is now ${due.toFixed(2)} ETB. Please check it and confirm again.`);
+        throw new Error(tr("The total is now {0} ETB. Please check it and confirm again.", due.toFixed(2)));
       }
     }
 
@@ -1079,8 +1080,8 @@ export function PosView() {
 
   const isTakeaway = orderType === 'TAKEAWAY';
   const destinationDisplay = isTakeaway
-    ? `🛍️ TAKEAWAY (${customerName.trim() || 'Counter Pickup'})`
-    : `🍽️ Table ${selectedTable}`;
+    ? tr("🛍️ TAKEAWAY ({0})", customerName.trim() || tr("Counter Pickup"))
+    : tr("🍽️ Table {0}", selectedTable);
 
   // Renders the Cashier Bill / Cart Slip Panel
   const renderCartPanel = (isMobile = false) => (
@@ -1092,7 +1093,7 @@ export function PosView() {
             <button
               onClick={() => setMobileCartOpen(false)}
               className="p-1.5 bg-stone-200/80 hover:bg-stone-300 dark:bg-white/[0.08] dark:hover:bg-white/[0.15] text-stone-700 dark:text-zinc-300 hover:text-stone-950 dark:hover:text-white rounded-xl transition cursor-pointer flex-shrink-0 mr-1"
-              title="Close slip"
+              title={tr("Close slip")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1130,7 +1131,7 @@ export function PosView() {
               <span>{t('waiter_editing_draft', 'Editing Slip')} {formatOrderNumber(editingSlipTarget.orderNumber)}</span>
             </div>
             <div className="text-[10px] text-stone-500">
-              {editingSlipTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(editingSlipTarget.table?.tableNumber, "Table Assigned")}
+              {editingSlipTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(editingSlipTarget.table?.tableNumber, tr("Table Assigned"))}
               {editingSlipTarget.waiter?.name ? ` • ${t('role_waiter', 'Waiter')}: ${editingSlipTarget.waiter.name}` : ''}
             </div>
           </div>
@@ -1156,7 +1157,7 @@ export function PosView() {
               <span>{t('waiter_adding_items', 'Appending to')} {formatOrderNumber(appendOrderTarget.orderNumber)}</span>
             </div>
             <div className="text-[10px] text-stone-500">
-              {appendOrderTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(appendOrderTarget.table?.tableNumber, "Table Assigned")}
+              {appendOrderTarget.orderType === "TAKEAWAY" ? t('waiter_takeaway', "Takeaway Order") : formatTableDisplay(appendOrderTarget.table?.tableNumber, tr("Table Assigned"))}
             </div>
           </div>
           <button
@@ -1222,12 +1223,12 @@ export function PosView() {
         {isTakeaway && (
           <div>
             <label className="block text-[10px] sm:text-[11px] font-bold text-stone-500 dark:text-zinc-400 uppercase mb-1">
-              Customer Name
+              {tr("Customer Name")}
             </label>
             <input
               type="text"
-              placeholder="e.g. Abebe - Takeaway"
-              value={customerName}
+              placeholder={tr("e.g. Abebe - Takeaway")}
+              value={customerName === 'Guest' ? tr('Guest') : customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               className="w-full bg-stone-100 dark:bg-white/[0.04] border border-stone-200/90 dark:border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-bold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
             />
@@ -1236,25 +1237,25 @@ export function PosView() {
 
         <div>
           <label className="block text-[10px] sm:text-[11px] font-bold text-stone-500 dark:text-zinc-400 uppercase mb-1">
-            {isTakeaway ? "Destination" : "Table Number"}
+            {isTakeaway ? tr("Destination") : tr("Table Number")}
           </label>
           {isTakeaway ? (
             <div className="w-full bg-purple-500/15 border border-purple-500/30 rounded-xl px-2.5 py-1.5 text-xs font-bold text-purple-800 dark:text-purple-300 flex items-center gap-1 truncate">
               <ShoppingBag className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 flex-shrink-0" />
-              <span className="truncate">Counter</span>
+              <span className="truncate">{tr("Counter")}</span>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setTableModalOpen(true)}
               className="w-full bg-stone-100 dark:bg-white/[0.04] hover:bg-stone-200/70 border border-stone-200/90 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-900 dark:text-white flex items-center justify-between gap-1.5 cursor-pointer transition shadow-2xs group"
-              title="Select Dining Table from Floor Plan"
+              title={tr("Select Dining Table from Floor Plan")}
             >
               <div className="flex items-center gap-1.5 truncate">
                 <LayoutGrid className="w-3.5 h-3.5 text-amber-500 flex-shrink-0 group-hover:scale-110 transition-transform" />
-                <span className="truncate">{selectedTable ? `Table ${selectedTable}` : 'Select Table'}</span>
+                <span className="truncate">{selectedTable ? tr("Table {0}", selectedTable) : tr("Select Table")}</span>
               </div>
-              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white dark:bg-white/10 text-stone-700 dark:text-stone-300">Plan</span>
+              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white dark:bg-white/10 text-stone-700 dark:text-stone-300">{tr("Plan")}</span>
             </button>
           )}
           {isTableTaken && (
@@ -1271,7 +1272,7 @@ export function PosView() {
         {cart.length === 0 ? (
           <div className="h-32 sm:h-40 flex flex-col items-center justify-center text-center text-stone-400 dark:text-zinc-500">
             <Receipt className="w-8 h-8 mb-2 stroke-1 text-stone-400 dark:text-zinc-600" />
-            <p className="text-xs">Cart is empty. Tap items on menu to add.</p>
+            <p className="text-xs">{tr("Cart is empty. Tap items on menu to add.")}</p>
           </div>
         ) : (
           cart.map((item) => (
@@ -1288,16 +1289,16 @@ export function PosView() {
                   />
                 )}
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-stone-900 dark:text-white truncate">{item.name}</h4>
+                  <h4 className="text-xs font-bold text-stone-900 dark:text-white truncate">{tr(item.name)}</h4>
                   <div className="text-[10px] text-stone-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 flex-wrap mt-0.5">
-                    <span>{item.price.toFixed(2)} ETB × {item.quantity}</span>
+                    <span>{item.price.toFixed(2)} {tr("ETB ×")} {item.quantity}</span>
                     {item.tip && item.tip > 0 ? (
                       <span className="bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-1.5 py-0.2 rounded font-bold text-[9px] flex items-center gap-1">
-                        <span>Tip: +{item.tip.toFixed(2)} ETB</span>
+                        <span>{tr("Tip: +")}{item.tip.toFixed(2)} {tr("ETB")}</span>
                         <button
                           onClick={() => setItemTip(item.menuItemId, 0)}
                           className="text-amber-600 dark:text-amber-400 hover:text-red-600 dark:hover:text-rose-400 font-black ml-0.5"
-                          title="Remove tip"
+                          title={tr("Remove tip")}
                         >
                           ×
                         </button>
@@ -1309,9 +1310,9 @@ export function PosView() {
                           setTipModal({ itemId: item.menuItemId, name: item.name });
                         }}
                         className="text-[9px] font-bold text-emerald-800 hover:bg-emerald-100 border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 rounded transition cursor-pointer"
-                        title="Add custom tip"
+                        title={tr("Add custom tip")}
                       >
-                        + Tip
+                        {tr("+ Tip")}
                       </button>
                     )}
                   </div>
@@ -1321,7 +1322,7 @@ export function PosView() {
               <div className="flex items-center gap-2 flex-shrink-0">
                 <div className="text-right">
                   <span className="text-xs font-black text-amber-700 dark:text-amber-400">
-                    {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} ETB
+                    {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} {tr("ETB")}
                   </span>
                 </div>
 
@@ -1351,7 +1352,7 @@ export function PosView() {
         {/* Quick Discount Controls */}
         {canGiveDiscounts && !appendOrderTarget && (
           <div className="flex items-center justify-between text-xs">
-            <span className="text-stone-500 font-bold">% Discount:</span>
+            <span className="text-stone-500 font-bold">{tr("% Discount:")}</span>
             <div className="flex gap-1">
               {[0, 5, 10, 15].map((d) => (
                 <button
@@ -1363,7 +1364,7 @@ export function PosView() {
                       : "bg-stone-100 text-stone-600 border-stone-200/90 hover:text-stone-950"
                   }`}
                 >
-                  {d === 0 ? "None" : `${d}%`}
+                  {d === 0 ? tr("None") : `${d}%`}
                 </button>
               ))}
             </div>
@@ -1373,27 +1374,27 @@ export function PosView() {
         <div className="space-y-1 text-xs font-semibold text-stone-500 dark:text-zinc-400">
           <div className="flex justify-between">
             <span>{t('waiter_subtotal', 'Base Subtotal')}</span>
-            <span className="text-stone-900 dark:text-white font-bold">{subtotal.toFixed(2)} ETB</span>
+            <span className="text-stone-900 dark:text-white font-bold">{subtotal.toFixed(2)} {tr("ETB")}</span>
           </div>
           {totalTip > 0 && (
             <div className="flex justify-between text-amber-700 dark:text-amber-400 font-bold">
               <span>{t('pos_tip', 'Staff Tip / Gratuity')}</span>
-              <span>+{totalTip.toFixed(2)} ETB</span>
+              <span>+{totalTip.toFixed(2)} {tr("ETB")}</span>
             </div>
           )}
           {activeDiscountPercent > 0 && (
             <div className="flex justify-between text-red-600 dark:text-rose-500 font-bold">
               <span>{t('pos_discount', 'Discount')} ({Number(activeDiscountPercent.toFixed(2))}%)</span>
-              <span>-{discountAmount.toFixed(2)} ETB</span>
+              <span>-{discountAmount.toFixed(2)} {tr("ETB")}</span>
             </div>
           )}
           <div className="flex justify-between text-stone-400 text-[11px]">
-            <span>VAT (15%)</span>
+            <span>{tr("VAT (15%)")}</span>
             <span className="font-semibold text-stone-500">{t('waiter_tax_inc', 'Included in prices')}</span>
           </div>
           <div className="flex justify-between pt-1.5 border-t border-stone-200 dark:border-white/10 text-sm font-bold text-stone-900 dark:text-white">
             <span>{t('waiter_total', 'Total Due')}</span>
-            <span className="text-amber-700 dark:text-amber-400 text-base sm:text-lg font-black">{total.toFixed(2)} ETB</span>
+            <span className="text-amber-700 dark:text-amber-400 text-base sm:text-lg font-black">{total.toFixed(2)} {tr("ETB")}</span>
           </div>
         </div>
 
@@ -1409,10 +1410,10 @@ export function PosView() {
                   if (isMobile) setMobileCartOpen(false);
                 }}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                title="Save modifications to draft note without sending to kitchen"
+                title={tr("Save modifications to draft note without sending to kitchen")}
               >
                 <Check className="w-4 h-4 text-white" />
-                <span>Save Draft Note</span>
+                <span>{tr("Save Draft Note")}</span>
               </Button>
 
               <Button
@@ -1424,10 +1425,10 @@ export function PosView() {
                   if (isMobile) setMobileCartOpen(false);
                 }}
                 className="w-full bg-amber-600 hover:bg-amber-700 text-white font-black"
-                title="Save changes and immediately fire to kitchen display"
+                title={tr("Save changes and immediately fire to kitchen display")}
               >
                 <Flame className="w-4 h-4 text-white" />
-                <span>Update & Fire</span>
+                <span>{tr("Update & Fire")}</span>
               </Button>
             </div>
 
@@ -1441,7 +1442,7 @@ export function PosView() {
               }}
               className="text-xs text-stone-500 hover:text-red-600 font-semibold py-1 text-center transition cursor-pointer"
             >
-              Cancel Edit
+              {tr("Cancel Edit")}
             </button>
           </div>
         ) : appendOrderTarget ? (
@@ -1468,7 +1469,7 @@ export function PosView() {
                 if (isMobile) setMobileCartOpen(false);
               }}
               className="w-full"
-              title="Pay & Settle Tender"
+              title={tr("Pay & Settle Tender")}
             >
               <CreditCard className="w-4 h-4" />
               <span>{t('pos_tender', 'Settle Bill')}</span>
@@ -1486,7 +1487,7 @@ export function PosView() {
                   if (isMobile) setMobileCartOpen(false);
                 }}
                 className="w-full bg-amber-600 hover:bg-amber-700 text-white font-black"
-                title="Send ticket directly to kitchen display"
+                title={tr("Send ticket directly to kitchen display")}
               >
                 <Flame className="w-4 h-4 text-white shrink-0" />
                 {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
@@ -1502,7 +1503,7 @@ export function PosView() {
                   if (isMobile) setMobileCartOpen(false);
                 }}
                 className="w-full"
-                title="Pay & Settle Tender"
+                title={tr("Pay & Settle Tender")}
               >
                 <CreditCard className="w-4 h-4 shrink-0" />
                 <span>{t('pos_tender', 'Settle Bill')}</span>
@@ -1517,10 +1518,10 @@ export function PosView() {
                 if (isMobile) setMobileCartOpen(false);
               }}
               className="text-xs text-stone-600 hover:text-emerald-700 font-bold py-1 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-              title="Save order as draft note in pending firing queue without sending to kitchen"
+              title={tr("Save order as draft note in pending firing queue without sending to kitchen")}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Save as Draft Note (Awaiting Firing)</span>
+              <span>{tr("Save as Draft Note (Awaiting Firing)")}</span>
             </button>
           </div>
         )}
@@ -1545,8 +1546,8 @@ export function PosView() {
               <FileEdit className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
               <span className="truncate">
                 {editingSlipTarget
-                  ? `Editing ${formatOrderNumber(editingSlipTarget.orderNumber)}`
-                  : `Appending to ${formatOrderNumber(appendOrderTarget.orderNumber)}`}
+                  ? tr("Editing {0}", formatOrderNumber(editingSlipTarget.orderNumber))
+                  : tr("Appending to {0}", formatOrderNumber(appendOrderTarget.orderNumber))}
               </span>
               <button
                 onClick={() => {
@@ -1558,7 +1559,7 @@ export function PosView() {
                 }}
                 className="ml-1 text-[10px] text-red-600 hover:underline cursor-pointer"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
           )}
@@ -1599,7 +1600,7 @@ export function PosView() {
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-stone-600 hover:text-stone-950 hover:bg-stone-200/60'
                 }`}
-                title="Create New Order or browse food menu"
+                title={tr("Create New Order or browse food menu")}
               >
                 <Utensils className="w-3.5 h-3.5" />
                 <span>{t('pos_new_order', 'New Order')}</span>
@@ -1615,7 +1616,7 @@ export function PosView() {
                 type="button"
                 onClick={() => setTableModalOpen(true)}
                 className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-xl text-xs font-black text-stone-600 hover:text-stone-950 hover:bg-stone-200/60 transition cursor-pointer"
-                title="Open Dining Tables & Floor Plan"
+                title={tr("Open Dining Tables & Floor Plan")}
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-stone-600" />
                 <span>{selectedTable ? `${t('waiter_table_label', 'Table')} ${selectedTable}` : t('nav_tables', 'Tables')}</span>
@@ -1634,7 +1635,7 @@ export function PosView() {
             size="icon-sm"
             onClick={() => loadData(false)}
             disabled={isRefreshing}
-            title="Refresh Orders & Slips"
+            title={tr("Refresh Orders & Slips")}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-600' : 'text-stone-600'}`} />
           </Button>
@@ -1646,7 +1647,7 @@ export function PosView() {
         <div className="mx-3.5 sm:mx-6 mt-3 bg-[#C11221] p-3 rounded-xl flex items-center justify-between text-white shadow-md animate-fade-in z-30 flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 flex-shrink-0 text-white" />
-            <span className="text-xs sm:text-sm font-bold truncate">{errorMessage}</span>
+            <span className="text-xs sm:text-sm font-bold truncate">{tr(errorMessage)}</span>
           </div>
           <button
             onClick={() => setErrorMessage(null)}
@@ -1662,7 +1663,7 @@ export function PosView() {
         <div className="mx-3.5 sm:mx-6 mt-3 bg-emerald-600 p-2.5 sm:p-3 rounded-xl flex items-center justify-between text-white shadow-sm animate-fade-in z-20 flex-shrink-0">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-white flex-shrink-0" />
-            <div className="text-xs sm:text-sm font-black">Order {successOrder} Fired Successfully!</div>
+            <div className="text-xs sm:text-sm font-black">{tr("Order")} {successOrder} {tr("Fired Successfully!")}</div>
           </div>
           <Button
             variant="secondary"
@@ -1671,7 +1672,7 @@ export function PosView() {
             className="bg-white/20 hover:bg-white text-white hover:text-emerald-800 border-0 font-bold"
           >
             <Receipt className="w-3.5 h-3.5 mr-1" />
-            <span>Print</span>
+            <span>{tr("Print")}</span>
           </Button>
         </div>
       )}
@@ -1719,7 +1720,7 @@ export function PosView() {
                 {unpaidOrders.length}
               </div>
               <div className="text-[10px] text-stone-500 font-bold truncate">
-                {unpaidTotalAmount.toFixed(2)} ETB
+                {unpaidTotalAmount.toFixed(2)} {tr("ETB")}
               </div>
             </div>
 
@@ -1746,7 +1747,7 @@ export function PosView() {
                 <span>{pendingSlipsCount}</span>
                 {pendingSlipsCount > 0 && (
                   <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#C11221] text-white font-bold">
-                    Action
+                    {tr("Action")}
                   </span>
                 )}
               </div>
@@ -1847,7 +1848,7 @@ export function PosView() {
                 {paidOrders.length}
               </div>
               <div className="text-[10px] text-stone-500 font-bold truncate">
-                {paidTotalAmount.toFixed(2)} ETB
+                {paidTotalAmount.toFixed(2)} {tr("ETB")}
               </div>
             </div>
 
@@ -1906,7 +1907,7 @@ export function PosView() {
                     {dayFilteredOrders.length + daySlips.length}
                   </span>
                   {dayCounts.today.unpaid > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" title={`${dayCounts.today.unpaid} unpaid bills today`} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" title={tr("{0} unpaid bills today", dayCounts.today.unpaid)} />
                   )}
                 </div>
               </div>
@@ -1972,8 +1973,8 @@ export function PosView() {
                               </span>
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isSlipTakeaway
-                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${slip.customerName || t('waiter_guest_label', 'Guest')})`
-                                  : `🍽️ ${formatTableDisplay(slip.table?.tableNumber, 'Table Assigned')}`}
+                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${tr(slip.customerName) || t('waiter_guest_label', 'Guest')})`
+                                  : `🍽️ ${formatTableDisplay(slip.table?.tableNumber, tr('Table Assigned'))}`}
                               </span>
                             </div>
 
@@ -1992,7 +1993,7 @@ export function PosView() {
 
                             <div className="text-[11px] text-stone-500 flex items-center gap-1.5 ml-auto">
                               <span>{t('kds_server', 'Server:')} <strong className="text-stone-800">{slip.waiter?.name || t('role_waiter', 'Waiter')}</strong></span>
-                              {slip.customerName && <span>• {t('kds_guest', 'Guest:')} <strong>{slip.customerName}</strong></span>}
+                              {slip.customerName && <span>• {t('kds_guest', 'Guest:')} <strong>{tr(slip.customerName)}</strong></span>}
                             </div>
                           </div>
                         </div>
@@ -2007,7 +2008,7 @@ export function PosView() {
                                   <div key={item.id} className="flex items-center justify-between">
                                     <span className="truncate pr-2">
                                       <strong className="text-stone-900 mr-1.5">{item.quantity}x</strong>
-                                      <span className="text-stone-800">{item.menuItem?.name || item.name}</span>
+                                      <span className="text-stone-800">{tr(item.menuItem?.name) || tr(item.name)}</span>
                                       {item.specialInstructions && item.specialInstructions !== slipNote && (
                                         <span className="text-[10px] text-emerald-700 italic ml-1">
                                           &quot;{item.specialInstructions}&quot;
@@ -2015,7 +2016,7 @@ export function PosView() {
                                       )}
                                     </span>
                                     <span className="text-stone-500 font-mono text-[11px] whitespace-nowrap">
-                                      {Number(item.subtotal || (item.unitPrice || item.price) * item.quantity).toFixed(2)} ETB
+                                      {Number(item.subtotal || (item.unitPrice || item.price) * item.quantity).toFixed(2)} {tr("ETB")}
                                     </span>
                                   </div>
                                 ))}
@@ -2025,7 +2026,7 @@ export function PosView() {
                               {slipNote && (
                                 <div className="mt-2.5 p-2 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
                                   <FileText className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>{t('kds_note', 'Note:')} <strong>{slipNote}</strong></span>
+                                  <span>{t('kds_note', 'Note:')} <strong>{tr(slipNote)}</strong></span>
                                 </div>
                               )}
                             </>
@@ -2036,7 +2037,7 @@ export function PosView() {
                       {/* Actions & Total */}
                       <div className="mt-4 pt-3 border-t border-amber-200/80 flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-sm sm:text-base font-black text-stone-900">
-                          {Number(slip.totalAmount || 0).toFixed(2)} ETB
+                          {Number(slip.totalAmount || 0).toFixed(2)} {tr("ETB")}
                         </span>
 
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2058,7 +2059,7 @@ export function PosView() {
                             variant="secondary"
                             size="sm"
                             onClick={() => handleReviewWaiterSlip(slip)}
-                            title="Edit items in slip before firing"
+                            title={tr("Edit items in slip before firing")}
                           >
                             <FileEdit className="w-3.5 h-3.5 text-stone-600" />
                             <span>{t('common_edit', 'Edit')}</span>
@@ -2069,7 +2070,7 @@ export function PosView() {
                             size="icon-sm"
                             onClick={() => handleRejectWaiterSlip(slip.id)}
                             className="text-stone-400 hover:text-[#C11221]"
-                            title="Reject order note"
+                            title={tr("Reject order note")}
                           >
                             <X className="w-4 h-4" />
                           </Button>
@@ -2156,8 +2157,8 @@ export function PosView() {
                               </span>
                               <span className="text-xs font-bold text-stone-700 truncate">
                                 {isOrderTakeaway
-                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${order.customerName || t('waiter_guest_label', 'Guest')})`
-                                  : `🍽️ ${formatTableDisplay(order.table?.tableNumber, 'Table Guest')}`}
+                                  ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${tr(order.customerName) || t('waiter_guest_label', 'Guest')})`
+                                  : `🍽️ ${formatTableDisplay(order.table?.tableNumber, tr('Table Guest'))}`}
                               </span>
                             </div>
 
@@ -2219,7 +2220,7 @@ export function PosView() {
                                   <div key={itm.id} className="flex items-center justify-between">
                                     <span className="truncate pr-2">
                                       <strong className="text-stone-900 mr-1.5">{itm.quantity}x</strong>
-                                      <span className="text-stone-800">{itm.menuItem?.name || itm.name}</span>
+                                      <span className="text-stone-800">{tr(itm.menuItem?.name) || tr(itm.name)}</span>
                                       {itm.specialInstructions && itm.specialInstructions !== activeOrderNote && (
                                         <span className="text-[10px] text-emerald-700 italic ml-1">
                                           &quot;{itm.specialInstructions}&quot;
@@ -2227,7 +2228,7 @@ export function PosView() {
                                       )}
                                     </span>
                                     <span className="text-stone-500 font-mono text-[11px] whitespace-nowrap">
-                                      {Number(itm.subtotal || (itm.unitPrice || itm.price) * itm.quantity).toFixed(2)} ETB
+                                      {Number(itm.subtotal || (itm.unitPrice || itm.price) * itm.quantity).toFixed(2)} {tr("ETB")}
                                     </span>
                                   </div>
                                 ))}
@@ -2236,7 +2237,7 @@ export function PosView() {
                               {activeOrderNote && (
                                 <div className="mt-2.5 p-2 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
                                   <FileText className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>{t('kds_note', 'Note:')} <strong>{activeOrderNote}</strong></span>
+                                  <span>{t('kds_note', 'Note:')} <strong>{tr(activeOrderNote)}</strong></span>
                                 </div>
                               )}
                             </>
@@ -2247,7 +2248,7 @@ export function PosView() {
                       {/* Actions & Total Bill */}
                       <div className="mt-4 pt-3 border-t border-stone-200 flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-sm sm:text-base font-black text-stone-900">
-                          {Number(order.totalAmount || 0).toFixed(2)} ETB
+                          {Number(order.totalAmount || 0).toFixed(2)} {tr("ETB")}
                         </span>
 
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2257,7 +2258,7 @@ export function PosView() {
                               variant="secondary"
                               size="sm"
                               onClick={() => handleStartAppendItems(order)}
-                              title="Add more items to this bill"
+                              title={tr("Add more items to this bill")}
                             >
                               <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
                               <span>{t('waiter_add_items', '+ Items')}</span>
@@ -2272,7 +2273,7 @@ export function PosView() {
                               setLastCompletedOrder(order);
                               setReceiptModalOpen(true);
                             }}
-                            title="Print Bill / Receipt"
+                            title={tr("Print Bill / Receipt")}
                           >
                             <Printer className="w-3.5 h-3.5 text-stone-600" />
                           </Button>
@@ -2284,7 +2285,7 @@ export function PosView() {
                               size="sm"
                               onClick={() => setCancelOrderConfirm(order)}
                               className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                              title="Cancel this order"
+                              title={tr("Cancel this order")}
                             >
                               <X className="w-3.5 h-3.5" />
                               <span>{t('common_cancel', 'Cancel')}</span>
@@ -2375,7 +2376,7 @@ export function PosView() {
                     )}
                   </div>
                   <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold tracking-tight leading-tight truncate max-w-full px-0.5">
-                    {cat.label}
+                    {tr(cat.label)}
                   </span>
                 </button>
               );
@@ -2399,7 +2400,7 @@ export function PosView() {
                   <div className="bg-amber-500/20 text-amber-900 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
                     <FileEdit className="w-3.5 h-3.5 text-amber-600" />
                     <span>
-                      Editing Waiter Note {formatOrderNumber(editingSlipTarget.orderNumber)}
+                      {tr("Editing Waiter Note")} {formatOrderNumber(editingSlipTarget.orderNumber)}
                     </span>
                     <button
                       onClick={() => {
@@ -2409,20 +2410,20 @@ export function PosView() {
                       }}
                       className="ml-1 text-red-600 hover:underline cursor-pointer"
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </button>
                   </div>
                 ) : appendOrderTarget ? (
                   <div className="bg-amber-500/20 text-amber-800 border border-amber-500/30 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>
-                      Appending to {formatOrderNumber(appendOrderTarget.orderNumber)}
+                      {tr("Appending to")} {formatOrderNumber(appendOrderTarget.orderNumber)}
                     </span>
                     <button
                       onClick={() => setAppendOrderTarget(null)}
                       className="ml-1 text-red-600 hover:underline"
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </button>
                   </div>
                 ) : null}
@@ -2455,7 +2456,7 @@ export function PosView() {
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold text-stone-900">
-                  {dynamicCategoryCards.find((c) => c.id === groupFilter)?.label || t('common_all', 'All Menu')}
+                  {tr(dynamicCategoryCards.find((c) => c.id === groupFilter)?.label) || t('common_all', 'All Menu')}
                 </h2>
                 <span className="text-xs bg-stone-200 text-stone-700 px-2 py-0.5 rounded-full font-bold">
                   {filteredItems.length} {t('waiter_items', 'items')}
@@ -2540,13 +2541,13 @@ export function PosView() {
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5 truncate">
-                  <span>{totalCartItems} {totalCartItems === 1 ? 'item' : 'items'} in Slip</span>
+                  <span>{totalCartItems} {totalCartItems === 1 ? tr("item") : tr("items")} {tr("in Slip")}</span>
                   <span className="text-[10px] bg-[#C11221] text-white px-1.5 py-0.2 rounded-full font-black flex-shrink-0">
-                    {isTakeaway ? 'Takeaway' : `Table ${selectedTable}`}
+                    {isTakeaway ? tr("Takeaway") : tr("Table {0}", selectedTable)}
                   </span>
                 </div>
                 <div className="text-sm font-black text-emerald-700">
-                  {total.toFixed(2)} ETB <span className="text-[10px] text-stone-500 font-normal">(incl. VAT)</span>
+                  {total.toFixed(2)} {tr("ETB")} <span className="text-[10px] text-stone-500 font-normal">{tr("(incl. VAT)")}</span>
                 </div>
               </div>
             </div>
@@ -2558,7 +2559,7 @@ export function PosView() {
               }}
               className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1 active:scale-95 transition flex-shrink-0"
             >
-              <span>View Slip</span>
+              <span>{tr("View Slip")}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -2712,15 +2713,15 @@ export function PosView() {
             </div>
             <div>
               <h3 className="text-base font-black text-stone-900">
-                {t('pos_cancel_order_title', 'Cancel Order')} #{cancelOrderConfirm.orderNumber}?
+                {t('pos_cancel_order_title', 'Cancel Order')} {formatOrderNumber(cancelOrderConfirm.orderNumber)}?
               </h3>
               <p className="text-xs text-stone-500 mt-1">
                 {cancelOrderConfirm.table?.tableNumber
-                  ? `Table ${cancelOrderConfirm.table.tableNumber}`
+                  ? tr("Table {0}", cancelOrderConfirm.table.tableNumber)
                   : cancelOrderConfirm.orderType === 'TAKEAWAY'
-                  ? 'Takeaway'
-                  : 'Order'}{' '}
-                • {Number(cancelOrderConfirm.totalAmount || 0).toFixed(2)} ETB
+                  ? tr("Takeaway")
+                  : tr("Order")}{' '}
+                • {Number(cancelOrderConfirm.totalAmount || 0).toFixed(2)} {tr("ETB")}
               </p>
               <p className="text-xs text-stone-500 mt-2">
                 {t(
@@ -2758,7 +2759,7 @@ export function PosView() {
           <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-xs shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
             <div>
               <h3 className="text-base font-black text-stone-900">{t('pos_add_tip_title', 'Add Server Tip')}</h3>
-              <p className="text-xs text-stone-500 mt-0.5 truncate">{tipModal.name}</p>
+              <p className="text-xs text-stone-500 mt-0.5 truncate">{tr(tipModal.name)}</p>
             </div>
             <div className="flex gap-1.5">
               {['10', '15', '20', '30'].map((preset) => (
@@ -2786,7 +2787,7 @@ export function PosView() {
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
                 placeholder={t('pos_custom_tip_ph', 'Custom tip amount (ETB)')}
               />
-              <span className="absolute right-3.5 top-2 text-xs font-bold text-stone-400">ETB</span>
+              <span className="absolute right-3.5 top-2 text-xs font-bold text-stone-400">{tr("ETB")}</span>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
               <button

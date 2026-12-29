@@ -6,6 +6,7 @@ import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
 import { useModalBackHandler } from '@/lib/useModalBackHandler';
+import { tr } from '@/lib/tr';
 
 interface PurchaseOrderModalProps {
   isOpen: boolean;
@@ -130,7 +131,7 @@ export function PurchaseOrderModal({
       onPurchaseRecorded();
       onClose();
     } catch (e: any) {
-      setErrorMessage(e.message || 'Error recording purchase delivery');
+      setErrorMessage(e.message || tr("Error recording purchase delivery"));
     } finally {
       setSubmitting(false);
     }
@@ -222,7 +223,7 @@ export function PurchaseOrderModal({
               </label>
               <input
                 type="text"
-                placeholder="e.g. INV-2026-9921"
+                placeholder={tr("e.g. INV-2026-9921")}
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 className="w-full bg-white border border-stone-300 rounded-2xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600"
@@ -249,7 +250,7 @@ export function PurchaseOrderModal({
                 .filter((i) => !items.some((it) => it.ingredientId === i.id))
                 .map((ing) => (
                   <option key={ing.id} value={ing.id} className="bg-white text-stone-900">
-                    {ing.name} ({lang === 'am' ? 'የአሁኑ ዋጋ' : 'Current'}: {Number(ing.currentCostPerBaseUnit).toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {ing.baseUnit?.symbol})
+                    {ing.name} ({lang === 'am' ? 'የአሁኑ ዋጋ' : 'Current'}: {Number(ing.currentCostPerBaseUnit).toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(ing.baseUnit?.symbol)})
                   </option>
                 ))}
             </select>
@@ -270,7 +271,7 @@ export function PurchaseOrderModal({
                     className="p-3 bg-stone-50 border border-stone-200 hover:border-emerald-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{i.name}</div>
+                      <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{tr(i.name)}</div>
                       <div className="text-[10px] text-stone-500 mt-0.5">
                         {t('po_total', 'Total:')} <span className="text-emerald-700 font-black">{lineTotal.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}</span>
                       </div>
@@ -289,7 +290,7 @@ export function PurchaseOrderModal({
                           }
                           className="w-20 bg-transparent text-xs font-bold text-stone-900 focus:outline-none text-right"
                         />
-                        <span className="text-[10px] text-stone-500 font-semibold">{i.symbol}</span>
+                        <span className="text-[10px] text-stone-500 font-semibold">{tr(i.symbol)}</span>
                       </div>
 
                       <div className={`flex items-center gap-1.5 border rounded-xl px-2 py-1 ${canEditPurchasePrice ? 'bg-white border-stone-200' : 'bg-stone-100 border-stone-200'}`}>
@@ -310,7 +311,7 @@ export function PurchaseOrderModal({
                           title={!canEditPurchasePrice ? t('po_price_locked_note', 'Unit price locked to catalog cost (Owner/Manager can change)') : undefined}
                           className={`w-20 bg-transparent text-xs font-bold focus:outline-none text-right ${canEditPurchasePrice ? 'text-emerald-700' : 'text-stone-600 cursor-not-allowed'}`}
                         />
-                        <span className="text-[10px] text-stone-500 font-semibold">{lang === 'am' ? 'ብር' : 'ETB'}/{i.symbol}</span>
+                        <span className="text-[10px] text-stone-500 font-semibold">{lang === 'am' ? 'ብር' : 'ETB'}/{tr(i.symbol)}</span>
                       </div>
 
                       <button
@@ -381,7 +382,7 @@ export function PurchaseOrderModal({
                     step="any"
                     value={amountPaidNow}
                     onChange={(e) => setAmountPaidNow(e.target.value)}
-                    placeholder="e.g. 500"
+                    placeholder={tr("e.g. {0}", "500")}
                     className="w-full bg-white border border-stone-300 rounded-xl px-2.5 py-1 text-xs font-bold text-stone-900"
                   />
                 </div>
@@ -391,7 +392,7 @@ export function PurchaseOrderModal({
                     type="text"
                     value={creditDueDate}
                     onChange={(e) => setCreditDueDate(e.target.value)}
-                    placeholder="e.g. In 15 days"
+                    placeholder={tr("e.g. In 15 days")}
                     className="w-full bg-white border border-stone-300 rounded-xl px-2.5 py-1 text-xs font-bold text-stone-900"
                   />
                 </div>
@@ -405,7 +406,7 @@ export function PurchaseOrderModal({
                   type="text"
                   value={creditDueDate}
                   onChange={(e) => setCreditDueDate(e.target.value)}
-                  placeholder="e.g. End of Month / Net 30"
+                  placeholder={tr("e.g. End of Month / Net 30")}
                   className="w-full bg-white border border-stone-300 rounded-xl px-2.5 py-1 text-xs font-bold text-stone-900"
                 />
               </div>

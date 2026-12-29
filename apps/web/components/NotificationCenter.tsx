@@ -25,6 +25,7 @@ import {
 } from '@/lib/notifications';
 import { useTranslation } from '@/lib/i18n';
 import { useAppStore } from '@/lib/store';
+import { dateLocale, tr } from '@/lib/tr';
 
 export function NotificationCenter() {
   const router = useRouter();
@@ -91,9 +92,9 @@ export function NotificationCenter() {
   const formatTime = (ts: number) => {
     const diff = Math.floor((Date.now() - ts) / 1000);
     if (diff < 60) return lang === 'am' ? 'አሁን' : 'Just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return new Date(ts).toLocaleDateString();
+    if (diff < 3600) return tr("{0}m ago", Math.floor(diff / 60));
+    if (diff < 86400) return tr("{0}h ago", Math.floor(diff / 3600));
+    return new Date(ts).toLocaleDateString(dateLocale());
   };
 
   return (
@@ -110,7 +111,7 @@ export function NotificationCenter() {
           }
         }}
         className="relative p-2 rounded-full bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 transition cursor-pointer active:scale-95"
-        title="Notifications & Activity Alerts"
+        title={tr("Notifications & Activity Alerts")}
       >
         <Bell className="w-4 h-4 text-stone-700" />
         {unreadCount > 0 && (
@@ -151,7 +152,7 @@ export function NotificationCenter() {
                       refresh();
                     }}
                     className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-700 hover:bg-stone-100 transition cursor-pointer text-[11px] font-bold inline-flex items-center gap-1"
-                    title="Mark all as read"
+                    title={tr("Mark all as read")}
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{t('notif_read_all', 'Read all')}</span>
@@ -165,7 +166,7 @@ export function NotificationCenter() {
                       refresh();
                     }}
                     className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-stone-100 transition cursor-pointer"
-                    title="Clear history"
+                    title={tr("Clear history")}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -174,7 +175,7 @@ export function NotificationCenter() {
                   type="button"
                   onClick={() => setIsOpen(false)}
                   className="sm:hidden p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer"
-                  aria-label="Close notifications"
+                  aria-label={tr("Close notifications")}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -233,14 +234,14 @@ export function NotificationCenter() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
                         <span className="font-heading font-black text-stone-900 truncate">
-                          {item.title}
+                          {tr(item.title)}
                         </span>
                         <span className="text-[10px] text-stone-400 font-medium shrink-0">
                           {formatTime(item.timestamp)}
                         </span>
                       </div>
                       <p className="text-[11px] text-stone-600 leading-snug line-clamp-2">
-                        {item.message}
+                        {tr(item.message)}
                       </p>
                     </div>
 

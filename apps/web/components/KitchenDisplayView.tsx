@@ -9,6 +9,7 @@ import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
 import { compareByOrderNumber } from '@/lib/utils';
+import { dateLocale, tr } from '@/lib/tr';
 
 // Clean helpers for formatting and high-contrast badges across themes
 const formatOrderNumber = (num: any) => {
@@ -35,10 +36,12 @@ const getPrepBadge = (prep: any) => {
   };
 };
 
+const WASTE_REASONS = ['Overcooked', 'Removed', 'Dropped / Spilled', 'Spoiled'];
+
 const formatTableDisplay = (tableNum?: string | null) => {
-  if (!tableNum) return '🍽️ Table Assigned';
+  if (!tableNum) return tr("🍽️ Table Assigned");
   const cleaned = tableNum.trim().replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim();
-  return `🍽️ Table ${cleaned || tableNum.trim()}`;
+  return tr("🍽️ Table {0}", cleaned || tableNum.trim());
 };
 
 const isKitchenItem = (item: any) => item?.status !== 'CANCELLED' && item?.menuItem?.prepSection !== 'BAR_COFFEE';
@@ -293,7 +296,7 @@ export function KitchenDisplayView() {
       });
       setToastError(null);
     } catch (err: any) {
-      setToastError(err.message || 'Error updating order status');
+      setToastError(err.message || tr("Error updating order status"));
       setTimeout(() => setToastError(null), 5000);
     } finally {
       setLoadingOrderIds((prev) => ({ ...prev, [orderId]: false }));
@@ -313,7 +316,7 @@ export function KitchenDisplayView() {
       setUndoToast(null);
       loadActiveOrders(true);
     } catch (err: any) {
-      setToastError('Failed to undo order status');
+      setToastError(tr("Failed to undo order status"));
     }
   };
 
@@ -400,7 +403,7 @@ export function KitchenDisplayView() {
     const isTakeaway = order.orderType === 'TAKEAWAY' || !order.table?.tableNumber;
     const cleanedTable = order.table?.tableNumber
       ? String(order.table.tableNumber).trim().replace(/^(table\s*)+/gi, '').replace(/^#+/g, '').trim()
-      : 'T/A';
+      : tr('T/A');
     const kitchenItems = (order.items || []).filter(isKitchenItem);
     const baristaCount = (order.items || []).filter(
       (i: any) => i?.status !== 'CANCELLED' && i?.menuItem?.prepSection === 'BAR_COFFEE',
@@ -434,7 +437,7 @@ export function KitchenDisplayView() {
               }`}
             >
               {isTakeaway ? <ShoppingBag className="w-5 h-5" /> : <Armchair className="w-5 h-5" />}
-              <span>{isTakeaway ? 'T/A' : cleanedTable}</span>
+              <span>{isTakeaway ? tr('T/A') : cleanedTable}</span>
             </div>
 
             <div className="min-w-0">
@@ -452,14 +455,14 @@ export function KitchenDisplayView() {
 
           <div className={`px-3 py-1.5 rounded-2xl border text-xs font-black flex items-center gap-1.5 flex-shrink-0 ${timerBadgeClass}`}>
             <Clock className="w-4 h-4" />
-            <span>{prep.minutes}m</span>
+            <span>{tr("{0}m", prep.minutes)}</span>
           </div>
         </div>
 
         {order.notes && (
           <div className="px-3 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold flex items-start gap-1.5">
             <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-            <span className="break-words">{order.notes}</span>
+            <span className="break-words">{tr(order.notes)}</span>
           </div>
         )}
 
@@ -483,7 +486,7 @@ export function KitchenDisplayView() {
                   {imgUrl ? (
                     <img
                       src={imgUrl}
-                      alt={itm.menuItem?.name || itm.name || 'Dish'}
+                      alt={itm.menuItem?.name || itm.name || tr("Dish")}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -499,7 +502,7 @@ export function KitchenDisplayView() {
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm sm:text-base font-extrabold text-stone-900 line-clamp-2">
-                      {itm.menuItem?.name || itm.name || 'Dish'}
+                      {tr(itm.menuItem?.name) || tr(itm.name) || tr("Dish")}
                     </div>
                     {itm.specialInstructions && (
                       <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">
@@ -600,7 +603,7 @@ export function KitchenDisplayView() {
             <h2 className="text-xs sm:text-sm font-black tracking-tight text-stone-900 flex items-center gap-2 truncate">
               <span className="hidden sm:inline truncate">{t('kds_title', 'Kitchen Display (KDS)')}</span>
               <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
-                LIVE
+                {tr("LIVE")}
               </span>
             </h2>
           </div>
@@ -627,7 +630,7 @@ export function KitchenDisplayView() {
               }`}
             >
               <History className="w-3.5 h-3.5 text-emerald-700" />
-              <span className="sm:hidden">History</span>
+              <span className="sm:hidden">{tr("History")}</span>
               <span className="hidden sm:inline">{t('kds_history_tab', 'Today & History')}</span>
             </button>
           </div>
@@ -655,10 +658,10 @@ export function KitchenDisplayView() {
             type="button"
             onClick={openBeuModal}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
-            title="Record beU Delivery order directly to Kitchen (skips Cashier)"
+            title={tr("Record beU Delivery order directly to Kitchen (skips Cashier)")}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>+ beU</span>
+            <span>{tr("+ beU")}</span>
           </button>
 
           {/* Manual Refresh + Auto 20s Indicator */}
@@ -668,14 +671,14 @@ export function KitchenDisplayView() {
             disabled={isRefreshing || historyLoading}
             title={
               lastRefreshed
-                ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_20s', 'Auto-refresh every 20s')} (${lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`
+                ? `${t('kds_refresh', 'Refresh Orders')} • ${t('kds_auto_20s', 'Auto-refresh every 20s')} (${lastRefreshed.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`
                 : `${t('kds_refresh', 'Refresh Orders')} (${t('kds_auto_20s', 'Auto-refresh 20s')})`
             }
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 hover:text-stone-950 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-60 active:scale-95 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${(isRefreshing || historyLoading) ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{t('kds_refresh', 'Refresh')}</span>
-            <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• 20s</span>
+            <span className="text-[10px] font-semibold text-stone-500 hidden md:inline">• {tr("{0}s", 20)}</span>
           </button>
         </div>
       </div>
@@ -832,11 +835,11 @@ export function KitchenDisplayView() {
                             : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {order.status}
+                      {tr(order.status)}
                     </span>
                   </div>
                   <div className="text-[11px] text-stone-500 flex items-center justify-between">
-                    <span>{new Date(order.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{new Date(order.createdAt).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     {order.waiter?.name && <span>{order.waiter.name}</span>}
                   </div>
                   <div className="border-t border-stone-100 pt-2 space-y-1">
@@ -844,7 +847,7 @@ export function KitchenDisplayView() {
                       <div key={itm.id} className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-stone-800 truncate">
                           <span className="font-black text-stone-900 mr-1">{itm.quantity}×</span>
-                          {itm.menuItem?.name || 'Item'}
+                          {tr(itm.menuItem?.name) || tr("Item")}
                         </span>
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${itm.menuItem?.prepSection === 'BAR_COFFEE' ? 'bg-amber-50 text-amber-800' : 'bg-stone-100 text-stone-600'}`}>
                           {itm.menuItem?.prepSection === 'BAR_COFFEE' ? '☕' : '🍳'}
@@ -999,7 +1002,7 @@ export function KitchenDisplayView() {
       {undoToast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-white border border-stone-700/80 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
           <span className="text-xs font-bold">
-            Order <strong className="text-amber-400">{undoToast.orderNumber}</strong> status updated.
+            {tr("Order")} <strong className="text-amber-400">{undoToast.orderNumber}</strong> {tr("status updated.")}
           </span>
           <Button
             variant="secondary"
@@ -1008,7 +1011,7 @@ export function KitchenDisplayView() {
             className="h-7 px-2.5 text-xs font-black bg-amber-500 text-stone-950 hover:bg-amber-400 border-none flex items-center gap-1 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Undo</span>
+            <span>{tr("Undo")}</span>
           </Button>
         </div>
       )}
@@ -1025,7 +1028,7 @@ export function KitchenDisplayView() {
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
               <div>
                 <h3 className="text-base font-black text-stone-900">
-                  {t('kds_overcooked_remove', 'Overcooked / Remove')} (#{cookingWasteTarget.order.orderNumber})
+                  {t('kds_overcooked_remove', 'Overcooked / Remove')} ({formatOrderNumber(cookingWasteTarget.order.orderNumber)})
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
                   {t('kds_overcooked_desc', 'Removes item from Cooking & reduces countable ingredients from Kitchen Stock')}
@@ -1057,7 +1060,7 @@ export function KitchenDisplayView() {
                         : 'bg-stone-50 border-stone-200 text-stone-800 hover:bg-stone-100'
                     }`}
                   >
-                    <span className="truncate">{itm.menuItem?.name || itm.name || 'Dish'}</span>
+                    <span className="truncate">{tr(itm.menuItem?.name) || tr(itm.name) || tr("Dish")}</span>
                     <span className="text-[11px] font-black text-stone-600 shrink-0">×{itm.quantity}</span>
                   </button>
                 );
@@ -1071,7 +1074,7 @@ export function KitchenDisplayView() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-shrink-0">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                      {t('kds_qty_label', 'Qty')} (max {maxQty})
+                      {t('kds_qty_label', 'Qty')} {tr("(max")} {maxQty})
                     </label>
                     <input
                       type="number"
@@ -1090,9 +1093,9 @@ export function KitchenDisplayView() {
                     <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">{t('kds_reason_label', 'Reason')}</label>
                     <input
                       type="text"
-                      value={dishWasteReason}
+                      value={WASTE_REASONS.includes(dishWasteReason) ? tr(dishWasteReason) : dishWasteReason}
                       onChange={(e) => setDishWasteReason(e.target.value)}
-                      placeholder="Overcooked, Removed, Spoiled..."
+                      placeholder={tr("Overcooked, Removed, Spoiled...")}
                       className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
                     />
                   </div>
@@ -1101,7 +1104,7 @@ export function KitchenDisplayView() {
             })()}
 
             <div className="flex items-center gap-1.5 flex-wrap flex-shrink-0">
-              {['Overcooked', 'Removed', 'Dropped / Spilled', 'Spoiled'].map((preset) => (
+              {WASTE_REASONS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -1112,7 +1115,7 @@ export function KitchenDisplayView() {
                       : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
                   }`}
                 >
-                  {preset}
+                  {tr(preset)}
                 </button>
               ))}
             </div>
@@ -1124,7 +1127,7 @@ export function KitchenDisplayView() {
                 onClick={() => setCookingWasteTarget(null)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -1147,12 +1150,12 @@ export function KitchenDisplayView() {
                     loadActiveOrders(true);
                     setToastSuccess(
                       res.keptOnPaidOrder
-                        ? `Waste recorded for ${res.dishName} x${res.quantity}. The guest already paid, so it stays here to be cooked again.`
-                        : `Removed ${res.dishName} x${res.quantity} from Cooking & reduced ${res.deductedCount} stock item(s)`,
+                        ? tr("Waste recorded for {0} x{1}. The guest already paid, so it stays here to be cooked again.", res.dishName, res.quantity)
+                        : tr("Removed {0} x{1} from Cooking & reduced {2} stock item(s)", res.dishName, res.quantity, res.deductedCount),
                     );
                     setTimeout(() => setToastSuccess(null), 5000);
                   } catch (err: any) {
-                    setToastError(err?.message || 'Failed to remove cooking item');
+                    setToastError(err?.message || tr("Failed to remove cooking item"));
                   } finally {
                     setDishWasteSubmitting(false);
                   }
@@ -1232,8 +1235,8 @@ export function KitchenDisplayView() {
                   return (
                     <div key={m.id} className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-stone-900 truncate">{m.name}</div>
-                        <div className="text-[10px] text-emerald-700 font-bold">{Number(m.price).toFixed(2)} ETB</div>
+                        <div className="font-bold text-stone-900 truncate">{tr(m.name)}</div>
+                        <div className="text-[10px] text-emerald-700 font-bold">{Number(m.price).toFixed(2)} {tr("ETB")}</div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -1264,7 +1267,7 @@ export function KitchenDisplayView() {
               type="text"
               value={beuNotes}
               onChange={(e) => setBeuNotes(e.target.value)}
-              placeholder="Kitchen notes (optional)..."
+              placeholder={tr("Kitchen notes (optional)...")}
               className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 flex-shrink-0"
             />
 
@@ -1275,7 +1278,7 @@ export function KitchenDisplayView() {
                 onClick={() => setBeuModalOpen(false)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -1300,7 +1303,7 @@ export function KitchenDisplayView() {
                     setBeuModalOpen(false);
                     loadActiveOrders(true);
                   } catch (err: any) {
-                    setToastError(err?.message || 'Failed to record beU order');
+                    setToastError(err?.message || tr("Failed to record beU order"));
                   } finally {
                     setBeuSubmitting(false);
                   }

@@ -38,6 +38,7 @@ const Legend = RechartsLegend as any;
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
 import { AnalyticsSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
+import { dateLocale, tr } from '@/lib/tr';
 
 const formatOrderNumber = (num?: string | number | null) => {
   if (!num) return '';
@@ -56,6 +57,7 @@ export function AnalyticsView() {
   const [editingBeuDiscount, setEditingBeuDiscount] = useState(false);
   const [beuDiscountInput, setBeuDiscountInput] = useState('14');
   const [savingBeuDiscount, setSavingBeuDiscount] = useState(false);
+  const [beuDiscountError, setBeuDiscountError] = useState('');
   const BEU_PAGE_SIZE = 6;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function AnalyticsView() {
       })
       .catch((err) => {
         console.error('Failed to load analytics dashboard:', err);
-        setError(err.message || 'Failed to load executive analytics');
+        setError(err.message || tr("Failed to load executive analytics"));
         setLoading(false);
       });
     fetchApi(`/orders/beu?timeframe=${timeframe}`).then((b) => {
@@ -101,19 +103,18 @@ export function AnalyticsView() {
 
   const handleExportCSV = () => {
     if (!data?.recentTransactions) return;
-    const headers = ['OrderNumber', 'Customer', 'Table', 'Waiter', 'Tender', 'Total'];
+    const headers = ['OrderNumber', 'Customer', 'Table', 'Waiter', 'Tender', 'Total'].map((h) => tr(h));
     const rows = data.recentTransactions.map((tx: any) => [
       tx.orderNumber,
-      `"${tx.customerName}"`,
-      tx.tableNumber,
+      `"${tr(tx.customerName)}"`,
+      `"${tr(tx.tableNumber)}"`,
       `"${tx.waiterName}"`,
-      tx.paymentMethod,
+      tr(tx.paymentMethod),
       tx.totalAmount,
     ]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e: any[]) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), ...rows.map((e: any[]) => e.join(','))].join('\n');
+    // \uFEFF makes Excel read the Amharic correctly; encodeURIComponent keeps the "#" in order numbers
+    const encodedUri = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     link.setAttribute('download', `nitsuh_transactions_${timeframe}.csv`);
@@ -133,13 +134,13 @@ export function AnalyticsView() {
           <div className="w-10 h-10 bg-rose-100 text-rose-700 rounded-2xl flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5" />
           </div>
-          <div className="text-sm font-black text-rose-900">Failed to load financial data</div>
+          <div className="text-sm font-black text-rose-900">{tr("Failed to load financial data")}</div>
           <p className="text-xs text-rose-700 font-medium">{error}</p>
           <button
             onClick={loadData}
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
           >
-            <span>Retry Connection</span>
+            <span>{tr("Retry Connection")}</span>
           </button>
         </div>
       </div>
@@ -198,7 +199,7 @@ export function AnalyticsView() {
                   <button
                     onClick={handleExportCSV}
                     className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-2xl text-xs font-bold text-stone-700 shadow-xs transition cursor-pointer shrink-0"
-                    title="Export financial report to CSV"
+                    title={tr("Export financial report to CSV")}
                   >
                     <Download className="w-3.5 h-3.5 text-stone-600 shrink-0" />
                     <span className="whitespace-nowrap">{t('profit_export_csv')}</span>
@@ -217,11 +218,11 @@ export function AnalyticsView() {
                 <div className="flex items-center justify-between gap-2 text-xs text-stone-600 font-bold mb-2">
                   <span className="truncate">{t('profit_total_revenue')}</span>
                   <span className="text-emerald-800 font-bold text-[10px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-                    Live
+                    {tr("Live")}
                   </span>
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums break-words">
-                  {(kpis.totalRevenue ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">ETB</span>
+                  {(kpis.totalRevenue ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">{tr("ETB")}</span>
                 </div>
               </div>
 
@@ -233,10 +234,10 @@ export function AnalyticsView() {
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-emerald-800 tabular-nums break-words">
                   {(kpis.netProfit ?? 0).toFixed(2)}{' '}
-                  <span className="text-xs font-bold text-emerald-700">ETB</span>
+                  <span className="text-xs font-bold text-emerald-700">{tr("ETB")}</span>
                 </div>
                 <div className="text-xs font-bold text-emerald-700 mt-1">
-                  Margin: {Number(kpis.netMarginPercent ?? 0).toFixed(1)}%
+                  {tr("Margin:")} {Number(kpis.netMarginPercent ?? 0).toFixed(1)}%
                 </div>
               </div>
 
@@ -246,7 +247,7 @@ export function AnalyticsView() {
                   {t('profit_cogs')}
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-stone-900 tabular-nums break-words">
-                  {(kpis.cogs ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">ETB</span>
+                  {(kpis.cogs ?? 0).toFixed(2)} <span className="text-xs text-stone-500 font-bold">{tr("ETB")}</span>
                 </div>
               </div>
 
@@ -280,10 +281,10 @@ export function AnalyticsView() {
                 <div className="flex items-center justify-between mb-6">
                   <div>
                     <h3 className="text-sm font-bold text-stone-900">{t('profit_title', 'Revenue & Profit Breakdown')}</h3>
-                    <p className="text-[11px] text-stone-500 font-semibold mt-0.5">Real-time revenue, gross/net profit & ingredient COGS</p>
+                    <p className="text-[11px] text-stone-500 font-semibold mt-0.5">{tr("Real-time revenue, gross/net profit & ingredient COGS")}</p>
                   </div>
                   <div className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
-                    {chartMeta?.peakBadge || 'No peak recorded'}
+                    {tr(chartMeta?.peakBadge) || tr("No peak recorded")}
                   </div>
                 </div>
 
@@ -291,7 +292,7 @@ export function AnalyticsView() {
                   <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={240}>
                     <LineChart data={weeklyTrend || []}>
                       <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
-                      <XAxis dataKey="day" stroke={chartAxisStroke} fontSize={12} fontWeight={600} tickLine={false} />
+                      <XAxis dataKey="day" tickFormatter={(day: string) => tr(day)} stroke={chartAxisStroke} fontSize={12} fontWeight={600} tickLine={false} />
                       <YAxis stroke={chartAxisStroke} fontSize={12} fontWeight={600} tickLine={false} />
                       <Tooltip
                         contentStyle={{
@@ -303,13 +304,13 @@ export function AnalyticsView() {
                           fontWeight: 600,
                           boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
                         }}
-                        formatter={(val: any, name: string) => [`${Number(val || 0).toFixed(2)} ETB`, name]}
+                        formatter={(val: any, name: string) => [`${Number(val || 0).toFixed(2)} ${tr("ETB")}`, name]}
                       />
                       <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
                       <Line
                         type="monotone"
                         dataKey="revenue"
-                        name="Total Revenue"
+                        name={tr("Total Revenue")}
                         stroke="#059669"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
@@ -317,7 +318,7 @@ export function AnalyticsView() {
                       <Line
                         type="monotone"
                         dataKey="profit"
-                        name="Net Profit"
+                        name={tr("Net Profit")}
                         stroke="#2563EB"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
@@ -325,7 +326,7 @@ export function AnalyticsView() {
                       <Line
                         type="monotone"
                         dataKey="cogs"
-                        name="Production COGS"
+                        name={tr("Production COGS")}
                         stroke="#E11D48"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
@@ -343,7 +344,7 @@ export function AnalyticsView() {
                       ★ {t('profit_service_quality', 'Service Quality')}
                     </span>
                     <span className="text-xs text-stone-500 font-bold">
-                      {qualityMetrics?.cancelledOrdersCount ?? 0} cancelled / {qualityMetrics?.completedOrdersCount ?? 0} served
+                      {qualityMetrics?.cancelledOrdersCount ?? 0} {tr("cancelled /")} {qualityMetrics?.completedOrdersCount ?? 0} {tr("served")}
                     </span>
                   </div>
 
@@ -353,10 +354,10 @@ export function AnalyticsView() {
                     </div>
                     <p className="text-xs font-black text-stone-900 mt-2">
                       {(qualityMetrics?.satisfactionScore ?? 100) >= 90
-                        ? 'Excellent Rating'
+                        ? tr("Excellent Rating")
                         : (qualityMetrics?.satisfactionScore ?? 100) >= 75
-                        ? 'Good Rating'
-                        : 'Needs Attention'}
+                        ? tr("Good Rating")
+                        : tr("Needs Attention")}
                     </p>
                   </div>
                 </div>
@@ -367,17 +368,17 @@ export function AnalyticsView() {
                       <div key={i} className="p-2.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2 truncate">
                           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                          <span className="text-rose-900 font-bold truncate">{formatOrderNumber(c.orderNumber)}: {c.reason}</span>
+                          <span className="text-rose-900 font-bold truncate">{formatOrderNumber(c.orderNumber)}: {tr(c.reason)}</span>
                         </div>
                         <span className="text-[10px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full shrink-0">
-                          Cancelled
+                          {tr("Cancelled")}
                         </span>
                       </div>
                     ))
                   ) : (
                     <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs text-emerald-800 font-bold">
                       <span className="text-emerald-600 font-black">✓</span>
-                      <span>100% smooth fulfillment (no recent cancellations)</span>
+                      <span>{tr("100% smooth fulfillment (no recent cancellations)")}</span>
                     </div>
                   )}
                 </div>
@@ -388,39 +389,39 @@ export function AnalyticsView() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Gross Profit</div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">{tr("Gross Profit")}</div>
                   <div className="text-lg font-black text-stone-900 mt-0.5 tabular-nums">
-                    {((kpis.totalRevenue ?? 0) - (kpis.cogs ?? 0)).toFixed(2)} <span className="text-xs font-bold text-stone-500">ETB</span>
+                    {((kpis.totalRevenue ?? 0) - (kpis.cogs ?? 0)).toFixed(2)} <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Rev - COGS
+                  {tr("Rev - COGS")}
                 </span>
               </div>
 
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Wastage &amp; Expenses</div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">{tr("Wastage & Expenses")}</div>
                   <div className="text-lg font-black text-rose-600 mt-0.5 tabular-nums">
                     {Math.max(0, ((kpis.totalRevenue ?? 0) - (kpis.cogs ?? 0)) - (kpis.netProfit ?? 0)).toFixed(2)}{' '}
-                    <span className="text-xs font-bold text-stone-500">ETB</span>
+                    <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                  Deductions
+                  {tr("Deductions")}
                 </span>
               </div>
 
               <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Avg. Order Value</div>
+                  <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">{tr("Avg. Order Value")}</div>
                   <div className="text-lg font-black text-stone-900 mt-0.5 tabular-nums">
                     {(kpis.totalOrdersToday > 0 ? (kpis.totalRevenue ?? 0) / kpis.totalOrdersToday : 0).toFixed(2)}{' '}
-                    <span className="text-xs font-bold text-stone-500">ETB</span>
+                    <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-                  Per Ticket
+                  {tr("Per Ticket")}
                 </span>
               </div>
             </div>
@@ -435,7 +436,7 @@ export function AnalyticsView() {
 
                 <div className="divide-y divide-stone-100">
                   {topDishes.length === 0 ? (
-                    <div className="text-xs text-stone-500 py-6 text-center">No sales recorded yet</div>
+                    <div className="text-xs text-stone-500 py-6 text-center">{tr("No sales recorded yet")}</div>
                   ) : (
                     topDishes.map((dish: any, idx: number) => (
                       <div key={dish.name} className="py-3 flex items-center justify-between gap-4">
@@ -447,14 +448,14 @@ export function AnalyticsView() {
                             className="w-10 h-10 rounded-xl object-cover bg-stone-100 border border-stone-200"
                           />
                           <div>
-                            <div className="text-xs font-bold text-stone-900">{dish.name}</div>
+                            <div className="text-xs font-bold text-stone-900">{tr(dish.name)}</div>
                             <div className="text-[11px] text-stone-500 font-semibold">
-                              {dish.revenue.toFixed(2)} ETB total sales
+                              {dish.revenue.toFixed(2)} {tr("ETB total sales")}
                             </div>
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className="text-xs font-black text-emerald-700">{dish.count} orders</span>
+                          <span className="text-xs font-black text-emerald-700">{dish.count} {tr("orders")}</span>
                         </div>
                       </div>
                     ))
@@ -473,7 +474,7 @@ export function AnalyticsView() {
                         <div className="text-xs font-bold text-stone-800">{t('inv_main_store', 'Main Store Balance')}</div>
                       </div>
                       <div className="text-sm font-black text-stone-900 font-mono">
-                        {stockValuation.mainStoreValuation.toLocaleString()} ETB
+                        {stockValuation.mainStoreValuation.toLocaleString()} {tr("ETB")}
                       </div>
                     </div>
 
@@ -482,7 +483,7 @@ export function AnalyticsView() {
                         <div className="text-xs font-bold text-stone-800">{t('inv_kitchen_store', 'Kitchen Store Balance')}</div>
                       </div>
                       <div className="text-sm font-black text-stone-900 font-mono">
-                        {stockValuation.kitchenStoreValuation.toLocaleString()} ETB
+                        {stockValuation.kitchenStoreValuation.toLocaleString()} {tr("ETB")}
                       </div>
                     </div>
                   </div>
@@ -491,7 +492,7 @@ export function AnalyticsView() {
                 <div className="pt-4 border-t border-stone-200 flex items-center justify-between">
                   <span className="text-xs font-bold text-stone-600">{t('inv_total_value', 'Total Stock Value')}</span>
                   <span className="text-base font-black text-emerald-700 font-mono">
-                    {stockValuation.totalCombined.toLocaleString()} ETB
+                    {stockValuation.totalCombined.toLocaleString()} {tr("ETB")}
                   </span>
                 </div>
               </div>
@@ -513,7 +514,7 @@ export function AnalyticsView() {
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3 tabular-nums shrink-0">
                           <span className="font-black text-emerald-700">{w.orderCount} {t('dash_orders_unit', 'orders')}</span>
-                          <span className="font-semibold text-stone-600">{Number(w.totalRevenue || 0).toFixed(2)} ETB</span>
+                          <span className="font-semibold text-stone-600">{Number(w.totalRevenue || 0).toFixed(2)} {tr("ETB")}</span>
                         </div>
                       </div>
                     ))}
@@ -541,7 +542,7 @@ export function AnalyticsView() {
                   <div className="divide-y divide-stone-100 pt-1">
                     {foodTiming.perItemTiming.map((item: any) => (
                       <div key={item.name} className="py-2 flex items-center justify-between gap-2 text-xs min-w-0">
-                        <span className="font-semibold text-stone-800 truncate">{item.name}</span>
+                        <span className="font-semibold text-stone-800 truncate">{tr(item.name)}</span>
                         <span className="font-bold text-emerald-700 tabular-nums shrink-0">
                           {Math.floor(item.avgPrepSeconds / 60)}m {item.avgPrepSeconds % 60}s ({item.orders}x)
                         </span>
@@ -583,7 +584,7 @@ export function AnalyticsView() {
                         </button>
                       )}
                       {currentUser?.role === 'OWNER' && editingBeuDiscount && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <input
                             type="number"
                             min="0"
@@ -598,7 +599,11 @@ export function AnalyticsView() {
                             disabled={savingBeuDiscount}
                             onClick={async () => {
                               const val = Number(beuDiscountInput);
-                              if (!Number.isFinite(val) || val < 0 || val > 100) return;
+                              if (!beuDiscountInput.trim() || !Number.isFinite(val) || val < 0 || val > 100) {
+                                setBeuDiscountError(tr("Discount percent must be between 0 and 100"));
+                                return;
+                              }
+                              setBeuDiscountError('');
                               setSavingBeuDiscount(true);
                               try {
                                 const res = await fetchApi('/orders/beu-settings', {
@@ -607,7 +612,9 @@ export function AnalyticsView() {
                                 });
                                 setBeuDiscountPercent(res.discountPercent);
                                 setEditingBeuDiscount(false);
-                              } catch {}
+                              } catch (err: any) {
+                                setBeuDiscountError(err?.message || tr("Could not save the beU discount. Please try again."));
+                              }
                               setSavingBeuDiscount(false);
                             }}
                             className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
@@ -616,17 +623,23 @@ export function AnalyticsView() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setEditingBeuDiscount(false)}
+                            onClick={() => {
+                              setBeuDiscountError('');
+                              setEditingBeuDiscount(false);
+                            }}
                             className="px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600 text-[11px] font-bold cursor-pointer"
                           >
                             {t('common_cancel', 'Cancel')}
                           </button>
+                          {beuDiscountError && (
+                            <span role="alert" className="text-[11px] font-bold text-rose-700">{beuDiscountError}</span>
+                          )}
                         </div>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-emerald-700 tabular-nums">
-                        {beuTotalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                        {beuTotalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {tr("ETB")}
                       </span>
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {beuOrders.length} {t('dash_orders_unit', 'orders')}
@@ -655,31 +668,31 @@ export function AnalyticsView() {
                               <div className="flex items-center gap-2">
                                 <span className="font-black text-stone-900">{bo.orderNumber}</span>
                                 <span className="text-[10px] font-semibold text-stone-500">
-                                  {new Date(bo.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                  {new Date(bo.createdAt).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                 </span>
                               </div>
                               <div className="text-[11px] text-stone-600 truncate mt-0.5">
-                                {bo.customerName || 'beU Delivery'} • {(bo.items || []).length} {t('waiter_items', 'item(s)')}
+                                {tr(bo.customerName) || tr("beU Delivery")} • {(bo.items || []).length} {t('waiter_items', 'item(s)')}
                               </div>
                             </div>
                             <span className="font-black text-emerald-700 tabular-nums shrink-0">
-                              {Number(bo.totalAmount || 0).toFixed(2)} ETB
+                              {Number(bo.totalAmount || 0).toFixed(2)} {tr("ETB")}
                             </span>
                           </button>
                           {isExpanded && (
                             <div className="px-3.5 pb-3 pt-1 border-t border-stone-100 bg-stone-50 space-y-1 text-[11px] text-stone-600">
                               {(bo.items || []).map((i: any, idx: number) => (
                                 <div key={i.id || idx} className="flex items-center justify-between gap-2">
-                                  <span className="truncate">{i.quantity}x {i.menuItem?.name || 'Item'}</span>
+                                  <span className="truncate">{i.quantity}x {tr(i.menuItem?.name) || tr("Item")}</span>
                                   <span className="font-mono text-stone-500 shrink-0">
-                                    {Number(i.subtotal || Number(i.unitPrice || 0) * i.quantity).toFixed(2)} ETB
+                                    {Number(i.subtotal || Number(i.unitPrice || 0) * i.quantity).toFixed(2)} {tr("ETB")}
                                   </span>
                                 </div>
                               ))}
                               {Number(bo.discount || 0) > 0 && (
                                 <div className="pt-1 border-t border-stone-200 flex items-center justify-between text-rose-600 font-bold">
                                   <span>{t('dash_beu_fee', 'beU Discount')}</span>
-                                  <span>-{Number(bo.discount).toFixed(2)} ETB</span>
+                                  <span>-{Number(bo.discount).toFixed(2)} {tr("ETB")}</span>
                                 </div>
                               )}
                             </div>
@@ -696,22 +709,22 @@ export function AnalyticsView() {
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-black text-stone-900">{bo.orderNumber}</span>
                           <span className="text-[10px] font-bold text-stone-500">
-                            {new Date(bo.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {new Date(bo.createdAt).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <div className="text-stone-700 font-semibold truncate">{bo.customerName || 'beU Delivery'}</div>
+                        <div className="text-stone-700 font-semibold truncate">{tr(bo.customerName) || tr("beU Delivery")}</div>
                         <div className="text-[11px] text-stone-500 truncate">
-                          {(bo.items || []).map((i: any) => `${i.quantity}x ${i.menuItem?.name || 'Item'}`).join(', ')}
+                          {(bo.items || []).map((i: any) => `${i.quantity}x ${tr(i.menuItem?.name) || tr("Item")}`).join(', ')}
                         </div>
                         {Number(bo.discount || 0) > 0 && (
                           <div className="flex items-center justify-between text-[11px] text-rose-600 font-semibold tabular-nums">
                             <span>{t('waiter_subtotal', 'Subtotal')}: {Number(bo.subtotal || 0).toFixed(2)}</span>
-                            <span>-{Number(bo.discount).toFixed(2)} ETB</span>
+                            <span>-{Number(bo.discount).toFixed(2)} {tr("ETB")}</span>
                           </div>
                         )}
                         <div className="pt-1.5 border-t border-stone-200 flex items-center justify-between font-black text-emerald-700 tabular-nums">
                           <span>{t('dash_beu_settled', 'beU Settled')}</span>
-                          <span>{Number(bo.totalAmount || 0).toFixed(2)} ETB</span>
+                          <span>{Number(bo.totalAmount || 0).toFixed(2)} {tr("ETB")}</span>
                         </div>
                       </div>
                     ))}

@@ -36,6 +36,9 @@ let OrdersController = class OrdersController {
         return this.ordersService.getBeuSettings();
     }
     async updateBeuSettings(req, body) {
+        if (req.access.role !== 'OWNER') {
+            throw new common_1.ForbiddenException('Only the Owner can change the beU discount.');
+        }
         return this.ordersService.updateBeuSettings(body.discountPercent, req.user.id);
     }
     async getWaiterSlips() {

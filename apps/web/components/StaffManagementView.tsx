@@ -56,6 +56,7 @@ import {
   saveRolePermissions,
   DEFAULT_ROLE_PERMISSIONS,
 } from '@/lib/permissions';
+import { tr } from '@/lib/tr';
 
 interface StaffMember {
   id: string;
@@ -271,8 +272,8 @@ export function StaffManagementView() {
     }
 
     setConfirmModal({
-      title: 'Delete Role',
-      description: `Are you sure you want to delete role "${roleLabel}"? This role will be removed from permissions and station accesses.`,
+      title: tr("Delete Role"),
+      description: tr("Are you sure you want to delete role \"{0}\"? This role will be removed from permissions and station accesses.", roleLabel),
       confirmText: 'Delete Role',
       isDanger: true,
       onConfirm: async () => {
@@ -289,7 +290,7 @@ export function StaffManagementView() {
     e.preventDefault();
     const trimmed = newRoleName.trim();
     if (!trimmed) {
-      setAddRoleError('Role name is required');
+      setAddRoleError(tr("Role name is required"));
       return;
     }
 
@@ -300,17 +301,17 @@ export function StaffManagementView() {
       .replace(/^_|_$/g, '');
 
     if (!key) {
-      setAddRoleError('Please provide a valid alphanumeric role name');
+      setAddRoleError(tr("Please provide a valid alphanumeric role name"));
       return;
     }
 
     if (key === 'OWNER') {
-      setAddRoleError('Owner role is reserved by system');
+      setAddRoleError(tr("Owner role is reserved by system"));
       return;
     }
 
     if (rolePermissions[key]) {
-      setAddRoleError(`Role "${trimmed}" (${key}) already exists`);
+      setAddRoleError(tr("Role \"{0}\" ({1}) already exists", trimmed, key));
       return;
     }
 
@@ -322,7 +323,7 @@ export function StaffManagementView() {
         ...rolePermissions,
         [key]: {
           label: trimmed,
-          description: newRoleDesc.trim() || `${trimmed} station role`,
+          description: newRoleDesc.trim() || tr("{0} station role", trimmed),
           pages: newRolePages,
           capabilities: newRoleCaps,
           isCustom: true,
@@ -338,7 +339,7 @@ export function StaffManagementView() {
       setNewRolePages(['pos']);
       setNewRoleCaps([]);
     } catch (err: any) {
-      setAddRoleError(err.message || 'Failed to create role');
+      setAddRoleError(err.message || tr("Failed to create role"));
     } finally {
       setIsCreatingRole(false);
     }
@@ -346,8 +347,8 @@ export function StaffManagementView() {
 
   const handleResetRolePermissions = () => {
     setConfirmModal({
-      title: 'Reset Role Permissions',
-      description: 'Are you sure you want to revert all role permissions and page accesses to system defaults?',
+      title: tr("Reset Role Permissions"),
+      description: tr("Are you sure you want to revert all role permissions and page accesses to system defaults?"),
       confirmText: 'Reset to Defaults',
       isDanger: true,
       onConfirm: async () => {
@@ -401,7 +402,7 @@ export function StaffManagementView() {
       }
     } catch (err: any) {
       console.error('Failed to load users:', err);
-      setError(err.message || 'Failed to load staff list. Owner or Manager authentication required.');
+      setError(err.message || tr("Failed to load staff list. Owner or Manager authentication required."));
     } finally {
       setLoading(false);
     }
@@ -439,13 +440,13 @@ export function StaffManagementView() {
 
       if (res.credential) {
         setGeneratedCredentialAlert({
-          userName: request.employeeName || request.user?.name || 'Staff Member',
+          userName: request.employeeName || request.user?.name || tr('Staff Member'),
           type: res.type || (action === 'GENERATE_PASSWORD' ? 'PASSWORD' : 'PIN'),
           value: res.credential,
         });
       }
 
-      triggerToast(res.message || 'Reset request resolved successfully!');
+      triggerToast(tr(res.message) || tr('Reset request resolved successfully!'));
       loadResetRequests();
       loadStaff();
     } catch (err: any) {
@@ -502,17 +503,17 @@ export function StaffManagementView() {
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) {
-      setModalError('Employee full name is required');
+      setModalError(tr("Employee full name is required"));
       return;
     }
     const isPasswordRole = formRole === 'MANAGER' || formRole === 'OWNER';
     if (isPasswordRole) {
       if (!formPassword.trim() || formPassword.trim().length < 4) {
-        setModalError('Management password must be at least 4 characters');
+        setModalError(tr("Management password must be at least 4 characters"));
         return;
       }
     } else if (!formPin.trim() || !/^\d{4,6}$/.test(formPin.trim())) {
-      setModalError('PIN must be 4 to 6 numeric digits');
+      setModalError(tr("PIN must be 4 to 6 numeric digits"));
       return;
     }
 
@@ -540,7 +541,7 @@ export function StaffManagementView() {
       setIsRegisterOpen(false);
       loadStaff();
     } catch (err: any) {
-      setModalError(err.message || 'Failed to register employee');
+      setModalError(err.message || tr("Failed to register employee"));
     } finally {
       setFormSubmitting(false);
     }
@@ -561,7 +562,7 @@ export function StaffManagementView() {
     e.preventDefault();
     if (!selectedStaff) return;
     if (!newPin.trim() || !/^\d{4,6}$/.test(newPin.trim())) {
-      setModalError('PIN must be 4 to 6 numeric digits');
+      setModalError(tr("PIN must be 4 to 6 numeric digits"));
       return;
     }
 
@@ -578,7 +579,7 @@ export function StaffManagementView() {
       setIsResetPinOpen(false);
       loadStaff();
     } catch (err: any) {
-      setModalError(err.message || 'Failed to reset PIN');
+      setModalError(err.message || tr("Failed to reset PIN"));
     } finally {
       setFormSubmitting(false);
     }
@@ -620,7 +621,7 @@ export function StaffManagementView() {
       setIsEditOpen(false);
       loadStaff();
     } catch (err: any) {
-      setModalError(err.message || 'Failed to update staff profile');
+      setModalError(err.message || tr("Failed to update staff profile"));
     } finally {
       setFormSubmitting(false);
     }
@@ -642,10 +643,10 @@ export function StaffManagementView() {
 
     const willDisable = staff.isActive;
     setConfirmModal({
-      title: willDisable ? 'Disable Staff Member' : 'Enable Staff Member',
+      title: willDisable ? tr("Disable Staff Member") : tr("Enable Staff Member"),
       description: willDisable
-        ? `Are you sure you want to disable ${staff.name}? They will immediately be locked out of the website and cannot log into any station. All profile information, PIN code, and past history are preserved.`
-        : `Enable website access for ${staff.name}? Their existing PIN and credentials will immediately work again.`,
+        ? tr("Are you sure you want to disable {0}? They will immediately be locked out of the website and cannot log into any station. All profile information, PIN code, and past history are preserved.", staff.name)
+        : tr("Enable website access for {0}? Their existing PIN and credentials will immediately work again.", staff.name),
       confirmText: willDisable ? 'Disable Access' : 'Enable Access',
       isDanger: willDisable,
       onConfirm: async () => {
@@ -672,8 +673,8 @@ export function StaffManagementView() {
     }
 
     setConfirmModal({
-      title: 'Archive Staff Member',
-      description: `Are you sure you want to archive staff member "${staff.name}"? This removes them from active terminals while safely preserving past audit logs.`,
+      title: tr("Archive Staff Member"),
+      description: tr("Are you sure you want to archive staff member \"{0}\"? This removes them from active terminals while safely preserving past audit logs.", staff.name),
       confirmText: 'Archive Staff',
       isDanger: true,
       onConfirm: async () => {
@@ -703,7 +704,7 @@ export function StaffManagementView() {
     e.preventDefault();
     if (!selectedStaff) return;
     if (newPassword.length < 6) {
-      setModalError('Password must be at least 6 characters');
+      setModalError(tr("Password must be at least 6 characters"));
       return;
     }
 
@@ -716,7 +717,7 @@ export function StaffManagementView() {
       triggerToast(`Manager password updated for ${selectedStaff.name}`);
       setIsPasswordModalOpen(false);
     } catch (err: any) {
-      setModalError(err.message || 'Failed to update password');
+      setModalError(err.message || tr("Failed to update password"));
     } finally {
       setFormSubmitting(false);
     }
@@ -744,21 +745,21 @@ export function StaffManagementView() {
     }
     switch (norm) {
       case 'OWNER':
-        return { label: 'Owner', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ShieldCheck };
+        return { label: tr("Owner"), color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ShieldCheck };
       case 'MANAGER':
       case 'MAIN_STOREKEEPER':
-        return { label: 'Manager (Main Store)', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: LayoutGrid };
+        return { label: tr("Manager (Main Store)"), color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: LayoutGrid };
       case 'HEAD_CHEF':
       case 'KITCHEN_STOREKEEPER':
-        return { label: 'Head Chef (Kitchen Store)', color: 'bg-amber-50 text-amber-800 border-amber-200', icon: ChefHat };
+        return { label: tr("Head Chef (Kitchen Store)"), color: 'bg-amber-50 text-amber-800 border-amber-200', icon: ChefHat };
       case 'CASHIER':
-        return { label: 'Cashier', color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: MonitorCheck };
+        return { label: tr("Cashier"), color: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: MonitorCheck };
       case 'WAITER':
-        return { label: 'Waiter', color: 'bg-blue-50 text-blue-800 border-blue-200', icon: Smartphone };
+        return { label: tr("Waiter"), color: 'bg-blue-50 text-blue-800 border-blue-200', icon: Smartphone };
       case 'KITCHEN_STAFF':
-        return { label: 'Head Chef / Cook', color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
+        return { label: tr("Head Chef / Cook"), color: 'bg-stone-100 text-stone-800 border-stone-200', icon: ChefHat };
       case 'BARISTA':
-        return { label: 'Barista', color: 'bg-amber-50 text-amber-800 border-amber-200', icon: Coffee };
+        return { label: tr("Barista"), color: 'bg-amber-50 text-amber-800 border-amber-200', icon: Coffee };
       default:
         return { label: role, color: 'bg-stone-100 text-stone-800 border-stone-200', icon: Users };
     }
@@ -816,7 +817,7 @@ export function StaffManagementView() {
                 ) : (
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
                 )}
-                <span>{toast.message}</span>
+                <span>{tr(toast.message)}</span>
               </div>
               <button
                 onClick={() => setToast(null)}
@@ -855,7 +856,7 @@ export function StaffManagementView() {
             </button>
             <button
               onClick={loadStaff}
-              title="Refresh Staff List"
+              title={tr("Refresh Staff List")}
               className="inline-flex items-center justify-center p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 transition cursor-pointer shrink-0"
             >
               <RotateCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -929,7 +930,7 @@ export function StaffManagementView() {
             </div>
             <div>
               <div className="text-xs font-black uppercase text-emerald-900">
-                New {generatedCredentialAlert.type} for {generatedCredentialAlert.userName}
+                {tr("New")} {tr(generatedCredentialAlert.type)} {tr("for")} {generatedCredentialAlert.userName}
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="font-mono text-lg font-black bg-white px-2.5 py-0.5 rounded-lg border border-emerald-200 text-stone-900 select-all">
@@ -948,13 +949,13 @@ export function StaffManagementView() {
               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
             >
               {copiedAlertCredential ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedAlertCredential ? 'Copied' : 'Copy'}</span>
+              <span>{copiedAlertCredential ? tr("Copied") : tr("Copy")}</span>
             </button>
             <button
               onClick={() => setGeneratedCredentialAlert(null)}
               className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition cursor-pointer"
             >
-              Dismiss
+              {tr("Dismiss")}
             </button>
           </div>
         </div>
@@ -970,9 +971,9 @@ export function StaffManagementView() {
               </div>
               <div>
                 <h2 className="text-sm font-black text-stone-900 flex items-center gap-2">
-                  PIN & Password Reset Requests
+                  {tr("PIN & Password Reset Requests")}
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    {visibleResetRequests.filter((r) => r.status === 'PENDING').length} Pending
+                    {visibleResetRequests.filter((r) => r.status === 'PENDING').length} {tr("Pending")}
                   </span>
                 </h2>
               </div>
@@ -982,7 +983,7 @@ export function StaffManagementView() {
               className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
             >
               <RotateCcw className={`w-3.5 h-3.5 ${loadingRequests ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span>{tr("Refresh")}</span>
             </button>
           </div>
 
@@ -999,14 +1000,14 @@ export function StaffManagementView() {
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-xs font-black text-stone-900">
-                          {req.employeeName || req.user?.name || 'Staff Member'}
+                          {req.employeeName || req.user?.name || tr("Staff Member")}
                         </div>
                         <div className="text-[10px] text-stone-500 font-mono">
-                          {req.employeeCode || req.user?.employeeCode || 'STAFF'} • {req.role || req.user?.role}
+                          {req.employeeCode || req.user?.employeeCode || 'STAFF'} • {tr(req.role) || tr(req.user?.role)}
                         </div>
                       </div>
                       <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-700">
-                        {req.role}
+                        {tr(req.role)}
                       </span>
                     </div>
 
@@ -1018,7 +1019,7 @@ export function StaffManagementView() {
                           className="flex-1 py-1 px-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>Password</span>
+                          <span>{tr("Password")}</span>
                         </button>
                       ) : (
                         <button
@@ -1027,7 +1028,7 @@ export function StaffManagementView() {
                           className="flex-1 py-1 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <KeyRound className="w-3.5 h-3.5" />
-                          <span>Gen PIN</span>
+                          <span>{tr("Gen PIN")}</span>
                         </button>
                       )}
 
@@ -1036,7 +1037,7 @@ export function StaffManagementView() {
                         onClick={() => handleResolveRequest(req, 'DISMISS')}
                         className="py-1 px-2 bg-stone-100 hover:bg-stone-200 text-stone-600 rounded-lg text-xs font-bold transition cursor-pointer"
                       >
-                        Dismiss
+                        {tr("Dismiss")}
                       </button>
                     </div>
                   </div>
@@ -1083,11 +1084,11 @@ export function StaffManagementView() {
 
           <div ref={roleTabsRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
             {[
-              { id: 'ALL', label: 'All Roles' },
+              { id: 'ALL', label: tr("All Roles") },
               ...allRoles
                 .filter((r) => isOwner || r.role !== 'OWNER')
                 .filter((r) => r.role !== 'MAIN_STOREKEEPER' && r.role !== 'KITCHEN_STOREKEEPER' && r.role !== 'KITCHEN_STAFF')
-                .map((r) => ({ id: r.role, label: r.label.split(' / ')[0] })),
+                .map((r) => ({ id: r.role, label: tr(r.label.split(' / ')[0]) })),
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -1112,7 +1113,7 @@ export function StaffManagementView() {
         <CardGridSkeleton variant="staff" count={6} />
       ) : filteredStaff.length === 0 ? (
         <div className="bg-white border border-stone-200 rounded-3xl p-8 text-center text-stone-500">
-          <p className="font-bold text-sm">No staff members found matching your search.</p>
+          <p className="font-bold text-sm">{tr("No staff members found matching your search.")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1154,11 +1155,11 @@ export function StaffManagementView() {
                         </h2>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
-                            {staff.employeeCode || 'EMP-???'}
+                            {staff.employeeCode || tr("EMP-???")}
                           </span>
                           <span className={`inline-flex items-center gap-1 text-[9px] font-bold uppercase px-2 py-0.5 rounded-md border ${roleInfo.color}`}>
                             <RoleIcon className="w-2.5 h-2.5" />
-                            <span>{roleInfo.label}</span>
+                            <span>{tr(roleInfo.label)}</span>
                           </span>
                         </div>
                       </div>
@@ -1168,17 +1169,17 @@ export function StaffManagementView() {
                     {staff.pinCode?.startsWith('ARC-') ? (
                       <span className="text-[10px] font-black px-2.5 py-1 rounded-xl bg-stone-100 text-stone-600 border border-stone-200 flex items-center gap-1.5 shadow-xs">
                         <span className="w-2 h-2 rounded-full bg-stone-400" />
-                        <span>Archived</span>
+                        <span>{tr("Archived")}</span>
                       </span>
                     ) : (
                       <button
                         onClick={() => handleToggleStatus(staff)}
                         title={
                           staff.id === currentUser?.id
-                            ? 'Your active account'
+                            ? tr("Your active account")
                             : staff.isActive
-                            ? 'Click to Disable Access'
-                            : 'Click to Enable Access'
+                            ? tr("Click to Disable Access")
+                            : tr("Click to Enable Access")
                         }
                         className={`text-[10px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
                           staff.isActive
@@ -1187,7 +1188,7 @@ export function StaffManagementView() {
                         }`}
                       >
                         <span className={`w-2 h-2 rounded-full ${staff.isActive ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'}`} />
-                        <span>{staff.isActive ? 'Active' : 'Disabled'}</span>
+                        <span>{staff.isActive ? tr("Active") : tr("Disabled")}</span>
                       </button>
                     )}
                   </div>
@@ -1198,14 +1199,14 @@ export function StaffManagementView() {
                       <div>
                         <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
                           <Lock className="w-3 h-3 text-emerald-600" />
-                          <span>Password Auth</span>
+                          <span>{tr("Password Auth")}</span>
                         </div>
                         <div className="text-xs font-bold text-stone-700 mt-1">
-                          Password login only
+                          {tr("Password login only")}
                         </div>
                       </div>
                       <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Secure
+                        {tr("Secure")}
                       </span>
                     </div>
                   ) : (
@@ -1213,7 +1214,7 @@ export function StaffManagementView() {
                       <div>
                         <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
                           <KeyRound className="w-3 h-3 text-emerald-600" />
-                          <span>Terminal PIN</span>
+                          <span>{tr("Terminal PIN")}</span>
                         </div>
                         <div className="font-mono text-base font-black text-stone-900 mt-0.5 tracking-widest">
                           {isPinRevealed ? staff.pinCode : '••••'}
@@ -1224,7 +1225,7 @@ export function StaffManagementView() {
                         <button
                           onClick={() => togglePinVisibility(staff.id)}
                           className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
-                          title={isPinRevealed ? 'Hide PIN' : 'Reveal PIN'}
+                          title={isPinRevealed ? tr("Hide PIN") : tr("Reveal PIN")}
                         >
                           {isPinRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -1232,7 +1233,7 @@ export function StaffManagementView() {
                         <button
                           onClick={() => copyToClipboard(staff.pinCode, staff.id)}
                           className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-600 transition cursor-pointer"
-                          title="Copy PIN Code"
+                          title={tr("Copy PIN Code")}
                         >
                           {isCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                         </button>
@@ -1249,7 +1250,7 @@ export function StaffManagementView() {
                       className="flex-1 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <KeyRound className="w-3 h-3 text-emerald-700" />
-                      <span>PIN</span>
+                      <span>{tr("PIN")}</span>
                     </button>
                   )}
 
@@ -1267,7 +1268,7 @@ export function StaffManagementView() {
                       className="flex-1 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Lock className="w-3 h-3" />
-                      <span>Password</span>
+                      <span>{tr("Password")}</span>
                     </button>
                   )}
 
@@ -1280,17 +1281,17 @@ export function StaffManagementView() {
                           ? 'bg-stone-100 hover:bg-rose-50 text-stone-700 hover:text-rose-700 border-stone-200 hover:border-rose-300'
                           : 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600 shadow-xs'
                       }`}
-                      title={staff.isActive ? 'Disable user from using the website' : 'Enable website access'}
+                      title={staff.isActive ? tr("Disable user from using the website") : tr("Enable website access")}
                     >
                       {staff.isActive ? (
                         <>
                           <UserX className="w-3 h-3" />
-                          <span>Disable</span>
+                          <span>{tr("Disable")}</span>
                         </>
                       ) : (
                         <>
                           <UserCheck className="w-3 h-3" />
-                          <span>Enable</span>
+                          <span>{tr("Enable")}</span>
                         </>
                       )}
                     </button>
@@ -1301,7 +1302,7 @@ export function StaffManagementView() {
                     <button
                       onClick={() => handleArchiveStaff(staff)}
                       className="py-1.5 px-2 bg-stone-100 hover:bg-rose-50 text-stone-600 hover:text-rose-700 border border-stone-200 hover:border-rose-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
-                      title="Archive Staff Member"
+                      title={tr("Archive Staff Member")}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -1326,11 +1327,11 @@ export function StaffManagementView() {
                   <SlidersHorizontal className="w-4 h-4" />
                 </span>
                 <h2 className="text-base sm:text-lg font-black text-stone-900 font-heading">
-                  Role Permissions & Station Page Access Matrix
+                  {tr("Role Permissions & Station Page Access Matrix")}
                 </h2>
               </div>
               <p className="text-xs text-stone-500 mt-1 max-w-2xl leading-relaxed">
-                Choose which station pages and operational functions each role is authorized to access. Changes update immediately across all terminal stations, navigation tabs, and route guards.
+                {tr("Choose which station pages and operational functions each role is authorized to access. Changes update immediately across all terminal stations, navigation tabs, and route guards.")}
               </p>
             </div>
 
@@ -1348,14 +1349,14 @@ export function StaffManagementView() {
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ Add Role</span>
+                <span>{tr("+ Add Role")}</span>
               </button>
               <button
                 type="button"
                 onClick={handleResetRolePermissions}
                 className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer"
               >
-                Reset to Defaults
+                {tr("Reset to Defaults")}
               </button>
               <button
                 type="button"
@@ -1364,7 +1365,7 @@ export function StaffManagementView() {
                 className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-black text-white font-black text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
-                <span>{isSavingPerms ? 'Saving Changes...' : 'Save Permissions'}</span>
+                <span>{isSavingPerms ? tr("Saving Changes...") : tr("Save Permissions")}</span>
               </button>
             </div>
           </div>
@@ -1399,38 +1400,38 @@ export function StaffManagementView() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-black text-stone-900">{label}</h3>
+                          <h3 className="text-sm font-black text-stone-900">{tr(label)}</h3>
                           <span className="font-mono text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 border border-stone-200">
-                            {role}
+                            {tr(role)}
                           </span>
                           {isCustom && (
                             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              Custom Role
+                              {tr("Custom Role")}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-stone-500 mt-0.5">{description}</p>
+                        <p className="text-[11px] text-stone-500 mt-0.5">{tr(description)}</p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 self-start sm:self-auto">
                       <span className="text-[10px] font-bold text-stone-500 bg-stone-100 border border-stone-200 px-2.5 py-1 rounded-lg">
-                        {assignedCount} {assignedCount === 1 ? 'staff' : 'staff'}
+                        {assignedCount} {assignedCount === 1 ? tr("staff") : tr("staff")}
                       </span>
                       {isOwnerRole ? (
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
                           <Check className="w-3 h-3 stroke-[3]" />
-                          Full Authority
+                          {tr("Full Authority")}
                         </span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleDeleteRole(role, label)}
                           className="px-2.5 py-1 rounded-xl text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200 text-xs font-bold transition cursor-pointer flex items-center gap-1 active:scale-95"
-                          title={`Delete role ${label}`}
+                          title={tr("Delete role {0}", label)}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span>Remove</span>
+                          <span>{tr("Remove")}</span>
                         </button>
                       )}
                     </div>
@@ -1439,9 +1440,9 @@ export function StaffManagementView() {
                   {/* Accessible Pages Checkbox Strip */}
                   <div className="mt-3.5">
                     <div className="text-[11px] font-black uppercase tracking-wider text-stone-500 mb-2 flex items-center justify-between">
-                      <span>Accessible Station Pages</span>
+                      <span>{tr("Accessible Station Pages")}</span>
                       <span className="text-[10px] font-bold text-stone-400">
-                        {isOwnerRole ? 'All 8 Pages' : `${activePages.length} of ${AVAILABLE_PAGES.length} Enabled`}
+                        {isOwnerRole ? tr("All 8 Pages") : tr("{0} of {1} Enabled", activePages.length, AVAILABLE_PAGES.length)}
                       </span>
                     </div>
 
@@ -1479,7 +1480,7 @@ export function StaffManagementView() {
                                 isChecked ? 'text-stone-900' : 'text-stone-400'
                               }`}
                             >
-                              {page.label}
+                              {tr(page.label)}
                             </span>
                           </button>
                         );
@@ -1490,7 +1491,7 @@ export function StaffManagementView() {
                   {/* Operational Capabilities Checkbox Strip */}
                   <div className="mt-4 pt-3 border-t border-stone-100">
                     <div className="text-[11px] font-black uppercase tracking-wider text-stone-500 mb-2">
-                      Operational Capabilities & Actions
+                      {tr("Operational Capabilities & Actions")}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1522,10 +1523,10 @@ export function StaffManagementView() {
                                   isChecked ? 'text-stone-900' : 'text-stone-500'
                                 }`}
                               >
-                                {cap.label}
+                                {tr(cap.label)}
                               </div>
                               <div className="text-[10px] text-stone-400 mt-0.5 leading-tight">
-                                {cap.description}
+                                {tr(cap.description)}
                               </div>
                             </div>
                           </button>
@@ -1541,7 +1542,7 @@ export function StaffManagementView() {
           {/* Bottom Save Bar */}
           <div className="bg-white border border-stone-200/90 rounded-3xl p-4 shadow-xs flex items-center justify-between">
             <span className="text-xs font-bold text-stone-600">
-              💡 Changes apply immediately for all current & future sessions upon saving.
+              {tr("💡 Changes apply immediately for all current & future sessions upon saving.")}
             </span>
             <button
               type="button"
@@ -1550,7 +1551,7 @@ export function StaffManagementView() {
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
-              <span>{isSavingPerms ? 'Saving Changes...' : 'Save All Changes'}</span>
+              <span>{isSavingPerms ? tr("Saving Changes...") : tr("Save All Changes")}</span>
             </button>
           </div>
         </div>
@@ -1577,7 +1578,7 @@ export function StaffManagementView() {
 
             {modalError && (
               <div className="mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl">
-                {modalError}
+                {tr(modalError)}
               </div>
             )}
 
@@ -1588,7 +1589,7 @@ export function StaffManagementView() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Dawit Bekele"
+                  placeholder={tr("e.g. Dawit Bekele")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   required
@@ -1608,7 +1609,7 @@ export function StaffManagementView() {
                   >
                     {availableRoleOptions.map((r) => (
                       <option key={r.role} value={r.role}>
-                        {r.label}
+                        {tr(r.label)}
                       </option>
                     ))}
                   </select>
@@ -1620,7 +1621,7 @@ export function StaffManagementView() {
                   </label>
                   <input
                     type="text"
-                    placeholder="Auto (e.g. EMP-010)"
+                    placeholder={tr("Auto (e.g. EMP-010)")}
                     value={formEmployeeCode}
                     onChange={(e) => setFormEmployeeCode(e.target.value)}
                     className="w-full bg-stone-50 border border-stone-300 rounded-xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 uppercase"
@@ -1635,7 +1636,7 @@ export function StaffManagementView() {
                   </label>
                   <input
                     type="password"
-                    placeholder="Enter password (min 4 characters)"
+                    placeholder={tr("Enter password (min 4 characters)")}
                     value={formPassword}
                     onChange={(e) => setFormPassword(e.target.value)}
                     required
@@ -1660,7 +1661,7 @@ export function StaffManagementView() {
                   </div>
                   <input
                     type="text"
-                    placeholder="4 to 6 numeric digits"
+                    placeholder={tr("4 to 6 numeric digits")}
                     maxLength={6}
                     value={formPin}
                     onChange={(e) => setFormPin(e.target.value.replace(/\D/g, ''))}
@@ -1675,7 +1676,7 @@ export function StaffManagementView() {
                 value={formAvatar}
                 onChange={setFormAvatar}
                 staffName={formName}
-                label="Staff Profile Photo / Avatar"
+                label={tr("Staff Profile Photo / Avatar")}
               />
 
               <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-stone-200">
@@ -1684,14 +1685,14 @@ export function StaffManagementView() {
                   onClick={() => setIsRegisterOpen(false)}
                   className="px-4 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {formSubmitting ? 'Registering...' : 'Register Staff Member'}
+                  {formSubmitting ? tr("Registering...") : tr("Register Staff Member")}
                 </button>
               </div>
             </form>
@@ -1722,7 +1723,7 @@ export function StaffManagementView() {
 
             {modalError && (
               <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl">
-                {modalError}
+                {tr(modalError)}
               </div>
             )}
 
@@ -1788,7 +1789,7 @@ export function StaffManagementView() {
 
             {modalError && (
               <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl">
-                {modalError}
+                {tr(modalError)}
               </div>
             )}
 
@@ -1831,7 +1832,7 @@ export function StaffManagementView() {
                   >
                     {availableRoleOptions.map((r) => (
                       <option key={r.role} value={r.role}>
-                        {r.label}
+                        {tr(r.label)}
                       </option>
                     ))}
                   </select>
@@ -1843,7 +1844,7 @@ export function StaffManagementView() {
                 value={editAvatar}
                 onChange={setEditAvatar}
                 staffName={editName}
-                label="Update Staff Photo / Avatar"
+                label={tr("Update Staff Photo / Avatar")}
               />
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
@@ -1852,14 +1853,14 @@ export function StaffManagementView() {
                   onClick={() => setIsEditOpen(false)}
                   className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {formSubmitting ? 'Saving...' : 'Save Changes'}
+                  {formSubmitting ? tr("Saving...") : tr("Save Changes")}
                 </button>
               </div>
             </form>
@@ -1883,14 +1884,14 @@ export function StaffManagementView() {
 
             {modalError && (
               <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl">
-                {modalError}
+                {tr(modalError)}
               </div>
             )}
 
             <form onSubmit={handlePasswordSubmit} className="space-y-4 mt-4">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  New Password (min 6 chars)
+                  {tr("New Password (min 6 chars)")}
                 </label>
                 <input
                   type="password"
@@ -1908,14 +1909,14 @@ export function StaffManagementView() {
                   onClick={() => setIsPasswordModalOpen(false)}
                   className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {formSubmitting ? 'Updating...' : 'Set Password'}
+                  {formSubmitting ? tr("Updating...") : tr("Set Password")}
                 </button>
               </div>
             </form>
@@ -1952,11 +1953,11 @@ export function StaffManagementView() {
             <form onSubmit={handleAddRoleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Role Name <span className="text-rose-500">*</span>
+                  {tr("Role Name")} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Bartender, Shift Supervisor, Barista..."
+                  placeholder={tr("e.g. Bartender, Shift Supervisor, Barista...")}
                   value={newRoleName}
                   onChange={(e) => setNewRoleName(e.target.value)}
                   required
@@ -1966,11 +1967,11 @@ export function StaffManagementView() {
 
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Description
+                  {tr("Description")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Takes bar counter orders and mixes drinks"
+                  placeholder={tr("e.g. Takes bar counter orders and mixes drinks")}
                   value={newRoleDesc}
                   onChange={(e) => setNewRoleDesc(e.target.value)}
                   className="w-full bg-stone-50 border border-stone-300 rounded-xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
@@ -1980,7 +1981,7 @@ export function StaffManagementView() {
               {/* Station Pages Checkbox Strip */}
               <div>
                 <div className="text-xs font-bold text-stone-700 mb-2">
-                  Accessible Station Pages <span className="text-rose-500">*</span>
+                  {tr("Accessible Station Pages")} <span className="text-rose-500">*</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {AVAILABLE_PAGES.map((page) => {
@@ -2004,7 +2005,7 @@ export function StaffManagementView() {
                         }`}
                       >
                         <PageIcon className={`w-3.5 h-3.5 ${isChecked ? 'text-emerald-700' : 'text-stone-400'}`} />
-                        <span className="truncate text-[11px]">{page.label}</span>
+                        <span className="truncate text-[11px]">{tr(page.label)}</span>
                       </button>
                     );
                   })}
@@ -2014,7 +2015,7 @@ export function StaffManagementView() {
               {/* Capabilities Checkbox Strip */}
               <div>
                 <div className="text-xs font-bold text-stone-700 mb-2">
-                  Operational Capabilities
+                  {tr("Operational Capabilities")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {AVAILABLE_CAPABILITIES.map((cap) => {
@@ -2044,8 +2045,8 @@ export function StaffManagementView() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-bold text-[11px]">{cap.label}</div>
-                          <div className="text-[10px] text-stone-400 leading-tight">{cap.description}</div>
+                          <div className="font-bold text-[11px]">{tr(cap.label)}</div>
+                          <div className="text-[10px] text-stone-400 leading-tight">{tr(cap.description)}</div>
                         </div>
                       </button>
                     );
@@ -2059,7 +2060,7 @@ export function StaffManagementView() {
                   onClick={() => setIsAddRoleOpen(false)}
                   className="px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -2067,7 +2068,7 @@ export function StaffManagementView() {
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
                 >
                   {isCreatingRole && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isCreatingRole ? 'Creating Role...' : 'Create Role'}</span>
+                  <span>{isCreatingRole ? tr("Creating Role...") : tr("Create Role")}</span>
                 </button>
               </div>
             </form>
@@ -2094,9 +2095,9 @@ export function StaffManagementView() {
             </div>
 
             <div>
-              <h3 className="text-base font-black text-stone-900">{confirmModal.title}</h3>
+              <h3 className="text-base font-black text-stone-900">{tr(confirmModal.title)}</h3>
               <p className="text-xs text-stone-500 mt-1 leading-relaxed">
-                {confirmModal.description}
+                {tr(confirmModal.description)}
               </p>
             </div>
 
@@ -2120,7 +2121,7 @@ export function StaffManagementView() {
                 }`}
               >
                 {confirmLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{confirmLoading ? t('common_loading', 'Processing...') : confirmModal.confirmText}</span>
+                <span>{confirmLoading ? t('common_loading', 'Processing...') : tr(confirmModal.confirmText)}</span>
               </button>
             </div>
           </div>

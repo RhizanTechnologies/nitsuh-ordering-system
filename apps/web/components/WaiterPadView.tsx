@@ -44,6 +44,7 @@ import {
 import { TablePlanModal } from '@/components/TablePlanModal';
 import { Button, Badge, CardGridSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 const formatOrderNumber = (num?: string | number | null) => {
   if (!num) return '';
@@ -198,7 +199,7 @@ export function WaiterPadView() {
     ])
       .catch((err: any) => {
         console.error('Failed to load menu data:', err);
-        setMenuLoadError(err?.message || 'Unable to connect to menu server');
+        setMenuLoadError(err?.message || tr("Unable to connect to menu server"));
         if (retryCount === 0) {
           setTimeout(() => loadMenu(retryCount + 1), 1500);
         }
@@ -484,7 +485,7 @@ export function WaiterPadView() {
     setTableModalOpen(false);
 
     if (tObj && tObj.status === 'OCCUPIED') {
-      showError(`Table "${tableNumber}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
+      showError(tr("Table \"{0}\" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.", tableNumber));
       return;
     }
 
@@ -508,13 +509,13 @@ export function WaiterPadView() {
 
     if (!isTakeaway && !isModifyingExistingOrder && (!waiterTable || !selectedTableObj)) {
       isSubmittingRef.current = false;
-      showError('Please select a valid dining table for Dine-In orders before sending.');
+      showError(tr("Please select a valid dining table for Dine-In orders before sending."));
       return;
     }
 
     if (!isTakeaway && !isModifyingExistingOrder && selectedTableObj?.status === 'OCCUPIED') {
       isSubmittingRef.current = false;
-      showError(`Table "${formatTableNumber(waiterTable)}" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.`);
+      showError(tr("Table \"{0}\" is currently seated with an active bill. Cashier must settle the bill to free this table before a new order can be placed.", formatTableNumber(waiterTable)));
       return;
     }
 
@@ -625,7 +626,7 @@ export function WaiterPadView() {
         setTimeout(() => setSentOrderNumber(null), 6000);
       }
     } catch (err: any) {
-      showError(`Error sending order note: ${err.message}`);
+      showError(tr("Error sending order note: {0}", err.message));
     } finally {
       setSending(false);
       setTimeout(() => {
@@ -647,14 +648,14 @@ export function WaiterPadView() {
         prev.map((o) => (o.id === updated.id ? updated : o))
       );
     } catch (err: any) {
-      showError(`Error marking served: ${err.message}`);
+      showError(tr("Error marking served: {0}", err.message));
     }
   };
 
   const destinationLabel =
     orderType === 'TAKEAWAY'
-      ? `🛍️ Takeaway (${takeawayCustomer.trim() || 'Customer'})`
-      : `🍽️ Table ${formatTableNumber(waiterTable) || '—'}`;
+      ? tr("🛍️ Takeaway ({0})", takeawayCustomer.trim() || tr("Customer"))
+      : tr("🍽️ Table {0}", formatTableNumber(waiterTable) || '—');
 
   const isManagerOrOwner = currentUser?.role === 'MANAGER' || currentUser?.role === 'OWNER';
   const inFlightOrders = useMemo(() => {
@@ -743,12 +744,12 @@ export function WaiterPadView() {
           <BellRing className="w-5 h-5 text-amber-300 animate-pulse" />
           <div className="text-xs">
             <div className="font-extrabold text-sm flex items-center gap-1.5">
-              <span>Order {readyToast.orderNumber} is READY!</span>
+              <span>{tr("Order")} {readyToast.orderNumber} {tr("is READY!")}</span>
             </div>
             <div className="text-white/90">
               {readyToast.orderType === 'TAKEAWAY'
-                ? `Takeaway (${readyToast.customerName})`
-                : `Table ${formatTableNumber(readyToast.table?.tableNumber) || 'Guest'}`} • Ready for serving at kitchen counter!
+                ? tr("Takeaway ({0})", readyToast.customerName)
+                : tr("Table {0}", formatTableNumber(readyToast.table?.tableNumber) || tr("Guest"))} {tr("• Ready for serving at kitchen counter!")}
             </div>
           </div>
           <button
@@ -775,7 +776,7 @@ export function WaiterPadView() {
                   {t('waiter_editing_draft', 'Editing')} {formatOrderNumber(editingDraftOrder.orderNumber)}
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-stone-200">
-                  Table {formatTableNumber(editingDraftOrder.tableNumber)}
+                  {tr("Table")} {formatTableNumber(editingDraftOrder.tableNumber)}
                 </span>
               </div>
             </div>
@@ -824,7 +825,7 @@ export function WaiterPadView() {
                     className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-2 py-0.5 shrink-0 shadow-2xs"
                   >
                     <span className="font-bold text-stone-900 text-[11px] truncate max-w-[110px]">
-                      {cartItem.name}
+                      {tr(cartItem.name)}
                     </span>
                     <span className="font-black text-emerald-700 text-[11px]">
                       x{cartItem.quantity}
@@ -875,7 +876,7 @@ export function WaiterPadView() {
                   {lang === 'am' ? 'ወደ ትዕዛዝ በማከል ላይ' : 'Adding to'} {formatOrderNumber(appendingOrder.orderNumber)}
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-stone-200">
-                  Table {formatTableNumber(appendingOrder.tableNumber)}
+                  {tr("Table")} {formatTableNumber(appendingOrder.tableNumber)}
                 </span>
               </div>
             </div>
@@ -924,7 +925,7 @@ export function WaiterPadView() {
                     className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-2 py-0.5 shrink-0 shadow-2xs"
                   >
                     <span className="font-bold text-stone-900 text-[11px] truncate max-w-[110px]">
-                      {cartItem.name}
+                      {tr(cartItem.name)}
                     </span>
                     <span className="font-black text-emerald-700 text-[11px]">
                       x{cartItem.quantity}
@@ -1010,7 +1011,7 @@ export function WaiterPadView() {
                     )}
                   </div>
                   <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold tracking-tight leading-tight truncate max-w-full px-0.5">
-                    {cat.label}
+                    {tr(cat.label)}
                   </span>
                 </button>
               );
@@ -1032,7 +1033,7 @@ export function WaiterPadView() {
                   <Search className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Search menu..."
+                    placeholder={tr("Search menu...")}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="w-full bg-white hover:border-stone-300 focus:border-emerald-500 border border-stone-200/90 rounded-2xl pl-10 pr-9 py-2.5 text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none transition shadow-2xs font-sans"
@@ -1051,10 +1052,10 @@ export function WaiterPadView() {
                 <button
                   onClick={() => setActiveTab('tracker')}
                   className="px-3 sm:px-3.5 py-2.5 rounded-2xl border transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer text-xs font-bold font-sans flex-shrink-0 bg-white border-stone-200 text-stone-700 hover:bg-stone-50 hover:text-stone-900 shadow-2xs active:scale-95"
-                  title="Open Live Kitchen Preparation Monitor"
+                  title={tr("Open Live Kitchen Preparation Monitor")}
                 >
                   <Clock className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                  <span className="whitespace-nowrap">Live Status</span>
+                  <span className="whitespace-nowrap">{tr("Live Status")}</span>
                   {inFlightOrders.length > 0 && (
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
@@ -1096,7 +1097,7 @@ export function WaiterPadView() {
               <div className="flex items-center gap-2 min-w-0">
                 <AlertCircle className="w-4 h-4 text-white flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-bold truncate">
-                  {errorMessage}
+                  {tr(errorMessage)}
                 </span>
               </div>
               <button
@@ -1114,11 +1115,11 @@ export function WaiterPadView() {
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-white flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-black">
-                  Order {sentOrderNumber} Sent to Cashier!
+                  {tr("Order")} {sentOrderNumber} {tr("Sent to Cashier!")}
                 </span>
               </div>
               <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
-                Paperless
+                {tr("Paperless")}
               </span>
             </div>
           )}
@@ -1130,10 +1131,10 @@ export function WaiterPadView() {
               <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200 gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm sm:text-base font-extrabold text-stone-900">
-                    {dynamicCategoryCards.find((c) => c.id === groupFilter)?.label || 'All Menu'}
+                    {tr(dynamicCategoryCards.find((c) => c.id === groupFilter)?.label) || tr("All Menu")}
                   </h2>
                   <span className="text-xs bg-stone-200 text-stone-700 px-2 py-0.5 rounded-full font-bold">
-                    {filteredItems.length} items
+                    {filteredItems.length} {tr("items")}
                   </span>
                 </div>
 
@@ -1146,7 +1147,7 @@ export function WaiterPadView() {
                       ? 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 animate-in zoom-in-95'
                       : 'bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-500'
                   }`}
-                  title={totalWaiterItems > 0 ? 'View current order items in slip' : 'No items selected yet'}
+                  title={totalWaiterItems > 0 ? tr("View current order items in slip") : tr("No items selected yet")}
                 >
                   <div className="relative">
                     <ShoppingBag className={`w-3.5 h-3.5 ${totalWaiterItems > 0 ? 'text-emerald-700' : 'text-stone-400'}`} />
@@ -1186,14 +1187,14 @@ export function WaiterPadView() {
                   <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto mb-3 text-rose-500">
                     <AlertTriangle className="w-6 h-6" />
                   </div>
-                  <h4 className="text-sm font-bold text-stone-900">Unable to load menu</h4>
+                  <h4 className="text-sm font-bold text-stone-900">{tr("Unable to load menu")}</h4>
                   <p className="text-xs text-stone-500 mt-1 mb-4">{menuLoadError}</p>
                   <button
                     onClick={() => loadMenu()}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Retry Loading Menu</span>
+                    <span>{tr("Retry Loading Menu")}</span>
                   </button>
                 </div>
               )}
@@ -1204,9 +1205,9 @@ export function WaiterPadView() {
                   <div className="w-12 h-12 rounded-full bg-stone-100 flex items-center justify-center mx-auto mb-3 text-stone-400">
                     <Utensils className="w-6 h-6" />
                   </div>
-                  <h4 className="text-sm font-bold text-stone-900">No menu items found</h4>
+                  <h4 className="text-sm font-bold text-stone-900">{tr("No menu items found")}</h4>
                   <p className="text-xs text-stone-500 mt-1">
-                    Try different search keywords or select another category.
+                    {tr("Try different search keywords or select another category.")}
                   </p>
                   <div className="flex items-center justify-center gap-2 mt-4">
                     <button
@@ -1218,7 +1219,7 @@ export function WaiterPadView() {
                       }}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer"
                     >
-                      Reset Filters
+                      {tr("Reset Filters")}
                     </button>
                     {allItems.length === 0 && (
                       <button
@@ -1226,7 +1227,7 @@ export function WaiterPadView() {
                         className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer inline-flex items-center gap-1.5"
                       >
                         <RefreshCw className="w-3 h-3" />
-                        <span>Reload Menu</span>
+                        <span>{tr("Reload Menu")}</span>
                       </button>
                     )}
                   </div>
@@ -1369,7 +1370,7 @@ export function WaiterPadView() {
                                 </span>
                                 <span className="text-xs font-bold text-stone-700 truncate">
                                   {order.orderType === 'TAKEAWAY'
-                                    ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${order.customerName || t('waiter_guest_label', 'Guest')})`
+                                    ? `🛍️ ${t('waiter_takeaway_label', 'Takeaway')} (${tr(order.customerName) || t('waiter_guest_label', 'Guest')})`
                                     : `🍽️ ${t('waiter_table_label', 'Table')} ${formatTableNumber(order.table?.tableNumber) || t('waiter_guest_label', 'Guest')}`}
                                 </span>
                               </div>
@@ -1454,7 +1455,7 @@ export function WaiterPadView() {
                               <div key={it.id} className="flex items-center justify-between">
                                 <span className="truncate pr-2">
                                   <strong className="text-stone-900 mr-1.5">{it.quantity}x</strong>
-                                  <span className="text-stone-800">{it.menuItem?.name || it.name || 'Item'}</span>
+                                  <span className="text-stone-800">{tr(it.menuItem?.name) || tr(it.name) || tr("Item")}</span>
                                   {it.specialInstructions && it.specialInstructions !== orderNote && (
                                     <span className="text-[10px] text-emerald-700 italic ml-1">
                                       &quot;{it.specialInstructions}&quot;
@@ -1474,7 +1475,7 @@ export function WaiterPadView() {
                             <div className="mt-2.5 p-2 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
                               <MessageSquare className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
                               <span>
-                                {t('waiter_note_label', 'Note')}: <strong>{orderNote}</strong>
+                                {t('waiter_note_label', 'Note')}: <strong>{tr(orderNote)}</strong>
                               </span>
                             </div>
                           )}
@@ -1541,17 +1542,17 @@ export function WaiterPadView() {
             {orderType === 'DINE_IN' ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-bold text-stone-600 uppercase">
-                  <span>Dining Table</span>
+                  <span>{tr("Dining Table")}</span>
                   <span className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
                     <LayoutGrid className="w-3 h-3" />
-                    <span>Floor Plan</span>
+                    <span>{tr("Floor Plan")}</span>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setTableModalOpen(true)}
                   className="w-full text-left bg-stone-50 hover:bg-emerald-50/60 border border-stone-300 hover:border-emerald-500 rounded-xl p-2.5 transition shadow-2xs group cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99]"
-                  title="Choose table from visual Floor Plan"
+                  title={tr("Choose table from visual Floor Plan")}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-lg bg-emerald-100/70 text-emerald-700 flex items-center justify-center flex-shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition">
@@ -1559,12 +1560,12 @@ export function WaiterPadView() {
                     </div>
                     <div className="truncate">
                       <div className="text-xs font-black text-stone-900 truncate">
-                        {waiterTable ? `Table ${formatTableNumber(waiterTable)}` : t('waiter_select_table')}
+                        {waiterTable ? tr("Table {0}", formatTableNumber(waiterTable)) : t('waiter_select_table')}
                       </div>
                       <div className="text-[10px] text-stone-500 font-semibold truncate">
                         {selectedTableObj
-                          ? `${selectedTableObj.capacity} seats • ${isCurrentTableOccupied ? 'Active Bill (Seated)' : 'Available (Open)'}`
-                          : 'Tap to choose from floor plan'}
+                          ? tr("{0} seats • {1}", selectedTableObj.capacity, isCurrentTableOccupied ? tr("Active Bill (Seated)") : tr("Available (Open)"))
+                          : tr("Tap to choose from floor plan")}
                       </div>
                     </div>
                   </div>
@@ -1576,11 +1577,11 @@ export function WaiterPadView() {
             ) : (
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-bold text-stone-600 uppercase">
-                  Customer Name
+                  {tr("Customer Name")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Abebe, Sara..."
+                  placeholder={tr("e.g. Abebe, Sara...")}
                   value={takeawayCustomer}
                   onChange={(e) => setTakeawayCustomer(e.target.value)}
                   className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-500"
@@ -1623,7 +1624,7 @@ export function WaiterPadView() {
                     {t('waiter_editing_draft', 'Editing Draft')} {formatOrderNumber(editingDraftOrder.orderNumber)}
                   </div>
                   <div className="text-[10px] text-stone-600 font-semibold truncate">
-                    Table {formatTableNumber(editingDraftOrder.tableNumber)}
+                    {tr("Table")} {formatTableNumber(editingDraftOrder.tableNumber)}
                   </div>
                 </div>
               </div>
@@ -1660,10 +1661,10 @@ export function WaiterPadView() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-black text-emerald-950 truncate">
-                    Adding to {formatOrderNumber(appendingOrder.orderNumber)}
+                    {tr("Adding to")} {formatOrderNumber(appendingOrder.orderNumber)}
                   </div>
                   <div className="text-[10px] text-emerald-800 font-semibold truncate">
-                    Table {formatTableNumber(appendingOrder.tableNumber)} • Select items to add
+                    {tr("Table")} {formatTableNumber(appendingOrder.tableNumber)} {tr("• Select items to add")}
                   </div>
                 </div>
               </div>
@@ -1672,7 +1673,7 @@ export function WaiterPadView() {
                 onClick={handleCancelEditOrAppend}
                 className="text-[10px] font-extrabold uppercase px-2 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 transition flex-shrink-0 cursor-pointer"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
           )}
@@ -1698,16 +1699,16 @@ export function WaiterPadView() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-stone-900 leading-tight">
-                        {item.name}
+                        {tr(item.name)}
                       </div>
                       <div className="text-[10px] text-stone-500 mt-0.5 flex items-center gap-1.5">
                         <span>x{item.quantity}</span>
                         <span>•</span>
-                        <span>{item.price.toFixed(2)} ETB each</span>
+                        <span>{item.price.toFixed(2)} {tr("ETB each")}</span>
                       </div>
                     </div>
                     <div className="text-xs font-black text-stone-900 text-right">
-                      {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} ETB
+                      {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} {tr("ETB")}
                     </div>
                   </div>
 
@@ -1715,7 +1716,7 @@ export function WaiterPadView() {
                     {/* Server Tip Button */}
                     {item.tip && item.tip > 0 ? (
                       <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.2 rounded font-bold text-[9px] flex items-center gap-1">
-                        <span>Tip: +{item.tip.toFixed(2)} ETB</span>
+                        <span>{tr("Tip: +")}{item.tip.toFixed(2)} {tr("ETB")}</span>
                         <button
                           onClick={() => setWaiterItemTip(item.menuItemId, 0)}
                           className="hover:text-rose-600 font-black ml-0.5"
@@ -1731,7 +1732,7 @@ export function WaiterPadView() {
                         }}
                         className="text-[9px] font-bold text-emerald-800 hover:bg-emerald-100 border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 rounded transition cursor-pointer"
                       >
-                        + Tip
+                        {tr("+ Tip")}
                       </button>
                     )}
 
@@ -1775,21 +1776,21 @@ export function WaiterPadView() {
             <div className="space-y-1.5 text-xs text-stone-500">
               <div className="flex justify-between items-center">
                 <span>{t('waiter_subtotal')} ({totalWaiterItems} {totalWaiterItems === 1 ? t('waiter_item') : t('waiter_items')})</span>
-                <span className="font-bold text-stone-900">{totalWaiterBase.toFixed(2)} ETB</span>
+                <span className="font-bold text-stone-900">{totalWaiterBase.toFixed(2)} {tr("ETB")}</span>
               </div>
               {totalWaiterTip > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 font-bold">
-                  <span>Server Tip (No VAT)</span>
-                  <span>+{totalWaiterTip.toFixed(2)} ETB</span>
+                  <span>{tr("Server Tip (No VAT)")}</span>
+                  <span>+{totalWaiterTip.toFixed(2)} {tr("ETB")}</span>
                 </div>
               )}
               <div className="flex justify-between items-center text-stone-400 text-[11px]">
                 <span>{t('waiter_tax_inc')}</span>
-                <span>{totalWaiterTax.toFixed(2)} ETB</span>
+                <span>{totalWaiterTax.toFixed(2)} {tr("ETB")}</span>
               </div>
               <div className="flex justify-between items-center pt-2 border-t border-stone-200 font-black text-sm text-stone-900">
                 <span>{t('waiter_total')}</span>
-                <span className="text-base text-stone-900">{totalWaiterSum.toFixed(2)} ETB</span>
+                <span className="text-base text-stone-900">{totalWaiterSum.toFixed(2)} {tr("ETB")}</span>
               </div>
             </div>
 
@@ -1813,13 +1814,13 @@ export function WaiterPadView() {
               <Send className="w-4 h-4" />
               <span>
                 {sending
-                  ? 'Processing...'
+                  ? tr("Processing...")
                   : editingDraftOrder
                   ? `${t('waiter_update_order')} (${formatOrderNumber(editingDraftOrder.orderNumber)})`
                   : appendingOrder
-                  ? `Send Items (Table ${formatTableNumber(appendingOrder.tableNumber)})`
+                  ? tr("Send Items (Table {0})", formatTableNumber(appendingOrder.tableNumber))
                   : isTableBlockedForNewOrder
-                  ? `Table ${formatTableNumber(waiterTable)} is Seated (Requires Settle Bill)`
+                  ? tr("Table {0} is Seated (Requires Settle Bill)", formatTableNumber(waiterTable))
                   : t('waiter_send_to_cashier')}
               </span>
             </button>
@@ -1849,7 +1850,7 @@ export function WaiterPadView() {
         <button
           onClick={() => setTableModalOpen(true)}
           className="flex flex-col items-center gap-0.5 sm:gap-1 py-1 px-1 sm:px-3 rounded-xl text-stone-600 hover:text-emerald-600 transition cursor-pointer min-w-0"
-          title="Change Table or View Floor Plan"
+          title={tr("Change Table or View Floor Plan")}
         >
           <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
           <span className="text-[9px] sm:text-[10px] font-black text-stone-900 truncate max-w-[68px] sm:max-w-none">
@@ -1949,7 +1950,7 @@ export function WaiterPadView() {
                   }`}
                 >
                   <Utensils className="w-3.5 h-3.5" />
-                  <span>Dine In</span>
+                  <span>{tr("Dine In")}</span>
                 </button>
                 <button
                   onClick={() => setOrderType('TAKEAWAY')}
@@ -1960,7 +1961,7 @@ export function WaiterPadView() {
                   }`}
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Take Away</span>
+                  <span>{tr("Take Away")}</span>
                 </button>
               </div>
 
@@ -1973,7 +1974,7 @@ export function WaiterPadView() {
                       ? 'bg-rose-50 border-rose-300 hover:border-rose-500'
                       : 'bg-stone-50 hover:bg-emerald-50/60 border-stone-300 hover:border-emerald-500'
                   }`}
-                  title="Choose table from visual Floor Plan"
+                  title={tr("Choose table from visual Floor Plan")}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
@@ -2073,7 +2074,7 @@ export function WaiterPadView() {
                 <div className="flex items-center gap-2 min-w-0">
                   <Plus className="w-4 h-4 text-emerald-700 flex-shrink-0" />
                   <div className="text-xs font-black text-emerald-950 truncate">
-                    Adding to {formatOrderNumber(appendingOrder.orderNumber)}
+                    {tr("Adding to")} {formatOrderNumber(appendingOrder.orderNumber)}
                   </div>
                 </div>
                 <button
@@ -2081,7 +2082,7 @@ export function WaiterPadView() {
                   onClick={handleCancelEditOrAppend}
                   className="text-[10px] font-extrabold uppercase px-2 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 cursor-pointer"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
               </div>
             )}
@@ -2093,19 +2094,19 @@ export function WaiterPadView() {
                   className="bg-stone-50 border border-stone-200 p-2.5 rounded-xl flex items-center justify-between"
                 >
                   <div className="min-w-0 pr-2">
-                    <div className="text-xs font-bold text-stone-900 truncate">{item.name}</div>
+                    <div className="text-xs font-bold text-stone-900 truncate">{tr(item.name)}</div>
                     <div className="text-[10px] text-stone-500 font-medium flex items-center gap-1.5 flex-wrap mt-0.5">
-                      <span>{item.price.toFixed(2)} ETB × {item.quantity}</span>
+                      <span>{item.price.toFixed(2)} {tr("ETB ×")} {item.quantity}</span>
                       {item.tip && item.tip > 0 && (
                         <span className="bg-emerald-100 text-emerald-800 px-1 py-0.2 rounded font-bold text-[9px]">
-                          Tip: +{item.tip.toFixed(2)} ETB
+                          {tr("Tip: +")}{item.tip.toFixed(2)} {tr("ETB")}
                         </span>
                       )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <span className="text-xs font-black text-stone-900">
-                      {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} ETB
+                      {((item.price + (item.tip || 0)) * item.quantity).toFixed(2)} {tr("ETB")}
                     </span>
                     <div className="flex items-center gap-1 bg-white border border-stone-200 rounded-lg px-1.5 py-0.5">
                       <button
@@ -2191,8 +2192,8 @@ export function WaiterPadView() {
         <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white border border-stone-200 rounded-3xl p-6 w-full max-w-xs shadow-2xl text-stone-900 space-y-4 animate-in zoom-in-95 duration-150">
             <div>
-              <h3 className="text-base font-black text-stone-900">Add Server Tip</h3>
-              <p className="text-xs text-stone-500 mt-0.5 truncate">{tipModal.name}</p>
+              <h3 className="text-base font-black text-stone-900">{tr("Add Server Tip")}</h3>
+              <p className="text-xs text-stone-500 mt-0.5 truncate">{tr(tipModal.name)}</p>
             </div>
             <div className="flex gap-1.5">
               {['10', '15', '20', '30'].map((preset) => (
@@ -2218,9 +2219,9 @@ export function WaiterPadView() {
                 value={customTipValue}
                 onChange={(e) => setCustomTipValue(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
-                placeholder="Custom tip amount (ETB)"
+                placeholder={tr("Custom tip amount (ETB)")}
               />
-              <span className="absolute right-3.5 top-2 text-xs font-bold text-stone-400">ETB</span>
+              <span className="absolute right-3.5 top-2 text-xs font-bold text-stone-400">{tr("ETB")}</span>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
               <button
@@ -2228,7 +2229,7 @@ export function WaiterPadView() {
                 onClick={() => setTipModal(null)}
                 className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -2241,7 +2242,7 @@ export function WaiterPadView() {
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs shadow-xs transition cursor-pointer"
               >
-                Apply Tip
+                {tr("Apply Tip")}
               </button>
             </div>
           </div>

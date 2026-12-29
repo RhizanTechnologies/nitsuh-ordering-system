@@ -1,4 +1,5 @@
 import io, { Socket } from 'socket.io-client';
+import { tr } from './tr';
 
 export function getApiBase(): string {
   // 1. Explicit environment variable set by Vercel or user
@@ -25,6 +26,13 @@ export function getApiBase(): string {
 }
 
 export const API_BASE = getApiBase();
+
+// Validation errors can arrive as a list of messages
+const translateMessage = (message: unknown) =>
+  (Array.isArray(message) ? message : [message])
+    .filter((m): m is string => typeof m === 'string')
+    .map((m) => tr(m))
+    .join(', ');
 
 export async function fetchApi(endpoint: string, options?: RequestInit) {
   const base = getApiBase();
@@ -54,12 +62,12 @@ export async function fetchApi(endpoint: string, options?: RequestInit) {
         window.location.href = isDisabled ? '/login?disabled=true' : '/login';
       }
     }
-    throw new Error(err.message || 'Session expired or unauthorized');
+    throw new Error(translateMessage(err.message) || tr('Session expired or unauthorized'));
   }
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(errorData.message || 'API request failed');
+    throw new Error(translateMessage(errorData.message) || tr('API request failed'));
   }
 
   return res.json();

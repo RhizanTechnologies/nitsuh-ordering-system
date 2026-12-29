@@ -40,6 +40,7 @@ import {
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import { CardGridSkeleton, InventoryWorkspaceSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
+import { dateLocale, tr } from '@/lib/tr';
 
 export function InventoryView() {
   const router = useRouter();
@@ -207,7 +208,7 @@ export function InventoryView() {
     if (syncingCatalog) return;
     if (
       !window.confirm(
-        'This restores the built-in menu catalog. It can bring back deleted items and undo changed names and categories. Continue?',
+        tr("This restores the built-in menu catalog. It can bring back deleted items and undo changed names and categories. Continue?"),
       )
     ) {
       return;
@@ -215,10 +216,10 @@ export function InventoryView() {
     setSyncingCatalog(true);
     try {
       await fetchApi('/inventory/sync-catalog', { method: 'POST' });
-      showToast('Menu recipes and stock synced successfully!', 'success');
+      showToast(tr("Menu recipes and stock synced successfully!"), 'success');
       loadData();
     } catch (err: any) {
-      showToast(err?.message || 'Failed to sync recipes', 'error');
+      showToast(err?.message || tr("Failed to sync recipes"), 'error');
     } finally {
       setSyncingCatalog(false);
     }
@@ -322,7 +323,7 @@ export function InventoryView() {
     setAdjustLocationType(locationType);
     setAdjustMode(mode);
     setAdjustQuantity(mode === 'ADJUST' ? String(currentQty) : '');
-    setAdjustReason(mode === 'ADD' ? 'Manual stock addition' : '');
+    setAdjustReason(mode === 'ADD' ? tr('Manual stock addition') : '');
     setAdjustModalOpen(true);
   };
 
@@ -332,7 +333,7 @@ export function InventoryView() {
     const qtyNum = parseFloat(adjustQuantity);
     const trimmedReason = adjustReason.trim();
     if (!trimmedReason) {
-      showToast('Please enter a reason for this stock adjustment.', 'error');
+      showToast(tr("Please enter a reason for this stock adjustment."), 'error');
       return;
     }
 
@@ -340,21 +341,21 @@ export function InventoryView() {
 
     if (adjustMode === 'ADD') {
       if (isNaN(qtyNum) || qtyNum <= 0) {
-        showToast('Please enter a valid positive quantity to add.', 'error');
+        showToast(tr("Please enter a valid positive quantity to add."), 'error');
         return;
       }
     } else {
       if (isNaN(qtyNum) || qtyNum < 0) {
-        showToast('Adjusted stock balance must be 0 or greater.', 'error');
+        showToast(tr("Adjusted stock balance must be 0 or greater."), 'error');
         return;
       }
       if (qtyNum === currentQty) {
-        showToast('New stock balance matches current balance. No change to save.', 'error');
+        showToast(tr("New stock balance matches current balance. No change to save."), 'error');
         return;
       }
       if (qtyNum < currentQty && !isOwner) {
         showToast(
-          'Only the Owner can reduce stock balances via adjustment. Use Wastage for spoilage or ask the Owner.',
+          tr("Only the Owner can reduce stock balances via adjustment. Use Wastage for spoilage or ask the Owner."),
           'error',
         );
         return;
@@ -373,7 +374,7 @@ export function InventoryView() {
           }),
         });
         setAdjustModalOpen(false);
-        showToast('Stock addition request sent to Owner for confirmation!', 'success');
+        showToast(tr("Stock addition request sent to Owner for confirmation!"), 'success');
         loadData();
         return;
       }
@@ -399,10 +400,10 @@ export function InventoryView() {
         ),
       });
       setAdjustModalOpen(false);
-      showToast('Stock balance adjusted successfully!', 'success');
+      showToast(tr("Stock balance adjusted successfully!"), 'success');
       loadData();
     } catch (err: any) {
-      showToast(`Error adjusting stock: ${err.message}`, 'error');
+      showToast(tr("Error adjusting stock: {0}", err.message), 'error');
     } finally {
       setAdjustSubmitting(false);
     }
@@ -436,7 +437,7 @@ export function InventoryView() {
           .filter((i) => !isNaN(i.quantity) && i.quantity > 0);
 
     if (activeItems.length === 0) {
-      showToast('Please enter a valid delivery quantity.', 'error');
+      showToast(tr("Please enter a valid delivery quantity."), 'error');
       return;
     }
 
@@ -462,13 +463,13 @@ export function InventoryView() {
       setSendSearch('');
       showToast(
         sendDirectTargetItem
-          ? `${sendDirectTargetItem.name} dispatched to kitchen!`
-          : 'Batch delivery dispatched to kitchen!',
+          ? tr("{0} dispatched to kitchen!", sendDirectTargetItem.name)
+          : tr("Batch delivery dispatched to kitchen!"),
         'success',
       );
       loadData();
     } catch (err: any) {
-      showToast(`Error dispatching to kitchen: ${err.message}`, 'error');
+      showToast(tr("Error dispatching to kitchen: {0}", err.message), 'error');
     } finally {
       setSendSubmitting(false);
     }
@@ -484,10 +485,10 @@ export function InventoryView() {
           receivedItems: [],
         }),
       });
-      showToast('Delivery received and added to Kitchen Store!', 'success');
+      showToast(tr("Delivery received and added to Kitchen Store!"), 'success');
       loadData();
     } catch (e: any) {
-      showToast(`Error confirming receipt: ${e.message}`, 'error');
+      showToast(tr("Error confirming receipt: {0}", e.message), 'error');
     }
   };
 
@@ -495,7 +496,7 @@ export function InventoryView() {
   const handleRejectKitchenReceipt = (transferId: string) => {
     setRejectModal({
       id: transferId,
-      reason: 'Quantity mismatch / damaged goods',
+      reason: tr('Quantity mismatch / damaged goods'),
     });
   };
 
@@ -510,11 +511,11 @@ export function InventoryView() {
           reason: rejectModal.reason.trim() || 'Rejected by Head Chef',
         }),
       });
-      showToast('Delivery rejected and returned to Main Store.', 'success');
+      showToast(tr("Delivery rejected and returned to Main Store."), 'success');
       setRejectModal(null);
       loadData();
     } catch (e: any) {
-      showToast(`Error rejecting delivery: ${e.message}`, 'error');
+      showToast(tr("Error rejecting delivery: {0}", e.message), 'error');
     } finally {
       setRejecting(false);
     }
@@ -552,10 +553,10 @@ export function InventoryView() {
           reorderThresholdKitchen: parseFloat(data.kitchen) || 0,
         }),
       });
-      showToast('Threshold updated successfully!', 'success');
+      showToast(tr("Threshold updated successfully!"), 'success');
       loadData();
     } catch (e: any) {
-      showToast(`Error updating threshold: ${e.message}`, 'error');
+      showToast(tr("Error updating threshold: {0}", e.message), 'error');
     } finally {
       setSavingThresholdId(null);
     }
@@ -570,10 +571,10 @@ export function InventoryView() {
           dispatchedItems: [],
         }),
       });
-      showToast('Transfer dispatched to kitchen!', 'success');
+      showToast(tr("Transfer dispatched to kitchen!"), 'success');
       loadData();
     } catch (e: any) {
-      showToast(`Error dispatching transfer: ${e.message}`, 'error');
+      showToast(tr("Error dispatching transfer: {0}", e.message), 'error');
     }
   };
 
@@ -583,7 +584,7 @@ export function InventoryView() {
 
     const activeEntries = Object.entries(wasteQuantities).filter(([_, q]) => parseFloat(q) > 0);
     if (activeEntries.length === 0) {
-      showToast('Please enter quantity for at least one ingredient to record wastage', 'error');
+      showToast(tr("Please enter quantity for at least one ingredient to record wastage"), 'error');
       return;
     }
 
@@ -618,16 +619,16 @@ export function InventoryView() {
 
       setWasteQuantities({});
       if (lastRes?.status === 'PENDING') {
-        const approverLabel = lastRes.requiredApproverRole === 'OWNER' ? 'Owner' : 'Manager';
-        showToast(`Wastage submitted (${activeEntries.length} item(s)) — awaiting ${approverLabel} confirmation.`, 'success');
+        const approverLabel = lastRes.requiredApproverRole === 'OWNER' ? tr("Owner") : tr("Manager");
+        showToast(tr("Wastage submitted ({0} item(s)) — awaiting {1} confirmation.", activeEntries.length, approverLabel), 'success');
       } else {
-        showToast(`Successfully recorded wastage for ${activeEntries.length} item(s)!`, 'success');
+        showToast(tr("Successfully recorded wastage for {0} item(s)!", activeEntries.length), 'success');
       }
       setWasteSuccess(true);
       setTimeout(() => setWasteSuccess(false), 3000);
       loadData();
     } catch (err: any) {
-      showToast(`Error recording wastage: ${err.message}`, 'error');
+      showToast(tr("Error recording wastage: {0}", err.message), 'error');
     } finally {
       wasteSubmitLockRef.current = false;
       setWasteSubmitting(false);
@@ -666,7 +667,7 @@ export function InventoryView() {
   const kitchenStoreLoc = locations.find((l) => l.type === 'KITCHEN_STORE');
 
   // Transfers dispatched by Main Storekeeper awaiting Kitchen Chef confirmation
-  const pendingKitchenReceipts = transfers.filter((tr) => tr.status === 'DISPATCHED');
+  const pendingKitchenReceipts = transfers.filter((transfer) => transfer.status === 'DISPATCHED');
 
   // Kitchen-specific low stock alerts (current kitchen balance <= reorderThresholdKitchen)
   const kitchenLowStockItems = kitchenStoreLoc?.balances?.filter(
@@ -728,10 +729,10 @@ export function InventoryView() {
           method: 'PATCH',
           body: JSON.stringify({ manualLowStockFlag: false, userId: currentUser?.id }),
         });
-        showToast(`Low-stock alert cleared for ${item.name}`, 'success');
+        showToast(tr("Low-stock alert cleared for {0}", item.name), 'success');
         loadData();
       } catch (err: any) {
-        showToast(err?.message || 'Failed to clear alert', 'error');
+        showToast(err?.message || tr("Failed to clear alert"), 'error');
       } finally {
         setFlaggingLowId(null);
       }
@@ -744,10 +745,10 @@ export function InventoryView() {
           method: 'POST',
           body: JSON.stringify({ userId: currentUser?.id }),
         });
-        showToast(`Low-stock alert sent to Owner for ${item.name}`, 'success');
+        showToast(tr("Low-stock alert sent to Owner for {0}", item.name), 'success');
         loadData();
       } catch (err: any) {
-        showToast(err?.message || 'Failed to flag low stock', 'error');
+        showToast(err?.message || tr("Failed to flag low stock"), 'error');
       } finally {
         setFlaggingLowId(null);
       }
@@ -771,7 +772,7 @@ export function InventoryView() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-base sm:text-lg font-black text-stone-900 truncate" title={item.name}>
-                  {item.name}
+                  {tr(item.name)}
                 </h4>
                 {isCardLow && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-600 text-white shadow-2xs flex-shrink-0">
@@ -782,17 +783,17 @@ export function InventoryView() {
               </div>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-stone-100 text-stone-700 font-mono">
-                  {item.sku || 'NO-SKU'}
+                  {item.sku || tr("NO-SKU")}
                 </span>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
-                  {item.category || 'General'}
+                  {tr(item.category) || tr("General")}
                 </span>
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                   isNonCountable
                     ? 'bg-stone-100 text-stone-700 border-stone-200'
                     : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 }`}>
-                  {isNonCountable ? 'Non-Countable' : 'Countable'}
+                  {isNonCountable ? tr("Non-Countable") : tr("Countable")}
                 </span>
               </div>
             </div>
@@ -825,16 +826,16 @@ export function InventoryView() {
               <span>
                 {t('inv_base_unit', 'Base Unit:')}{' '}
                 <strong className="text-stone-900 font-black">
-                  {item.baseUnit?.name || unitSym} ({unitSym})
+                  {tr(item.baseUnit?.name) || tr(unitSym)} ({tr(unitSym)})
                 </strong>
               </span>
             </div>
             {!isHeadChefOnly && !isNonCountable && (
               <div className="text-right">
                 <div className="text-xs sm:text-sm font-black text-amber-800">
-                  {unitCost.toFixed(4)} ETB
+                  {unitCost.toFixed(4)} {tr("ETB")}
                 </div>
-                <div className="text-[11px] font-semibold text-stone-500">per {unitSym}</div>
+                <div className="text-[11px] font-semibold text-stone-500">{tr("per")} {tr(unitSym)}</div>
               </div>
             )}
           </div>
@@ -848,10 +849,10 @@ export function InventoryView() {
                     {t('inv_main_store', 'Main Store')}
                   </div>
                   <div className="text-sm font-black text-stone-800 mt-1">
-                    Unmeasured (No Qty Count)
+                    {tr("Unmeasured (No Qty Count)")}
                   </div>
                   <div className="text-[11px] text-stone-500 mt-0.5">
-                    Send to kitchen to log date given
+                    {tr("Send to kitchen to log date given")}
                   </div>
                 </div>
                 {isMainStorekeeper && (
@@ -863,10 +864,10 @@ export function InventoryView() {
                         setGiveKitchenNotes('');
                       }}
                       className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
-                      title={`Record ${item.name} given to Kitchen`}
+                      title={tr("Record {0} given to Kitchen", item.name)}
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>Give to Kitchen</span>
+                      <span>{tr("Give to Kitchen")}</span>
                     </button>
                   </div>
                 )}
@@ -880,14 +881,14 @@ export function InventoryView() {
                     <span>{t('inv_kitchen_store', 'Kitchen Store')}</span>
                     {isKitchenLow && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
-                        1 Day Left
+                        {tr("1 Day Left")}
                       </span>
                     )}
                   </div>
                   <div className="text-xs font-bold text-stone-800 mt-1">
                     {meta?.lastGivenAt
-                      ? `Last given: ${new Date(meta.lastGivenAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${meta?.lastGivenQty ? ` (${meta.lastGivenQty} ${unitSym})` : ''}`
-                      : 'No kitchen issue logged yet'}
+                      ? tr("Last given: {0}{1}", new Date(meta.lastGivenAt).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), meta?.lastGivenQty ? ` (${meta.lastGivenQty} ${unitSym})` : '')
+                      : tr("No kitchen issue logged yet")}
                   </div>
                 </div>
                 <div className="pt-2 border-t border-stone-200/80 flex items-center gap-1.5">
@@ -898,7 +899,7 @@ export function InventoryView() {
                       onClick={handleFlagLowStock}
                       className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
                     >
-                      {flaggingLowId === item.id ? 'Notifying...' : '1 Day Left (Flag Low)'}
+                      {flaggingLowId === item.id ? tr("Notifying...") : tr("1 Day Left (Flag Low)")}
                     </button>
                   ) : isOwnerOrManager ? (
                     <button
@@ -907,11 +908,11 @@ export function InventoryView() {
                       onClick={handleClearLowStock}
                       className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
                     >
-                      {flaggingLowId === item.id ? 'Updating...' : 'Mark Restocked (Clear Alert)'}
+                      {flaggingLowId === item.id ? tr("Updating...") : tr("Mark Restocked (Clear Alert)")}
                     </button>
                   ) : (
                     <span className="w-full text-center text-[11px] font-bold text-rose-700 py-1">
-                      Owner notified — awaiting purchase
+                      {tr("Owner notified — awaiting purchase")}
                     </span>
                   )}
                 </div>
@@ -930,13 +931,13 @@ export function InventoryView() {
                     <span>{t('inv_main_store', 'Main Store')}</span>
                     {isMainLow && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
-                        Low
+                        {tr("Low")}
                       </span>
                     )}
                   </div>
                   <div className={`text-lg sm:text-xl font-black mt-1 ${isMainLow ? 'text-rose-700' : 'text-stone-900'}`}>
                     {mainBalance.toLocaleString()}{' '}
-                    <span className="text-xs sm:text-sm font-bold text-stone-600">{unitSym}</span>
+                    <span className="text-xs sm:text-sm font-bold text-stone-600">{tr(unitSym)}</span>
                   </div>
                   <div className="text-xs text-stone-600 font-medium mt-0.5">
                     {t('inv_alert_cutoff', 'Alert cutoff:')} &le;{item.reorderThresholdMain}
@@ -949,7 +950,7 @@ export function InventoryView() {
                       <button
                         onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADD')}
                         className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                        title="Add stock to Main Store"
+                        title={tr("Add stock to Main Store")}
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
                       </button>
@@ -958,7 +959,7 @@ export function InventoryView() {
                       <button
                         onClick={() => handleOpenAdjust(item, 'MAIN_STORE', 'ADJUST')}
                         className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
-                        title="Adjust / Edit Main Store stock count"
+                        title={tr("Adjust / Edit Main Store stock count")}
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
@@ -966,7 +967,7 @@ export function InventoryView() {
                     <button
                       onClick={() => handleOpenSingleSendModal(item)}
                       className="flex-1 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 border border-amber-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                      title={`Send ${item.name} to Kitchen Store`}
+                      title={tr("Send {0} to Kitchen Store", item.name)}
                     >
                       <Send className="w-4 h-4" />
                     </button>
@@ -986,13 +987,13 @@ export function InventoryView() {
                     <span>{t('inv_kitchen_store', 'Kitchen Store')}</span>
                     {isKitchenLow && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">
-                        Low
+                        {tr("Low")}
                       </span>
                     )}
                   </div>
                   <div className={`text-lg sm:text-xl font-black mt-1 ${isKitchenLow ? 'text-rose-700' : 'text-stone-900'}`}>
                     {kitchenBalance.toLocaleString()}{' '}
-                    <span className="text-xs sm:text-sm font-bold text-stone-600">{unitSym}</span>
+                    <span className="text-xs sm:text-sm font-bold text-stone-600">{tr(unitSym)}</span>
                   </div>
                   <div className="text-xs text-stone-600 font-medium mt-0.5">
                     {t('inv_alert_cutoff', 'Alert cutoff:')} &le;{item.reorderThresholdKitchen}
@@ -1005,7 +1006,7 @@ export function InventoryView() {
                       <button
                         onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADD')}
                         className="flex-1 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 rounded-xl transition cursor-pointer flex items-center justify-center"
-                        title="Add stock to Kitchen Store"
+                        title={tr("Add stock to Kitchen Store")}
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
                       </button>
@@ -1014,7 +1015,7 @@ export function InventoryView() {
                       <button
                         onClick={() => handleOpenAdjust(item, 'KITCHEN_STORE', 'ADJUST')}
                         className="flex-1 py-2 bg-stone-200/80 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-xl transition cursor-pointer flex items-center justify-center"
-                        title="Adjust / Edit Kitchen Store stock count"
+                        title={tr("Adjust / Edit Kitchen Store stock count")}
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
@@ -1032,13 +1033,13 @@ export function InventoryView() {
           <div className="pt-3 border-t border-stone-200 flex items-center justify-between">
             <div className="text-xs text-stone-600 uppercase font-bold">
               {effectiveStoreFilter === 'MAIN'
-                ? 'Main Store Value'
+                ? tr("Main Store Value")
                 : effectiveStoreFilter === 'KITCHEN'
-                ? 'Kitchen Store Value'
+                ? tr("Kitchen Store Value")
                 : t('inv_total_value', 'Total Valued Assets')}
             </div>
             <div className="text-sm font-black text-emerald-700">
-              {displayedWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+              {displayedWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {tr("ETB")}
             </div>
           </div>
         )}
@@ -1251,10 +1252,10 @@ export function InventoryView() {
                       </div>
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <h3 className="text-base sm:text-lg font-black text-stone-900">
-                          Incoming Deliveries from Main Storekeeper
+                          {tr("Incoming Deliveries from Main Storekeeper")}
                         </h3>
                         <span className="bg-rose-600 text-white text-xs px-3 py-1 rounded-full font-black whitespace-nowrap inline-flex items-center shrink-0 shadow-2xs">
-                          {pendingKitchenReceipts.length} Pending Confirmation
+                          {pendingKitchenReceipts.length} {tr("Pending Confirmation")}
                         </span>
                       </div>
                     </div>
@@ -1272,7 +1273,7 @@ export function InventoryView() {
                               {tItem.transferNumber}
                             </span>
                             <span className="text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1 rounded-full">
-                              In-Transit
+                              {tr("In-Transit")}
                             </span>
                           </div>
 
@@ -1281,7 +1282,7 @@ export function InventoryView() {
                               <div key={i.id || i.ingredientId} className="flex items-center justify-between gap-2 text-sm sm:text-base font-black text-stone-900">
                                 <span className="truncate">{i.ingredient?.name}</span>
                                 <span className="text-emerald-800 whitespace-nowrap shrink-0">
-                                  {i.dispatchedQty || i.requestedQty} {i.unit?.symbol || i.ingredient?.baseUnit?.symbol}
+                                  {i.dispatchedQty || i.requestedQty} {tr(i.unit?.symbol) || tr(i.ingredient?.baseUnit?.symbol)}
                                 </span>
                               </div>
                             ))}
@@ -1290,11 +1291,11 @@ export function InventoryView() {
                           <div className="text-xs sm:text-sm text-stone-800 font-medium leading-relaxed bg-stone-100/90 border border-stone-200 rounded-xl px-3 py-2.5 space-y-1">
                             <div>
                               <span className="text-stone-600 font-semibold">{t('inv_dispatched_by', 'Dispatched by:')} </span>
-                              <strong className="text-stone-950 font-black">{tItem.approvedBy?.name || 'Main Storekeeper'}</strong>
+                              <strong className="text-stone-950 font-black">{tItem.approvedBy?.name || tr("Main Storekeeper")}</strong>
                             </div>
                             <div>
                               <span className="text-stone-600 font-semibold">{t('inv_notes', 'Notes:')} </span>
-                              <span className="text-stone-900 font-semibold">{tItem.notes || 'Direct dispatch'}</span>
+                              <span className="text-stone-900 font-semibold">{tr(tItem.notes) || tr("Direct dispatch")}</span>
                             </div>
                           </div>
                         </div>
@@ -1305,15 +1306,15 @@ export function InventoryView() {
                             className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
                           >
                             <Check className="w-4 h-4 stroke-[3]" />
-                            <span>Accept & Add to Kitchen</span>
+                            <span>{tr("Accept & Add to Kitchen")}</span>
                           </button>
                           <button
                             onClick={() => handleRejectKitchenReceipt(tItem.id)}
                             className="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-black text-xs sm:text-sm rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1.5"
-                            title="Reject delivery and return to Main Store"
+                            title={tr("Reject delivery and return to Main Store")}
                           >
                             <X className="w-4 h-4" />
-                            <span>Reject</span>
+                            <span>{tr("Reject")}</span>
                           </button>
                         </div>
                       </div>
@@ -1333,9 +1334,9 @@ export function InventoryView() {
                       <div>
                         <h4 className="text-sm font-black text-stone-900">
                           {isHeadChefOnly
-                            ? 'Kitchen Low-Stock Alert'
+                            ? tr("Kitchen Low-Stock Alert")
                             : isMainStorekeeper && !isOwnerOrManager
-                            ? 'Main Warehouse Low-Stock Alert'
+                            ? tr("Main Warehouse Low-Stock Alert")
                             : t('inv_low_stock', 'Low-Stock Alerts')}
                         </h4>
                         <div className="text-xs sm:text-sm text-stone-700 font-medium mt-0.5">
@@ -1380,7 +1381,7 @@ export function InventoryView() {
                   <div>
                     <h3 className="text-base font-black text-stone-900 flex items-center gap-2 font-heading">
                       <Boxes className="w-4 h-4 text-emerald-600" />
-                      <span>{isHeadChefOnly ? 'Kitchen Stock Catalog' : 'Stock Items Catalog'}</span>
+                      <span>{isHeadChefOnly ? tr("Kitchen Stock Catalog") : tr("Stock Items Catalog")}</span>
                     </h3>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1394,7 +1395,7 @@ export function InventoryView() {
                           setChefAddModalOpen(true);
                         }}
                         className="h-9 px-3 text-xs font-bold text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                        title="Head Chef: classify chicken/portions and request stock addition"
+                        title={tr("Head Chef: classify chicken/portions and request stock addition")}
                       >
                         <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
                         <span>{t('inv_chef_stock_req', 'Chef Stock Request')}</span>
@@ -1404,7 +1405,7 @@ export function InventoryView() {
                       <button
                         onClick={handleOpenBatchSendModal}
                         className="h-9 px-3 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                        title="Send items directly to kitchen floor"
+                        title={tr("Send items directly to kitchen floor")}
                       >
                         <Send className="w-3.5 h-3.5 text-emerald-700" />
                         <span>{t('inv_send_to_kitchen', 'Send to Kitchen')}</span>
@@ -1479,7 +1480,7 @@ export function InventoryView() {
                       </div>
                       <div className="text-xl font-black text-emerald-700 mt-1">
                         {totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
-                        <span className="text-xs">ETB</span>
+                        <span className="text-xs">{tr("ETB")}</span>
                       </div>
                     </button>
                   )}
@@ -1590,7 +1591,7 @@ export function InventoryView() {
                       <select
                         value={catalogCategory}
                         onChange={(e) => setCatalogCategory(e.target.value)}
-                        aria-label="Filter by stock category"
+                        aria-label={tr("Filter by stock category")}
                         className="w-full sm:w-64 bg-stone-50 border border-stone-300 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
                       >
                         <option value="ALL">
@@ -1602,7 +1603,7 @@ export function InventoryView() {
                             const count = rawIngredients.filter((i) => (i.category || 'General') === cat).length;
                             return (
                               <option key={cat} value={cat}>
-                                {cat} ({count})
+                                {tr(cat)} ({count})
                               </option>
                             );
                           })}
@@ -1619,7 +1620,7 @@ export function InventoryView() {
                     <h4 className="text-sm font-black text-stone-900 font-heading flex items-center gap-2">
                       <ChefHat className="w-4 h-4 text-emerald-700" />
                       <span>
-                        Pending Chef Stock-Add Requests (
+                        {tr("Pending Chef Stock-Add Requests (")}
                         {stockAddRequests.filter((r) => r.status === 'PENDING').length})
                       </span>
                     </h4>
@@ -1641,15 +1642,15 @@ export function InventoryView() {
                                   .join(', ')}
                               </div>
                               <div className="text-[11px] text-stone-500">
-                                By <strong className="text-stone-700">{req.requestedByName}</strong> •{' '}
-                                {new Date(req.createdAt).toLocaleString([], {
+                                {tr("By")} <strong className="text-stone-700">{req.requestedByName}</strong> •{' '}
+                                {new Date(req.createdAt).toLocaleString(dateLocale(), {
                                   weekday: 'short',
                                   month: 'short',
                                   day: 'numeric',
                                   hour: '2-digit',
                                   minute: '2-digit',
                                 })}
-                                {req.notes ? ` • ${req.notes}` : ''}
+                                {req.notes ? ` • ${tr(req.notes)}` : ''}
                               </div>
                             </div>
                             {isOwnerOrManager && (
@@ -1664,17 +1665,17 @@ export function InventoryView() {
                                         method: 'POST',
                                         body: JSON.stringify({ userId: currentUser?.id }),
                                       });
-                                      showToast('Stock-add request rejected', 'success');
+                                      showToast(tr("Stock-add request rejected"), 'success');
                                       loadData();
                                     } catch (err: any) {
-                                      showToast(err?.message || 'Failed to reject request', 'error');
+                                      showToast(err?.message || tr("Failed to reject request"), 'error');
                                     } finally {
                                       setReviewingStockAddId(null);
                                     }
                                   }}
                                   className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 text-rose-600 text-xs font-bold cursor-pointer disabled:opacity-50"
                                 >
-                                  Reject
+                                  {tr("Reject")}
                                 </button>
                                 <button
                                   type="button"
@@ -1686,17 +1687,17 @@ export function InventoryView() {
                                         method: 'POST',
                                         body: JSON.stringify({ userId: currentUser?.id }),
                                       });
-                                      showToast('Approved & added to Kitchen Stock!', 'success');
+                                      showToast(tr("Approved & added to Kitchen Stock!"), 'success');
                                       loadData();
                                     } catch (err: any) {
-                                      showToast(err?.message || 'Failed to approve request', 'error');
+                                      showToast(err?.message || tr("Failed to approve request"), 'error');
                                     } finally {
                                       setReviewingStockAddId(null);
                                     }
                                   }}
                                   className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
                                 >
-                                  {isBusy ? 'Processing...' : 'Approve & Add'}
+                                  {isBusy ? tr("Processing...") : tr("Approve & Add")}
                                 </button>
                               </div>
                             )}
@@ -1714,13 +1715,13 @@ export function InventoryView() {
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3">
                       <Boxes className="w-6 h-6" />
                     </div>
-                    <h4 className="text-sm font-bold text-stone-900 mb-1">No stock items match your criteria</h4>
+                    <h4 className="text-sm font-bold text-stone-900 mb-1">{tr("No stock items match your criteria")}</h4>
                     {isOwnerOrManager && (
                       <button
                         onClick={handleOpenCreateStockItem}
                         className="mt-3 px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-xs transition cursor-pointer"
                       >
-                        + Create Stock Item
+                        {tr("+ Create Stock Item")}
                       </button>
                     )}
                   </div>
@@ -1734,7 +1735,7 @@ export function InventoryView() {
                       {totalPages > 1 && (
                         <div className="col-span-full flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
                           <span className="text-stone-500 font-semibold">
-                            Showing {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, filtered.length)} of {filtered.length}
+                            {tr("Showing")} {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, filtered.length)} {tr("of")} {filtered.length}
                           </span>
                           <div className="flex items-center gap-2">
                             <button
@@ -1743,7 +1744,7 @@ export function InventoryView() {
                               onClick={() => setStockPage((p) => Math.max(1, p - 1))}
                               className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                             >
-                              Prev
+                              {tr("Prev")}
                             </button>
                             <span className="font-black text-stone-900 tabular-nums">
                               {safePage} / {totalPages}
@@ -1754,7 +1755,7 @@ export function InventoryView() {
                               onClick={() => setStockPage((p) => Math.min(totalPages, p + 1))}
                               className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                             >
-                              Next
+                              {tr("Next")}
                             </button>
                           </div>
                         </div>
@@ -1820,7 +1821,7 @@ export function InventoryView() {
                           setChefAddModalOpen(true);
                         }}
                         className="h-9 px-3 text-xs font-bold text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
-                        title="Head Chef: classify chicken/portions and request stock addition"
+                        title={tr("Head Chef: classify chicken/portions and request stock addition")}
                       >
                         <ChefHat className="w-3.5 h-3.5 text-emerald-700" />
                         <span>{t('inv_chef_stock_req', 'Chef Stock Request')}</span>
@@ -1929,7 +1930,7 @@ export function InventoryView() {
                       <select
                         value={catalogCategory}
                         onChange={(e) => setCatalogCategory(e.target.value)}
-                        aria-label="Filter low stock by category"
+                        aria-label={tr("Filter low stock by category")}
                         className="w-full sm:w-64 bg-stone-50 border border-stone-300 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
                       >
                         <option value="ALL">
@@ -1939,7 +1940,7 @@ export function InventoryView() {
                           .filter((c) => c !== 'ALL')
                           .map((cat) => (
                             <option key={cat} value={cat}>
-                              {cat}
+                              {tr(cat)}
                             </option>
                           ))}
                       </select>
@@ -1968,7 +1969,7 @@ export function InventoryView() {
                       {totalPages > 1 && (
                         <div className="col-span-full flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs">
                           <span className="text-stone-500 font-semibold">
-                            Showing {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, lowItemsForStore.length)} of {lowItemsForStore.length}
+                            {tr("Showing")} {(safePage - 1) * STOCK_PAGE_SIZE + 1}–{Math.min(safePage * STOCK_PAGE_SIZE, lowItemsForStore.length)} {tr("of")} {lowItemsForStore.length}
                           </span>
                           <div className="flex items-center gap-2">
                             <button
@@ -1977,7 +1978,7 @@ export function InventoryView() {
                               onClick={() => setLowStockPage((p) => Math.max(1, p - 1))}
                               className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                             >
-                              Prev
+                              {tr("Prev")}
                             </button>
                             <span className="font-black text-stone-900 tabular-nums">
                               {safePage} / {totalPages}
@@ -1988,7 +1989,7 @@ export function InventoryView() {
                               onClick={() => setLowStockPage((p) => Math.min(totalPages, p + 1))}
                               className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                             >
-                              Next
+                              {tr("Next")}
                             </button>
                           </div>
                         </div>
@@ -2003,9 +2004,9 @@ export function InventoryView() {
 
         {/* TAB 3: STOCK TRANSFERS */}
         {activeTab === 'transfers' && (() => {
-          const filteredTransfers = transfers.filter((tr) => {
+          const filteredTransfers = transfers.filter((transfer) => {
             if (!transferDateFilter) return true;
-            const d = new Date(tr.createdAt || tr.dispatchedAt || tr.receivedAt);
+            const d = new Date(transfer.createdAt || transfer.dispatchedAt || transfer.receivedAt);
             const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             return ymd === transferDateFilter;
           });
@@ -2082,29 +2083,29 @@ export function InventoryView() {
               {loadingInitial && transfers.length === 0 ? (
                 <CardGridSkeleton variant="transfer" count={4} />
               ) : pagedTransfers.length === 0 ? (
-                <div className="text-center py-12 text-stone-500 text-sm">No transfer records found</div>
+                <div className="text-center py-12 text-stone-500 text-sm">{tr("No transfer records found")}</div>
               ) : (
-                pagedTransfers.map((tr) => (
+                pagedTransfers.map((transfer) => (
                   <div
-                    key={tr.id}
+                    key={transfer.id}
                     className="p-4 sm:p-5 bg-white border border-stone-300 hover:border-emerald-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition shadow-xs"
                   >
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="text-base sm:text-lg font-black text-stone-900">{tr.transferNumber}</span>
+                        <span className="text-base sm:text-lg font-black text-stone-900">{transfer.transferNumber}</span>
                         <span
                           className={`text-xs font-extrabold px-3 py-1 rounded-full border ${
-                            tr.status === 'RECEIVED'
+                            transfer.status === 'RECEIVED'
                               ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                              : tr.status === 'DISPATCHED'
+                              : transfer.status === 'DISPATCHED'
                               ? 'bg-amber-100 text-amber-900 border-amber-300'
                               : 'bg-blue-100 text-blue-900 border-blue-300'
                           }`}
                         >
-                          {tr.status.replace('_', ' ')}
+                          {tr(transfer.status.replace('_', ' '))}
                         </span>
                         <span className="text-xs font-bold text-stone-500">
-                          {new Date(tr.createdAt || tr.dispatchedAt || tr.receivedAt).toLocaleString([], {
+                          {new Date(transfer.createdAt || transfer.dispatchedAt || transfer.receivedAt).toLocaleString(dateLocale(), {
                             weekday: 'short',
                             month: 'short',
                             day: 'numeric',
@@ -2114,40 +2115,40 @@ export function InventoryView() {
                         </span>
                       </div>
                       <div className="text-sm sm:text-base text-stone-900 font-black leading-snug bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
-                        {tr.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${i.unit?.symbol || i.ingredient?.baseUnit?.symbol}`).join(', ')}
+                        {transfer.items.map((i: any) => `${i.ingredient?.name}: ${i.dispatchedQty || i.requestedQty} ${tr(i.unit?.symbol || i.ingredient?.baseUnit?.symbol)}`).join(', ')}
                       </div>
                       <div className="text-xs sm:text-sm text-stone-800 font-medium leading-relaxed">
-                        <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-950 font-black">{tr.approvedBy?.name || tr.requestedBy?.name}</strong></span>
+                        <span>{t('inv_dispatched_by', 'Dispatched by:')} <strong className="text-stone-950 font-black">{transfer.approvedBy?.name || transfer.requestedBy?.name}</strong></span>
                         <span className="mx-2 text-stone-400">•</span>
-                        <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-900">{tr.notes || 'None'}</strong></span>
+                        <span>{t('inv_notes', 'Notes:')} <strong className="text-stone-900">{tr(transfer.notes) || tr("None")}</strong></span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      {tr.status === 'REQUESTED' && isMainStorekeeper && (
+                      {transfer.status === 'REQUESTED' && isMainStorekeeper && (
                         <button
-                          onClick={() => handleDispatch(tr.id)}
+                          onClick={() => handleDispatch(transfer.id)}
                           className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs cursor-pointer"
                         >
-                          Approve & Dispatch
+                          {tr("Approve & Dispatch")}
                         </button>
                       )}
-                      {tr.status === 'DISPATCHED' && isKitchenReceiver && (
+                      {transfer.status === 'DISPATCHED' && isKitchenReceiver && (
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleConfirmKitchenReceipt(tr.id)}
+                            onClick={() => handleConfirmKitchenReceipt(transfer.id)}
                             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle className="w-4 h-4" />
-                            <span>Accept</span>
+                            <span>{tr("Accept")}</span>
                           </button>
                           <button
-                            onClick={() => handleRejectKitchenReceipt(tr.id)}
+                            onClick={() => handleRejectKitchenReceipt(transfer.id)}
                             className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-black rounded-xl text-xs sm:text-sm transition cursor-pointer flex items-center gap-1"
-                            title="Reject delivery"
+                            title={tr("Reject delivery")}
                           >
                             <X className="w-4 h-4" />
-                            <span>Reject</span>
+                            <span>{tr("Reject")}</span>
                           </button>
                         </div>
                       )}
@@ -2160,7 +2161,7 @@ export function InventoryView() {
             {totalTransferPages > 1 && (
               <div className="flex items-center justify-between bg-stone-50 border border-stone-200 rounded-2xl px-4 py-3 text-xs">
                 <span className="text-stone-500 font-semibold">
-                  Showing {(safeTransferPage - 1) * TRANSFER_PAGE_SIZE + 1}–{Math.min(safeTransferPage * TRANSFER_PAGE_SIZE, filteredTransfers.length)} of {filteredTransfers.length}
+                  {tr("Showing")} {(safeTransferPage - 1) * TRANSFER_PAGE_SIZE + 1}–{Math.min(safeTransferPage * TRANSFER_PAGE_SIZE, filteredTransfers.length)} {tr("of")} {filteredTransfers.length}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -2169,7 +2170,7 @@ export function InventoryView() {
                     onClick={() => setTransferPage((p) => Math.max(1, p - 1))}
                     className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Prev
+                    {tr("Prev")}
                   </button>
                   <span className="font-black text-stone-900 tabular-nums">
                     {safeTransferPage} / {totalTransferPages}
@@ -2180,7 +2181,7 @@ export function InventoryView() {
                     onClick={() => setTransferPage((p) => Math.min(totalTransferPages, p + 1))}
                     className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Next
+                    {tr("Next")}
                   </button>
                 </div>
               </div>
@@ -2235,10 +2236,10 @@ export function InventoryView() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm sm:text-base font-heading font-extrabold text-stone-900 tracking-tight truncate">
-                      Recipe Studio &amp; Portion Costing
+                      {tr("Recipe Studio & Portion Costing")}
                     </h3>
                     <p className="text-xs text-stone-500 mt-0.5 truncate">
-                      Manage dish ingredients, batch yields, and real-time margin targets
+                      {tr("Manage dish ingredients, batch yields, and real-time margin targets")}
                     </p>
                   </div>
                 </div>
@@ -2255,10 +2256,10 @@ export function InventoryView() {
                     </button>
                   )}
                   <div className="flex items-center gap-2.5 bg-stone-50 border border-stone-200 px-3.5 py-2 rounded-2xl text-xs tabular-nums">
-                    <span className="text-stone-500 font-medium">Configured:</span>
+                    <span className="text-stone-500 font-medium">{tr("Configured:")}</span>
                     <strong className="text-emerald-700 font-black">{itemsWithRecipe.length}</strong>
                     <span className="text-stone-300">|</span>
-                    <span className="text-stone-500 font-medium">Needs Recipe:</span>
+                    <span className="text-stone-500 font-medium">{tr("Needs Recipe:")}</span>
                     <strong className="text-stone-900 font-black">{itemsWithoutRecipe.length}</strong>
                   </div>
                 </div>
@@ -2270,7 +2271,7 @@ export function InventoryView() {
                 <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold text-stone-500 uppercase tracking-wider font-heading">
-                      Menu Dishes ({filteredDishes.length})
+                      {tr("Menu Dishes (")}{filteredDishes.length})
                     </h3>
                   </div>
 
@@ -2279,7 +2280,7 @@ export function InventoryView() {
                     <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
                     <input
                       type="text"
-                      placeholder="Search dishes to configure..."
+                      placeholder={tr("Search dishes to configure...")}
                       value={recipeDishSearch}
                       onChange={(e) => setRecipeDishSearch(e.target.value)}
                       className="w-full bg-stone-50 focus:bg-white border border-stone-200 rounded-2xl pl-9 pr-3.5 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
@@ -2292,17 +2293,17 @@ export function InventoryView() {
                     <select
                       value={recipeCategoryFilter}
                       onChange={(e) => setRecipeCategoryFilter(e.target.value)}
-                      aria-label="Filter recipes by menu category"
+                      aria-label={tr("Filter recipes by menu category")}
                       className="w-full bg-stone-50 border border-stone-200 rounded-2xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer"
                     >
-                      <option value="ALL">All Categories ({recipeEligibleItems.length})</option>
+                      <option value="ALL">{tr("All Categories (")}{recipeEligibleItems.length})</option>
                       {recipeCategories.map((cat) => {
                         const count = recipeEligibleItems.filter(
                           (i) => (i.category?.name || 'Uncategorized') === cat
                         ).length;
                         return (
                           <option key={cat} value={cat}>
-                            {cat} ({count})
+                            {tr(cat)} ({count})
                           </option>
                         );
                       })}
@@ -2320,7 +2321,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
-                      All ({recipeEligibleItems.length})
+                      {tr("All (")}{recipeEligibleItems.length})
                     </button>
                     <button
                       data-active={recipeDishFilter === 'MISSING'}
@@ -2331,7 +2332,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
-                      Needs Recipe ({itemsWithoutRecipe.length})
+                      {tr("Needs Recipe (")}{itemsWithoutRecipe.length})
                     </button>
                     <button
                       data-active={recipeDishFilter === 'CONFIGURED'}
@@ -2342,7 +2343,7 @@ export function InventoryView() {
                           : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
                       }`}
                     >
-                      Configured ({itemsWithRecipe.length})
+                      {tr("Configured (")}{itemsWithRecipe.length})
                     </button>
                   </div>
 
@@ -2350,7 +2351,7 @@ export function InventoryView() {
                   <div className="space-y-2 lg:max-h-[540px] lg:overflow-y-auto pr-0.5 no-scrollbar">
                     {filteredDishes.length === 0 ? (
                       <div className="text-center py-10 text-xs text-stone-500">
-                        No dishes match your filter
+                        {tr("No dishes match your filter")}
                       </div>
                     ) : (
                       filteredDishes.map((item) => {
@@ -2378,10 +2379,10 @@ export function InventoryView() {
                               }`}
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="text-xs font-bold truncate">{item.name}</div>
+                                <div className="text-xs font-bold truncate">{tr(item.name)}</div>
                                 <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                   <span className={`text-[11px] font-medium ${isSelected ? 'text-emerald-100' : 'text-stone-500'}`}>
-                                    {item.category?.name || 'Dish'}
+                                    {tr(item.category?.name) || tr("Dish")}
                                   </span>
                                   {hasRecipe && (
                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -2389,14 +2390,14 @@ export function InventoryView() {
                                         ? 'bg-white/20 text-white'
                                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     }`}>
-                                      ✓ {item.recipe.ingredients.length} items
+                                      ✓ {item.recipe.ingredients.length} {tr("items")}
                                     </span>
                                   )}
                                 </div>
                               </div>
 
                               <div className="flex items-center gap-2 flex-shrink-0">
-                                <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} ETB</span>
+                                <span className="text-xs font-black tabular-nums">{Number(item.price).toFixed(2)} {tr("ETB")}</span>
                                 {isOwnerOrManager && !item.isDirectSale && (
                                   <button
                                     type="button"
@@ -2412,7 +2413,7 @@ export function InventoryView() {
                                           : 'bg-stone-900 hover:bg-stone-800 text-white'
                                     }`}
                                   >
-                                    {hasRecipe ? 'Edit' : '+ Add'}
+                                    {hasRecipe ? tr("Edit") : tr("+ Add")}
                                   </button>
                                 )}
                                 <ChevronDown
@@ -2430,11 +2431,11 @@ export function InventoryView() {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     {hasRecipe ? (
                                       <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                                        Recipe Configured
+                                        {tr("Recipe Configured")}
                                       </span>
                                     ) : (
                                       <span className="text-[11px] font-bold bg-white text-stone-600 border border-stone-200 px-2.5 py-0.5 rounded-full">
-                                        No Recipe Set
+                                        {tr("No Recipe Set")}
                                       </span>
                                     )}
                                   </div>
@@ -2445,7 +2446,7 @@ export function InventoryView() {
                                       className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
                                     >
                                       <Edit3 className="w-3.5 h-3.5" />
-                                      <span>{hasRecipe ? 'Edit Recipe' : '+ Add Recipe'}</span>
+                                      <span>{hasRecipe ? tr("Edit Recipe") : tr("+ Add Recipe")}</span>
                                     </button>
                                   )}
                                 </div>
@@ -2453,19 +2454,19 @@ export function InventoryView() {
                                 {isOwner ? (
                                   <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
                                     <div className="bg-white border border-stone-200 p-2.5 rounded-xl">
-                                      <div className="text-[10px] text-stone-500 font-bold uppercase">Cost</div>
+                                      <div className="text-[10px] text-stone-500 font-bold uppercase">{tr("Cost")}</div>
                                       <div className="text-xs font-black text-rose-600 mt-0.5">
-                                        {item.costPerPortion?.toFixed(2) || '0.00'} ETB
+                                        {item.costPerPortion?.toFixed(2) || '0.00'} {tr("ETB")}
                                       </div>
                                     </div>
                                     <div className="bg-white border border-stone-200 p-2.5 rounded-xl">
-                                      <div className="text-[10px] text-stone-500 font-bold uppercase">Profit</div>
+                                      <div className="text-[10px] text-stone-500 font-bold uppercase">{tr("Profit")}</div>
                                       <div className="text-xs font-black text-stone-900 mt-0.5">
-                                        {item.grossProfitEstimate?.toFixed(2) || '0.00'} ETB
+                                        {item.grossProfitEstimate?.toFixed(2) || '0.00'} {tr("ETB")}
                                       </div>
                                     </div>
                                     <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
-                                      <div className="text-[10px] text-emerald-800 font-bold uppercase">Margin</div>
+                                      <div className="text-[10px] text-emerald-800 font-bold uppercase">{tr("Margin")}</div>
                                       <div className="text-xs font-black text-emerald-800 mt-0.5">
                                         {item.marginPercent?.toFixed(1) || 0}%
                                       </div>
@@ -2473,19 +2474,19 @@ export function InventoryView() {
                                   </div>
                                 ) : (
                                   <div className="bg-white border border-stone-200 p-2.5 rounded-xl flex items-center justify-between text-xs">
-                                    <span className="text-stone-500 font-semibold">Yield: <strong className="text-stone-900">{item.recipe?.yieldPortions || 1} portion(s)</strong></span>
-                                    <span className="font-bold text-emerald-700 uppercase">{item.prepSection?.replace('_', ' ') || 'HOT KITCHEN'}</span>
+                                    <span className="text-stone-500 font-semibold">{tr("Yield:")} <strong className="text-stone-900">{item.recipe?.yieldPortions || 1} {tr("portion(s)")}</strong></span>
+                                    <span className="font-bold text-emerald-700 uppercase">{tr(item.prepSection?.replace('_', ' ')) || tr("HOT KITCHEN")}</span>
                                   </div>
                                 )}
 
                                 {item.isDirectSale ? (
                                   <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-emerald-900">
-                                    Direct retail sale item — deducts directly from stock upon sale.
+                                    {tr("Direct retail sale item — deducts directly from stock upon sale.")}
                                   </div>
                                 ) : hasRecipe ? (
                                   <div className="space-y-2">
                                     <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                                      Ingredients ({item.recipe.ingredients.length})
+                                      {tr("Ingredients (")}{item.recipe.ingredients.length})
                                     </div>
                                     {item.recipe.ingredients.map((ri: any) => {
                                       const ingId = ri.ingredientId || ri.ingredient?.id;
@@ -2501,21 +2502,21 @@ export function InventoryView() {
                                             <div className="font-bold text-stone-900 truncate">{ri.ingredient?.name}</div>
                                             {!isNonCount && (
                                               <div className="text-[10px] text-stone-500 tabular-nums">
-                                                {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                                {unitCost.toFixed(4)} {tr("ETB /")} {tr(ri.unit?.symbol) || tr(ri.ingredient?.baseUnit?.symbol)}
                                               </div>
                                             )}
                                           </div>
                                           {isNonCount ? (
                                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
-                                              Non-Countable
+                                              {tr("Non-Countable")}
                                             </span>
                                           ) : (
                                             <div className="text-right tabular-nums shrink-0">
                                               <div className="font-black text-emerald-700">
-                                                {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                                {Number(ri.quantity)} {tr(ri.unit?.symbol) || tr(ri.ingredient?.baseUnit?.symbol)}
                                               </div>
                                               <div className="text-[10px] font-semibold text-stone-600">
-                                                {lineCost.toFixed(2)} ETB
+                                                {lineCost.toFixed(2)} {tr("ETB")}
                                               </div>
                                             </div>
                                           )}
@@ -2525,7 +2526,7 @@ export function InventoryView() {
                                   </div>
                                 ) : (
                                   <div className="p-4 bg-white border border-dashed border-stone-200 rounded-xl text-center text-xs text-stone-500">
-                                    No ingredients configured yet for {item.name}.
+                                    {tr("No ingredients configured yet for")} {tr(item.name)}.
                                   </div>
                                 )}
                               </div>
@@ -2544,24 +2545,24 @@ export function InventoryView() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-5 border-b border-stone-200 gap-3">
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <h3 className="text-base sm:text-xl font-heading font-extrabold text-stone-900 tracking-tight break-words">
-                            {selectedRecipeItem.name}
+                            {tr(selectedRecipeItem.name)}
                           </h3>
                           {selectedRecipeItem.recipe?.ingredients?.length > 0 ? (
                             <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                              Recipe Configured
+                              {tr("Recipe Configured")}
                             </span>
                           ) : (
                             <span className="text-[11px] font-bold bg-stone-100 text-stone-600 border border-stone-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                              No Recipe Set
+                              {tr("No Recipe Set")}
                             </span>
                           )}
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap">
                           <div className="text-left sm:text-right">
-                            <div className="text-[11px] text-stone-500 uppercase tracking-wider font-bold">Selling Price</div>
+                            <div className="text-[11px] text-stone-500 uppercase tracking-wider font-bold">{tr("Selling Price")}</div>
                             <div className="text-lg sm:text-xl font-black text-stone-900 tabular-nums">
-                              {Number(selectedRecipeItem.price).toFixed(2)} <span className="text-xs font-bold text-stone-500">ETB</span>
+                              {Number(selectedRecipeItem.price).toFixed(2)} <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                             </div>
                           </div>
 
@@ -2571,7 +2572,7 @@ export function InventoryView() {
                               className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
                             >
                               <Edit3 className="w-3.5 h-3.5 stroke-[2.5]" />
-                              <span>{selectedRecipeItem.recipe?.ingredients?.length > 0 ? 'Edit Recipe' : '+ Add Recipe'}</span>
+                              <span>{selectedRecipeItem.recipe?.ingredients?.length > 0 ? tr("Edit Recipe") : tr("+ Add Recipe")}</span>
                             </button>
                           )}
                         </div>
@@ -2581,19 +2582,19 @@ export function InventoryView() {
                       {isOwner ? (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                           <div className="bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl">
-                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Portion Food Cost</div>
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{tr("Portion Food Cost")}</div>
                             <div className="text-sm sm:text-base font-black text-rose-600 mt-1 tabular-nums break-words">
-                              {selectedRecipeItem.costPerPortion?.toFixed(4) || '0.0000'} <span className="text-xs font-bold text-stone-500">ETB</span>
+                              {selectedRecipeItem.costPerPortion?.toFixed(4) || '0.0000'} <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                             </div>
                           </div>
                           <div className="bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl">
-                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Gross Margin</div>
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{tr("Gross Margin")}</div>
                             <div className="text-sm sm:text-base font-black text-stone-900 mt-1 tabular-nums break-words">
-                              {selectedRecipeItem.grossProfitEstimate?.toFixed(2) || '0.00'} <span className="text-xs font-bold text-stone-500">ETB</span>
+                              {selectedRecipeItem.grossProfitEstimate?.toFixed(2) || '0.00'} <span className="text-xs font-bold text-stone-500">{tr("ETB")}</span>
                             </div>
                           </div>
                           <div className="col-span-2 sm:col-span-1 bg-emerald-50/70 border border-emerald-200 p-3.5 sm:p-4 rounded-2xl">
-                            <div className="text-[11px] text-emerald-800 font-bold uppercase tracking-wider">Target Margin %</div>
+                            <div className="text-[11px] text-emerald-800 font-bold uppercase tracking-wider">{tr("Target Margin %")}</div>
                             <div className="text-sm sm:text-base font-black text-emerald-800 mt-1 tabular-nums">
                               {selectedRecipeItem.marginPercent?.toFixed(1) || 0}%
                             </div>
@@ -2602,15 +2603,15 @@ export function InventoryView() {
                       ) : (
                         <div className="mb-6 bg-stone-50 border border-stone-200/90 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Standard Production Yield</div>
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{tr("Standard Production Yield")}</div>
                             <div className="text-xs sm:text-sm font-black text-stone-900 mt-0.5 tabular-nums">
-                              {selectedRecipeItem.recipe?.yieldPortions || 1} Portion(s) per recipe batch
+                              {selectedRecipeItem.recipe?.yieldPortions || 1} {tr("Portion(s) per recipe batch")}
                             </div>
                           </div>
                           <div className="text-left sm:text-right">
-                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">Kitchen Section</div>
+                            <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{tr("Kitchen Section")}</div>
                             <div className="text-xs font-bold text-emerald-700 uppercase mt-0.5">
-                              {selectedRecipeItem.prepSection?.replace('_', ' ') || 'HOT KITCHEN'}
+                              {tr(selectedRecipeItem.prepSection?.replace('_', ' ')) || tr("HOT KITCHEN")}
                             </div>
                           </div>
                         </div>
@@ -2620,7 +2621,7 @@ export function InventoryView() {
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                           <h4 className="text-xs font-bold text-stone-500 uppercase tracking-wider font-heading">
-                            Ingredient Requirements ({selectedRecipeItem.recipe?.ingredients?.length || 0} items)
+                            {tr("Ingredient Requirements (")}{selectedRecipeItem.recipe?.ingredients?.length || 0} {tr("items)")}
                           </h4>
                           {isOwnerOrManager && selectedRecipeItem.recipe?.ingredients?.length > 0 && (
                             <button
@@ -2628,14 +2629,14 @@ export function InventoryView() {
                               className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>Add More Ingredients</span>
+                              <span>{tr("Add More Ingredients")}</span>
                             </button>
                           )}
                         </div>
 
                         {selectedRecipeItem.isDirectSale ? (
                           <div className="p-4 sm:p-5 bg-emerald-50/60 border border-emerald-200 rounded-2xl text-xs text-emerald-900">
-                            This item is a <strong>direct retail sale</strong> (bottled drink). Deducts directly from stock upon sale.
+                            {tr("This item is a")} <strong>{tr("direct retail sale")}</strong> {tr("(bottled drink). Deducts directly from stock upon sale.")}
                           </div>
                         ) : selectedRecipeItem.recipe?.ingredients?.length > 0 ? (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-0.5 no-scrollbar">
@@ -2653,22 +2654,22 @@ export function InventoryView() {
                                     <div className="font-bold text-xs sm:text-sm text-stone-900 truncate">{ri.ingredient?.name}</div>
                                     {!isNonCount && (
                                       <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
-                                        {unitCost.toFixed(4)} ETB / {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                        {unitCost.toFixed(4)} {tr("ETB /")} {tr(ri.unit?.symbol) || tr(ri.ingredient?.baseUnit?.symbol)}
                                       </div>
                                     )}
                                   </div>
 
                                   {isNonCount ? (
                                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-stone-600 border border-stone-200 shrink-0">
-                                      Non-Countable
+                                      {tr("Non-Countable")}
                                     </span>
                                   ) : (
                                     <div className="text-right tabular-nums shrink-0">
                                       <div className="text-xs font-black text-emerald-700">
-                                        {Number(ri.quantity)} {ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol}
+                                        {Number(ri.quantity)} {tr(ri.unit?.symbol) || tr(ri.ingredient?.baseUnit?.symbol)}
                                       </div>
                                       <div className="text-[11px] font-semibold text-stone-600 mt-0.5">
-                                        {lineCost.toFixed(4)} ETB
+                                        {lineCost.toFixed(4)} {tr("ETB")}
                                       </div>
                                     </div>
                                   )}
@@ -2682,8 +2683,8 @@ export function InventoryView() {
                               <ChefHat className="w-6 h-6" />
                             </div>
                             <div>
-                              <h4 className="text-sm font-bold text-stone-900">No recipe configured yet for {selectedRecipeItem.name}</h4>
-                              <p className="text-xs text-stone-500 mt-1">Add ingredients to automatically calculate portion cost and deduct stock.</p>
+                              <h4 className="text-sm font-bold text-stone-900">{tr("No recipe configured yet for")} {tr(selectedRecipeItem.name)}</h4>
+                              <p className="text-xs text-stone-500 mt-1">{tr("Add ingredients to automatically calculate portion cost and deduct stock.")}</p>
                             </div>
                             {isOwnerOrManager && (
                               <button
@@ -2691,7 +2692,7 @@ export function InventoryView() {
                                 className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5 active:scale-95"
                               >
                                 <Plus className="w-4 h-4 stroke-[2.5]" />
-                                <span>Add Recipe for {selectedRecipeItem.name}</span>
+                                <span>{tr("Add Recipe for")} {tr(selectedRecipeItem.name)}</span>
                               </button>
                             )}
                           </div>
@@ -2700,7 +2701,7 @@ export function InventoryView() {
                     </div>
                   ) : (
                     <div className="py-20 text-center text-xs text-stone-500">
-                      Select a dish from the left list to view or add its recipe.
+                      {tr("Select a dish from the left list to view or add its recipe.")}
                     </div>
                   )}
                 </div>
@@ -2734,12 +2735,12 @@ export function InventoryView() {
                 body: JSON.stringify({ userId: currentUser?.id }),
               });
               showToast(
-                action === 'confirm' ? 'Wastage confirmed and stock updated.' : 'Wastage request rejected.',
+                action === 'confirm' ? tr("Wastage confirmed and stock updated.") : tr("Wastage request rejected."),
                 'success',
               );
               loadData();
             } catch (err: any) {
-              showToast(err?.message || `Failed to ${action} wastage`, 'error');
+              showToast(err?.message || tr("Failed to {0} wastage", action), 'error');
             } finally {
               setReviewingWastageId(null);
             }
@@ -2752,7 +2753,7 @@ export function InventoryView() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-black text-stone-900 font-heading flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600" />
-                    <span>Pending Wastage Confirmations ({pendingRequests.length})</span>
+                    <span>{tr("Pending Wastage Confirmations (")}{pendingRequests.length})</span>
                   </h3>
                 </div>
                 <div className="space-y-2.5">
@@ -2773,17 +2774,17 @@ export function InventoryView() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-xs sm:text-sm text-stone-900">{req.ingredientName}</span>
                             <span className="text-xs font-black text-rose-600 tabular-nums">
-                              -{req.quantity} {req.unitSymbol}
+                              -{req.quantity} {tr(req.unitSymbol)}
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-700">
-                              {req.locationType === 'MAIN_STORE' ? 'Main Store' : 'Kitchen Store'}
+                              {req.locationType === 'MAIN_STORE' ? tr("Main Store") : tr("Kitchen Store")}
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500">
-                            By <strong className="text-stone-700">{req.requestedByName}</strong> ({req.requestedByRole?.replace(/_/g, ' ')}) • {new Date(req.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} • Reason: {req.reason}
+                            {tr("By")} <strong className="text-stone-700">{req.requestedByName}</strong> ({tr(req.requestedByRole?.replace(/_/g, ' '))}) • {new Date(req.createdAt).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} {tr("• Reason:")} {tr(req.reason)}
                           </div>
                           <div className="text-[10px] font-bold text-emerald-700">
-                            Requires {req.requiredApproverRole === 'OWNER' ? 'Owner' : 'Manager'} confirmation
+                            {tr("Requires")} {req.requiredApproverRole === 'OWNER' ? tr("Owner") : tr("Manager")} {tr("confirmation")}
                           </div>
                         </div>
 
@@ -2795,7 +2796,7 @@ export function InventoryView() {
                               onClick={() => handleReviewWastage(req.id, 'reject')}
                               className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 hover:border-rose-200 text-rose-600 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                             >
-                              Reject
+                              {tr("Reject")}
                             </button>
                             <button
                               type="button"
@@ -2803,7 +2804,7 @@ export function InventoryView() {
                               onClick={() => handleReviewWastage(req.id, 'confirm')}
                               className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                             >
-                              {isReviewing ? 'Processing...' : 'Confirm'}
+                              {isReviewing ? tr("Processing...") : tr("Confirm")}
                             </button>
                           </div>
                         )}
@@ -2917,13 +2918,13 @@ export function InventoryView() {
                               {b.ingredient.name}
                             </span>
                             <span className="text-[10px] bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-zinc-400 px-2 py-0.5 rounded-md font-semibold whitespace-nowrap">
-                              {b.ingredient.category || 'General'}
+                              {tr(b.ingredient.category) || tr("General")}
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500 dark:text-zinc-400 mt-0.5">
                             {t('waste_stock_label', 'Stock')}:{' '}
                             <span className="font-bold text-stone-800 dark:text-zinc-200">
-                              {Number(b.quantity).toLocaleString()} {unitSymbol}
+                              {Number(b.quantity).toLocaleString()} {tr(unitSymbol)}
                             </span>
                           </div>
                         </div>
@@ -2950,7 +2951,7 @@ export function InventoryView() {
                               }`}
                             />
                             <span className="absolute right-2.5 text-[10px] font-semibold text-stone-400 dark:text-zinc-400 pointer-events-none select-none">
-                              {unitSymbol}
+                              {tr(unitSymbol)}
                             </span>
                           </div>
                           {hasQty && (
@@ -2964,7 +2965,7 @@ export function InventoryView() {
                                 })
                               }
                               className="w-7 h-7 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:text-rose-400 text-sm font-bold transition cursor-pointer shrink-0"
-                              title="Clear quantity"
+                              title={tr("Clear quantity")}
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -3060,15 +3061,15 @@ export function InventoryView() {
             <div className="bg-white dark:bg-[#161311] border border-stone-200 dark:border-white/10 rounded-3xl p-6 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-white/10">
                 <div>
-                  <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">Inventory Transaction Ledger</h3>
-                  <p className="text-[11px] text-stone-500 font-medium">Audit history of stock movements and adjustments</p>
+                  <h3 className="text-base font-bold text-stone-900 dark:text-white font-heading">{tr("Inventory Transaction Ledger")}</h3>
+                  <p className="text-[11px] text-stone-500 font-medium">{tr("Audit history of stock movements and adjustments")}</p>
                 </div>
                 <div className="text-right">
                   {loadingLedger ? (
                     <div className="h-6 w-36 rounded-full skeleton-shimmer inline-block align-middle" />
                   ) : (
                     <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 px-3 py-1 rounded-full">
-                      {ledgerData.total > 0 ? `Showing ${startIdx}–${endIdx} of ${ledgerData.total} entries` : '0 entries'}
+                      {ledgerData.total > 0 ? tr("Showing {0}–{1} of {2} entries", startIdx, endIdx, ledgerData.total) : tr("0 entries")}
                     </span>
                   )}
                 </div>
@@ -3081,7 +3082,7 @@ export function InventoryView() {
                     <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="Search ingredient, #order..."
+                      placeholder={tr("Search ingredient, #order...")}
                       value={ledgerSearch}
                       onChange={(e) => {
                         setLedgerSearch(e.target.value);
@@ -3135,12 +3136,12 @@ export function InventoryView() {
 
                 <div ref={ledgerFilterRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
                   {[
-                    { id: 'ALL', label: 'All Events' },
-                    { id: 'PRODUCTION_CONSUMPTION', label: '🍳 Kitchen Production' },
-                    { id: 'TRANSFER', label: '📦 Transfers' },
-                    { id: 'PURCHASE_RECEIPT', label: '🛒 Purchases' },
-                    { id: 'WASTAGE', label: '🗑️ Wastage' },
-                    { id: 'MANUAL_ADJUSTMENT', label: '⚙️ Adjustments' },
+                    { id: 'ALL', label: tr("All Events") },
+                    { id: 'PRODUCTION_CONSUMPTION', label: tr("🍳 Kitchen Production") },
+                    { id: 'TRANSFER', label: tr("📦 Transfers") },
+                    { id: 'PURCHASE_RECEIPT', label: tr("🛒 Purchases") },
+                    { id: 'WASTAGE', label: tr("🗑️ Wastage") },
+                    { id: 'MANUAL_ADJUSTMENT', label: tr("⚙️ Adjustments") },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -3172,7 +3173,7 @@ export function InventoryView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {list.length === 0 ? (
                   <div className="col-span-full py-12 text-center text-xs text-stone-500 bg-stone-50 rounded-2xl border border-stone-200">
-                    No ledger transactions found matching filters.
+                    {tr("No ledger transactions found matching filters.")}
                   </div>
                 ) : (
                   list.map((row: any) => (
@@ -3197,10 +3198,10 @@ export function InventoryView() {
                                 : 'bg-stone-100 text-stone-800 border-stone-300'
                             }`}
                           >
-                            {row.transactionType.replace(/_/g, ' ')}
+                            {tr(row.transactionType.replace(/_/g, ' '))}
                           </span>
                           <span className="text-xs font-bold text-stone-600 whitespace-nowrap">
-                            {new Date(row.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {new Date(row.createdAt).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
 
@@ -3209,21 +3210,21 @@ export function InventoryView() {
                         </div>
 
                         <div className="bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                          <span className="text-xs sm:text-sm font-bold text-stone-700">Quantity</span>
+                          <span className="text-xs sm:text-sm font-bold text-stone-700">{tr("Quantity")}</span>
                           <span className="text-sm font-black text-emerald-800">
-                            {Number(row.quantity).toLocaleString()} {row.ingredient?.baseUnit?.symbol}
+                            {Number(row.quantity).toLocaleString()} {tr(row.ingredient?.baseUnit?.symbol)}
                           </span>
                         </div>
 
                         <div className="text-xs sm:text-sm text-stone-700 leading-relaxed line-clamp-2">
-                          <span className="font-semibold text-stone-600">Reason: </span>
+                          <span className="font-semibold text-stone-600">{tr("Reason:")} </span>
                           <span className="font-bold text-stone-900">
                             {(() => {
                               let text = row.reason || row.referenceId || 'N/A';
                               if (text.includes('Goods receipt from supplier:')) {
                                 text = text.replace(/Goods receipt from supplier:\s*PO-\d{4}-\d+/i, 'Goods Receipt (Purchase Order)');
                               }
-                              return text;
+                              return tr(text);
                             })()}
                           </span>
                         </div>
@@ -3231,10 +3232,10 @@ export function InventoryView() {
 
                       <div className="pt-3 border-t border-stone-200 flex items-center justify-between gap-2 text-xs sm:text-sm">
                         <span className="text-stone-700 font-medium truncate">
-                          By <strong className="font-black text-stone-950">{row.user?.name || 'Staff'}</strong>
+                          {tr("By")} <strong className="font-black text-stone-950">{row.user?.name || tr("Staff")}</strong>
                         </span>
                         <span className="font-black text-sm text-stone-950 whitespace-nowrap">
-                          {Number(row.totalCost).toFixed(2)} ETB
+                          {Number(row.totalCost).toFixed(2)} {tr("ETB")}
                         </span>
                       </div>
                     </div>
@@ -3246,7 +3247,7 @@ export function InventoryView() {
               {/* Pagination Controls */}
               <div className="pt-4 border-t border-stone-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2 text-stone-600 dark:text-stone-400 font-medium">
-                  <span>Show per page:</span>
+                  <span>{tr("Show per page:")}</span>
                   <div className="flex items-center gap-1">
                     {[25, 50, 100].map((size) => (
                       <button
@@ -3273,11 +3274,11 @@ export function InventoryView() {
                     disabled={ledgerPage <= 1 || loadingLedger}
                     className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-stone-700 transition cursor-pointer flex items-center gap-1"
                   >
-                    <span>← Previous</span>
+                    <span>{tr("← Previous")}</span>
                   </button>
 
                   <span className="font-bold text-stone-800 dark:text-stone-200 px-2">
-                    Page <strong className="text-emerald-700">{ledgerPage}</strong> of{' '}
+                    {tr("Page")} <strong className="text-emerald-700">{ledgerPage}</strong> {tr("of")}{' '}
                     <strong>{ledgerData.totalPages || 1}</strong>
                   </span>
 
@@ -3286,7 +3287,7 @@ export function InventoryView() {
                     disabled={ledgerPage >= (ledgerData.totalPages || 1) || loadingLedger}
                     className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-stone-700 transition cursor-pointer flex items-center gap-1"
                   >
-                    <span>Next →</span>
+                    <span>{tr("Next →")}</span>
                   </button>
                 </div>
               </div>
@@ -3344,33 +3345,33 @@ export function InventoryView() {
                   <div>
                     <div className="font-bold text-stone-900 dark:text-white">{adjustIngredient.name}</div>
                     <div className="text-[10px] text-stone-500 dark:text-zinc-400">
-                      {t('inv_current_balance', 'Current Balance')}: <strong className="text-stone-800 dark:text-white">{currentQty.toLocaleString()} {unitSym}</strong>
+                      {t('inv_current_balance', 'Current Balance')}: <strong className="text-stone-800 dark:text-white">{currentQty.toLocaleString()} {tr(unitSym)}</strong>
                     </div>
                   </div>
                   <div className="text-right">
                     <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${adjustMode === 'ADD' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}`}>
-                      {adjustMode === 'ADD' ? 'ADD STOCK' : 'ADJUSTMENT'}
+                      {adjustMode === 'ADD' ? tr("ADD STOCK") : tr('ADJUSTMENT')}
                     </span>
                   </div>
                 </div>
 
                 {adjustMode === 'ADJUST' && !isOwner && (
                   <div className="p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl text-[11px] text-amber-900 dark:text-amber-300 font-medium leading-snug">
-                    Only the <strong>Owner</strong> can reduce stock balances via adjustment. You can reconcile upward or log spoilage in Wastage.
+                    {tr("Only the")} <strong>{tr("Owner")}</strong> {tr("can reduce stock balances via adjustment. You can reconcile upward or log spoilage in Wastage.")}
                   </div>
                 )}
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
                     {adjustMode === 'ADD'
-                      ? `${t('inv_qty_to_add', 'Quantity to Add')} (${unitSym})`
-                      : `${t('inv_new_counted_bal', 'New Counted Stock Balance')} (${unitSym})`}
+                      ? `${t('inv_qty_to_add', 'Quantity to Add')} (${tr(unitSym)})`
+                      : `${t('inv_new_counted_bal', 'New Counted Stock Balance')} (${tr(unitSym)})`}
                   </label>
                   <input
                     type="number"
                     step="any"
                     min={adjustMode === 'ADD' ? '0.0001' : '0'}
-                    placeholder={adjustMode === 'ADD' ? 'e.g. 5000' : String(currentQty)}
+                    placeholder={adjustMode === 'ADD' ? tr("e.g. {0}", "5000") : String(currentQty)}
                     value={adjustQuantity}
                     onChange={(e) => setAdjustQuantity(e.target.value)}
                     required
@@ -3380,7 +3381,7 @@ export function InventoryView() {
                   {hasValidNumber && (
                     <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
                       <span className="text-stone-500 dark:text-zinc-400">
-                        {t('inv_new_balance', 'New Balance')}: <strong className="text-stone-900 dark:text-white">{projectedQty.toLocaleString()} {unitSym}</strong>
+                        {t('inv_new_balance', 'New Balance')}: <strong className="text-stone-900 dark:text-white">{projectedQty.toLocaleString()} {tr(unitSym)}</strong>
                       </span>
                       <span
                         className={`font-black ${
@@ -3391,7 +3392,7 @@ export function InventoryView() {
                             : 'text-stone-400'
                         }`}
                       >
-                        {t('inv_variance', 'Variance')}: {computedDelta > 0 ? `+${computedDelta.toLocaleString()}` : computedDelta.toLocaleString()} {unitSym}
+                        {t('inv_variance', 'Variance')}: {computedDelta > 0 ? `+${computedDelta.toLocaleString()}` : computedDelta.toLocaleString()} {tr(unitSym)}
                       </span>
                     </div>
                   )}
@@ -3401,19 +3402,19 @@ export function InventoryView() {
                   <div className="p-2.5 bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-800 dark:text-rose-300 text-[11px] font-bold">
                     <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                     <span>
-                      Reducing stock below {currentQty.toLocaleString()} {unitSym} requires Owner authorization.
+                      {tr("Reducing stock below")} {currentQty.toLocaleString()} {tr(unitSym)} {tr("requires Owner authorization.")}
                     </span>
                   </div>
                 )}
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                    Reason for Adjustment <span className="text-rose-600">*</span>
+                    {tr("Reason for Adjustment")} <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Physical inventory count reconciliation"
+                    placeholder={tr("e.g. Physical inventory count reconciliation")}
                     value={adjustReason}
                     onChange={(e) => setAdjustReason(e.target.value)}
                     className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl px-4 py-2.5 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -3426,7 +3427,7 @@ export function InventoryView() {
                     onClick={() => setAdjustModalOpen(false)}
                     className="px-4 py-2 text-xs font-bold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
                   >
-                    Cancel
+                    {tr("Cancel")}
                   </button>
                   <button
                     type="submit"
@@ -3439,10 +3440,10 @@ export function InventoryView() {
                   >
                     <span>
                       {adjustSubmitting
-                        ? 'Saving...'
+                        ? tr("Saving...")
                         : adjustMode === 'ADD'
-                        ? 'Commit Addition'
-                        : 'Save Stock Adjustment'}
+                        ? tr("Commit Addition")
+                        : tr("Save Stock Adjustment")}
                     </span>
                   </button>
                 </div>
@@ -3494,20 +3495,20 @@ export function InventoryView() {
                         {sendDirectTargetItem.name}
                       </div>
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
-                        {sendDirectTargetItem.category || 'General'}
+                        {tr(sendDirectTargetItem.category) || tr("General")}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="bg-white border border-stone-200 rounded-xl p-2.5">
                         <div className="text-stone-500 font-bold uppercase text-[10px]">{t('inv_main_avail', 'Main Store Available')}</div>
                         <div className="text-sm font-black text-stone-900 mt-0.5">
-                          {mainAvail.toLocaleString()} {unitSymbol}
+                          {mainAvail.toLocaleString()} {tr(unitSymbol)}
                         </div>
                       </div>
                       <div className="bg-white border border-stone-200 rounded-xl p-2.5">
                         <div className="text-stone-500 font-bold uppercase text-[10px]">{t('inv_kit_current', 'Kitchen Current')}</div>
                         <div className="text-sm font-black text-emerald-800 mt-0.5">
-                          {kitCurrent.toLocaleString()} {unitSymbol}
+                          {kitCurrent.toLocaleString()} {tr(unitSymbol)}
                         </div>
                       </div>
                     </div>
@@ -3515,7 +3516,7 @@ export function InventoryView() {
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                      {t('inv_qty_to_send', 'Quantity to Send')} ({unitSymbol}) *
+                      {t('inv_qty_to_send', 'Quantity to Send')} ({tr(unitSymbol)}) *
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -3525,7 +3526,7 @@ export function InventoryView() {
                         max={mainAvail}
                         required
                         autoFocus
-                        placeholder={`Enter quantity (${unitSymbol})`}
+                        placeholder={tr("Enter quantity ({0})", unitSymbol)}
                         value={singleSendQty}
                         onChange={(e) => setSingleSendQty(e.target.value)}
                         className={`w-full bg-stone-50 border rounded-2xl pl-4 pr-14 py-2.5 text-sm font-bold text-stone-900 focus:outline-none transition ${
@@ -3535,12 +3536,12 @@ export function InventoryView() {
                         }`}
                       />
                       <span className="absolute right-4 text-xs font-bold text-stone-500 pointer-events-none select-none">
-                        {unitSymbol}
+                        {tr(unitSymbol)}
                       </span>
                     </div>
                     {isExceeded && (
                       <p className="text-xs font-bold text-rose-600 mt-1.5">
-                        Requested amount exceeds available Main Store balance ({mainAvail.toLocaleString()} {unitSymbol}).
+                        {tr("Requested amount exceeds available Main Store balance (")}{mainAvail.toLocaleString()} {tr(unitSymbol)}).
                       </p>
                     )}
                   </div>
@@ -3551,7 +3552,7 @@ export function InventoryView() {
                     </label>
                     <input
                       type="text"
-                      placeholder={`Notes for ${sendDirectTargetItem.name}...`}
+                      placeholder={tr("Notes for {0}...", sendDirectTargetItem.name)}
                       value={sendNotes}
                       onChange={(e) => setSendNotes(e.target.value)}
                       className="w-full bg-stone-50 border border-stone-300 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -3605,7 +3606,7 @@ export function InventoryView() {
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-400" />
               <input
                 type="text"
-                placeholder="Search main store stock (e.g. Flour, Milk, Beef, Sugar)..."
+                placeholder={tr("Search main store stock (e.g. Flour, Milk, Beef, Sugar)...")}
                 value={sendSearch}
                 onChange={(e) => setSendSearch(e.target.value)}
                 className="w-full bg-stone-50 dark:bg-white/[0.05] border border-stone-300 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2 text-xs font-semibold text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
@@ -3644,18 +3645,18 @@ export function InventoryView() {
                               {b.ingredient.name}
                             </span>
                             <span className="text-[10px] bg-stone-200/80 dark:bg-white/10 text-stone-600 dark:text-zinc-400 px-2 py-0.5 rounded-md font-semibold whitespace-nowrap">
-                              {b.ingredient.category}
+                              {tr(b.ingredient.category)}
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500 dark:text-zinc-400 mt-0.5">
-                            Available in Main:{' '}
+                            {tr("Available in Main:")}{' '}
                             <span className="font-bold text-stone-800 dark:text-zinc-200">
-                              {b.quantity} {unitSymbol}
+                              {b.quantity} {tr(unitSymbol)}
                             </span>
                           </div>
                           {isExceeded && (
                             <div className="text-[10px] font-black text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                              <span>⚠️ Requested amount exceeds available store balance ({b.quantity} {unitSymbol})</span>
+                              <span>{tr("⚠️ Requested amount exceeds available store balance (")}{b.quantity} {tr(unitSymbol)})</span>
                             </div>
                           )}
                         </div>
@@ -3667,7 +3668,7 @@ export function InventoryView() {
                               step="any"
                               min="0"
                               max={b.quantity}
-                              placeholder="Qty to send"
+                              placeholder={tr("Qty to send")}
                               value={qtyVal}
                               onChange={(e) =>
                                 setBatchQuantities((prev) => ({
@@ -3684,7 +3685,7 @@ export function InventoryView() {
                               }`}
                             />
                             <span className="absolute right-2.5 text-[10px] font-semibold text-stone-400 dark:text-zinc-400 pointer-events-none select-none">
-                              {unitSymbol}
+                              {tr(unitSymbol)}
                             </span>
                           </div>
                           {hasQty && (
@@ -3698,7 +3699,7 @@ export function InventoryView() {
                                 })
                               }
                               className="w-7 h-7 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:text-rose-400 text-sm font-bold transition cursor-pointer shrink-0"
-                              title="Clear quantity"
+                              title={tr("Clear quantity")}
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -3718,9 +3719,9 @@ export function InventoryView() {
                     {
                       Object.entries(batchQuantities).filter(([_, q]) => parseFloat(q) > 0).length
                     }{' '}
-                    items
+                    {tr("items")}
                   </span>{' '}
-                  queued for delivery
+                  {tr("queued for delivery")}
                 </div>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -3736,7 +3737,7 @@ export function InventoryView() {
                     }}
                     className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                   >
-                    Fill All Available
+                    {tr("Fill All Available")}
                   </button>
                   {Object.entries(batchQuantities).filter(([_, q]) => parseFloat(q) > 0).length > 0 && (
                     <button
@@ -3744,7 +3745,7 @@ export function InventoryView() {
                       onClick={() => setBatchQuantities({})}
                       className="text-xs text-rose-600 hover:underline cursor-pointer font-bold"
                     >
-                      Clear All
+                      {tr("Clear All")}
                     </button>
                   )}
                 </div>
@@ -3860,12 +3861,12 @@ export function InventoryView() {
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-stone-900 dark:text-white">{ing.name}</div>
-                        <div className="text-[10px] text-stone-500 dark:text-zinc-400">{ing.category} • {t('inv_base_unit_short', 'Base Unit')}: {unitSymbol}</div>
+                        <div className="text-[10px] text-stone-500 dark:text-zinc-400">{tr(ing.category)} • {t('inv_base_unit_short', 'Base Unit')}: {tr(unitSymbol)}</div>
                       </div>
 
                       <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                         <div className="flex flex-col">
-                          <label className="text-[9px] text-stone-600 dark:text-zinc-400 uppercase font-bold">Kitchen Alert (&le;)</label>
+                          <label className="text-[9px] text-stone-600 dark:text-zinc-400 uppercase font-bold">{tr("Kitchen Alert (≤)")}</label>
                           <div className="flex items-center gap-1">
                             <input
                               type="number"
@@ -3879,12 +3880,12 @@ export function InventoryView() {
                               }
                               className="w-20 bg-white dark:bg-black/40 border border-stone-300 dark:border-white/10 rounded-xl px-2 py-1 text-xs font-bold text-amber-800 dark:text-amber-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                             />
-                            <span className="text-[10px] text-stone-500 dark:text-zinc-500">{unitSymbol}</span>
+                            <span className="text-[10px] text-stone-500 dark:text-zinc-500">{tr(unitSymbol)}</span>
                           </div>
                         </div>
 
                         <div className="flex flex-col">
-                          <label className="text-[9px] text-stone-600 dark:text-zinc-400 uppercase font-bold">Main Alert (&le;)</label>
+                          <label className="text-[9px] text-stone-600 dark:text-zinc-400 uppercase font-bold">{tr("Main Alert (≤)")}</label>
                           <div className="flex items-center gap-1">
                             <input
                               type="number"
@@ -3898,7 +3899,7 @@ export function InventoryView() {
                               }
                               className="w-20 bg-white dark:bg-black/40 border border-stone-300 dark:border-white/10 rounded-xl px-2 py-1 text-xs font-bold text-amber-800 dark:text-amber-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                             />
-                            <span className="text-[10px] text-stone-500 dark:text-zinc-500">{unitSymbol}</span>
+                            <span className="text-[10px] text-stone-500 dark:text-zinc-500">{tr(unitSymbol)}</span>
                           </div>
                         </div>
 
@@ -3908,7 +3909,7 @@ export function InventoryView() {
                           onClick={() => handleSaveThreshold(ing.id)}
                           className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition self-end sm:self-center cursor-pointer disabled:opacity-50"
                         >
-                          {isSaving ? '...' : 'Save'}
+                          {isSaving ? '...' : tr("Save")}
                         </button>
                       </div>
                     </div>
@@ -3922,7 +3923,7 @@ export function InventoryView() {
                 onClick={() => setThresholdModalOpen(false)}
                 className="px-5 py-2 bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-800 dark:text-white font-bold rounded-2xl text-xs transition cursor-pointer"
               >
-                Done
+                {tr("Done")}
               </button>
             </div>
           </div>
@@ -3968,7 +3969,7 @@ export function InventoryView() {
               value={rejectModal.reason}
               onChange={(e) => setRejectModal({ ...rejectModal, reason: e.target.value })}
               className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs font-semibold text-stone-900 focus:outline-none focus:border-emerald-600"
-              placeholder="e.g. Quantity mismatch, damaged packages..."
+              placeholder={tr("e.g. Quantity mismatch, damaged packages...")}
             />
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
@@ -4007,7 +4008,7 @@ export function InventoryView() {
           ) : (
             <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
           )}
-          <span>{toast.message}</span>
+          <span>{tr(toast.message)}</span>
         </div>
       )}
 
@@ -4093,7 +4094,7 @@ export function InventoryView() {
                   <div key={ing.id} className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-stone-900 truncate">{ing.name}</div>
-                      <div className="text-[10px] text-stone-500">{ing.baseUnit?.symbol || 'unit'}</div>
+                      <div className="text-[10px] text-stone-500">{tr(ing.baseUnit?.symbol) || tr("unit")}</div>
                     </div>
                     <input
                       type="number"
@@ -4146,11 +4147,11 @@ export function InventoryView() {
                         notes: chefAddNotes,
                       }),
                     });
-                    showToast(`Sent stock-add request (${entries.length} item(s)) to Owner!`, 'success');
+                    showToast(tr("Sent stock-add request ({0} item(s)) to Owner!", entries.length), 'success');
                     setChefAddModalOpen(false);
                     loadData();
                   } catch (err: any) {
-                    showToast(err?.message || 'Failed to send stock-add request', 'error');
+                    showToast(err?.message || tr("Failed to send stock-add request"), 'error');
                   } finally {
                     setChefAddSubmitting(false);
                   }
@@ -4186,14 +4187,14 @@ export function InventoryView() {
             <div className="p-3 bg-stone-50 border border-stone-200 rounded-2xl">
               <div className="text-sm font-black text-stone-900">{giveKitchenTarget.name}</div>
               <div className="text-[11px] text-stone-500 mt-0.5">
-                {t('inv_unit_label', 'Unit')}: {giveKitchenTarget.baseUnit?.name || giveKitchenTarget.baseUnit?.symbol || 'unit'}
+                {t('inv_unit_label', 'Unit')}: {tr(giveKitchenTarget.baseUnit?.name) || tr(giveKitchenTarget.baseUnit?.symbol) || tr("unit")}
               </div>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                  {t('inv_give_kitchen_qty', 'Quantity Given')} ({giveKitchenTarget.baseUnit?.symbol || 'unit'}) *
+                  {t('inv_give_kitchen_qty', 'Quantity Given')} ({tr(giveKitchenTarget.baseUnit?.symbol) || tr("unit")}) *
                 </label>
                 <input
                   type="number"
@@ -4201,7 +4202,7 @@ export function InventoryView() {
                   min="0.01"
                   value={giveKitchenQty}
                   onChange={(e) => setGiveKitchenQty(e.target.value)}
-                  placeholder="e.g. 500"
+                  placeholder={tr("e.g. {0}", "500")}
                   className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-stone-900 focus:outline-none focus:border-emerald-600"
                 />
               </div>
@@ -4243,11 +4244,11 @@ export function InventoryView() {
                         userId: currentUser?.id,
                       }),
                     });
-                    showToast(`Recorded ${giveKitchenQty} ${giveKitchenTarget.baseUnit?.symbol || ''} given to Kitchen`, 'success');
+                    showToast(tr("Recorded {0} {1} given to Kitchen", giveKitchenQty, giveKitchenTarget.baseUnit?.symbol || ''), 'success');
                     setGiveKitchenTarget(null);
                     loadData();
                   } catch (err: any) {
-                    showToast(err?.message || 'Failed to log kitchen issue', 'error');
+                    showToast(err?.message || tr("Failed to log kitchen issue"), 'error');
                   } finally {
                     setGiveKitchenSubmitting(false);
                   }
@@ -4324,21 +4325,21 @@ export function InventoryView() {
                         <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-700">
                           #{idx + 1}
                         </span>
-                        <span className="text-xs font-black text-stone-900 truncate">{item.name}</span>
+                        <span className="text-xs font-black text-stone-900 truncate">{tr(item.name)}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-600">
-                          {item.category || 'General'}
+                          {tr(item.category) || tr("General")}
                         </span>
                       </div>
                       <div className="text-[11px] text-stone-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                        <span>Main: <b>{mainQty.toLocaleString()} {item.baseUnit?.symbol || ''}</b></span>
-                        <span>Kitchen: <b>{kitQty.toLocaleString()} {item.baseUnit?.symbol || ''}</b></span>
-                        <span>{t('inv_unit_cost', 'Unit Cost')}: <b>{cost.toLocaleString()} ETB/{item.baseUnit?.symbol || 'unit'}</b></span>
+                        <span>{tr("Main:")} <b>{mainQty.toLocaleString()} {tr(item.baseUnit?.symbol) || ''}</b></span>
+                        <span>{tr("Kitchen:")} <b>{kitQty.toLocaleString()} {tr(item.baseUnit?.symbol) || ''}</b></span>
+                        <span>{t('inv_unit_cost', 'Unit Cost')}: <b>{cost.toLocaleString()} {tr("ETB/")}{tr(item.baseUnit?.symbol) || tr("unit")}</b></span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="text-right">
                         <div className="text-xs sm:text-sm font-black text-emerald-700">
-                          {worth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                          {worth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {tr("ETB")}
                         </div>
                         <div className="text-[10px] text-stone-400 font-semibold">{t('inv_total_worth', 'Total Worth')}</div>
                       </div>
@@ -4350,7 +4351,7 @@ export function InventoryView() {
                             handleOpenEditStockItem(item);
                           }}
                           className="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 cursor-pointer"
-                          title="Edit stock item"
+                          title={tr("Edit stock item")}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -4391,7 +4392,7 @@ export function InventoryView() {
                     className="w-full text-left p-3.5 rounded-2xl border border-stone-200 bg-stone-50/70 hover:bg-amber-50/50 hover:border-amber-300 flex items-center justify-between gap-3 transition cursor-pointer"
                   >
                     <div>
-                      <div className="text-xs font-black text-stone-900">{cat}</div>
+                      <div className="text-xs font-black text-stone-900">{tr(cat)}</div>
                       <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap gap-2">
                         <span>{stats.count} {t('inv_items_unit', 'items')}</span>
                         <span>• {stats.countable} {t('inv_countable', 'Countable')}</span>
@@ -4400,7 +4401,7 @@ export function InventoryView() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-black text-emerald-700">
-                        {stats.worth.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                        {stats.worth.toLocaleString(undefined, { maximumFractionDigits: 0 })} {tr("ETB")}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 text-stone-400" />
                     </div>

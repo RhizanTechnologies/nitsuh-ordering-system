@@ -10,12 +10,15 @@ import { fetchApi, getSocket } from '@/lib/api';
 import { ShieldAlert, ArrowRight } from 'lucide-react';
 import { fetchServerRolePermissions, setLocalRolePermissions } from '@/lib/permissions';
 import { AppShellSkeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export default function ProtectedAppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  useTranslation(); // re-render when the language changes
   const router = useRouter();
   const pathname = usePathname();
   const { currentUser, login } = useAppStore();
@@ -123,18 +126,18 @@ export default function ProtectedAppLayout({
           <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 mb-4 shadow-lg shadow-rose-950/20">
             <ShieldAlert className="w-8 h-8" />
           </div>
-          <h2 className="text-lg font-extrabold text-stone-900 mb-2 font-heading">Station Access Restricted</h2>
+          <h2 className="text-lg font-extrabold text-stone-900 mb-2 font-heading">{tr("Station Access Restricted")}</h2>
           <p className="text-xs text-stone-600 leading-relaxed mb-4">
-            Your assigned role <span className="font-bold text-emerald-600">({currentUser.role})</span> does not have authorization to view <span className="font-mono bg-stone-100 px-2 py-0.5 rounded border border-stone-200 text-stone-900">{pathname}</span>.
+            {tr("Your assigned role")} <span className="font-bold text-emerald-600">({tr(currentUser.role)})</span> {tr("does not have authorization to view")} <span className="font-mono bg-stone-100 px-2 py-0.5 rounded border border-stone-200 text-stone-900">{pathname}</span>.
           </p>
           <div className="text-[11px] text-stone-500 mb-6 italic">
-            Redirecting to your assigned terminal station in a moment...
+            {tr("Redirecting to your assigned terminal station in a moment...")}
           </div>
           <button
             onClick={() => router.replace(fallbackRoute)}
             className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold rounded-2xl text-xs transition shadow-xs cursor-pointer"
           >
-            <span>Return to Your Station ({fallbackRoute})</span>
+            <span>{tr("Return to Your Station (")}{fallbackRoute})</span>
             <ArrowRight className="w-4 h-4 text-white" />
           </button>
         </div>

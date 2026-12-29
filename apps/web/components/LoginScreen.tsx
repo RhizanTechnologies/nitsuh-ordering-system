@@ -8,6 +8,7 @@ import { fetchApi } from '@/lib/api';
 import { NitsuhLogo } from '@/components/NitsuhLogo';
 import { Lock, KeyRound, ArrowRight, UserCircle, Check, HelpCircle, Sparkles, X, ShieldAlert, ChevronDown, Loader2, Globe } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { tr } from '@/lib/tr';
 
 export function LoginScreen() {
   const router = useRouter();
@@ -91,7 +92,7 @@ export function LoginScreen() {
       })
       .catch((err) => {
         console.error('Failed to load staff list:', err);
-        setStaffError(err?.message || 'Could not load staff profiles');
+        setStaffError(err?.message || tr("Could not load staff profiles"));
       })
       .finally(() => {
         setStaffLoading(false);
@@ -108,7 +109,7 @@ export function LoginScreen() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('disabled') === 'true') {
         logout();
-        setError('Your account has been disabled by the Owner. Your session has ended.');
+        setError(tr("Your account has been disabled by the Owner. Your session has ended."));
         window.history.replaceState({}, '', '/login');
         if (active) {
           setCheckingSession(false);
@@ -160,23 +161,23 @@ export function LoginScreen() {
   const getRoleBadge = (role: string) => {
     switch (role) {
       case 'OWNER':
-        return { label: 'Owner / Executive', color: 'bg-rose-50 text-rose-700 border-rose-200' };
+        return { label: tr("Owner / Executive"), color: 'bg-rose-50 text-rose-700 border-rose-200' };
       case 'MANAGER':
-        return { label: 'General Manager', color: 'bg-purple-50 text-purple-700 border-purple-200' };
+        return { label: tr("General Manager"), color: 'bg-purple-50 text-purple-700 border-purple-200' };
       case 'CASHIER':
-        return { label: 'Cashier / POS', color: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+        return { label: tr("Cashier / POS"), color: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
       case 'WAITER':
-        return { label: 'Service Waiter', color: 'bg-blue-50 text-blue-700 border-blue-200' };
+        return { label: tr("Service Waiter"), color: 'bg-blue-50 text-blue-700 border-blue-200' };
       case 'KITCHEN_STAFF':
-        return { label: 'Kitchen Cook', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+        return { label: tr("Kitchen Cook"), color: 'bg-amber-50 text-amber-800 border-amber-200' };
       case 'BARISTA':
-        return { label: 'Barista', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+        return { label: tr("Barista"), color: 'bg-amber-50 text-amber-800 border-amber-200' };
       case 'HEAD_CHEF':
-        return { label: 'Head Chef', color: 'bg-orange-50 text-orange-800 border-orange-200' };
+        return { label: tr("Head Chef"), color: 'bg-orange-50 text-orange-800 border-orange-200' };
       case 'MAIN_STOREKEEPER':
-        return { label: 'Main Storekeeper', color: 'bg-cyan-50 text-cyan-800 border-cyan-200' };
+        return { label: tr("Main Storekeeper"), color: 'bg-cyan-50 text-cyan-800 border-cyan-200' };
       case 'KITCHEN_STOREKEEPER':
-        return { label: 'Kitchen Storekeeper', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+        return { label: tr("Kitchen Storekeeper"), color: 'bg-amber-50 text-amber-800 border-amber-200' };
       default:
         return { label: role, color: 'bg-stone-50 text-stone-700 border-stone-200' };
     }
@@ -184,7 +185,7 @@ export function LoginScreen() {
 
   const handleNumberClick = (digit: string) => {
     if (!selectedStaffId) {
-      setError('Please select your name from the dropdown first');
+      setError(tr("Please select your name from the dropdown first"));
       return;
     }
     if (pin.length < 6) {
@@ -244,7 +245,7 @@ export function LoginScreen() {
     if (!finalPin) return;
 
     if (!selectedStaffId) {
-      setError('Please select your name from the dropdown first');
+      setError(tr("Please select your name from the dropdown first"));
       return;
     }
 
@@ -265,7 +266,7 @@ export function LoginScreen() {
       const targetRoute = getDefaultRouteForRole(res.user.role);
       router.replace(targetRoute);
     } catch (err: any) {
-      setError(err.message || 'Incorrect PIN for selected employee');
+      setError(err.message || tr("Incorrect PIN for selected employee"));
       setPin('');
     } finally {
       setLoading(false);
@@ -287,7 +288,7 @@ export function LoginScreen() {
       const targetRoute = getDefaultRouteForRole(res.user.role);
       router.replace(targetRoute);
     } catch (err: any) {
-      setError(err.message || 'Invalid Employee Code, Email or Password');
+      setError(err.message || tr("Invalid Employee Code, Email or Password"));
     } finally {
       setLoading(false);
     }
@@ -305,7 +306,7 @@ export function LoginScreen() {
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotTargetStaffId && !forgotCustomCode.trim()) {
-      setForgotError('Please select your staff profile or enter your employee code');
+      setForgotError(tr("Please select your staff profile or enter your employee code"));
       return;
     }
 
@@ -323,10 +324,10 @@ export function LoginScreen() {
       });
 
       setForgotSuccess(
-        res.message || 'Reset request logged! Please notify your Shift Manager or Owner.'
+        tr(res.message) || tr("Reset request logged! Please notify your Shift Manager or Owner.")
       );
     } catch (err: any) {
-      setForgotError(err.message || 'Could not submit reset request. Please contact your manager directly.');
+      setForgotError(err.message || tr("Could not submit reset request. Please contact your manager directly."));
     } finally {
       setForgotSubmitting(false);
     }
@@ -337,7 +338,7 @@ export function LoginScreen() {
       <div className="min-h-screen bg-[#F8F9FA] text-stone-900 flex flex-col items-center justify-center p-4">
         <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mb-3" />
         <p className="text-xs font-semibold text-stone-600 tracking-wider font-heading">
-          Checking active session...
+          {tr("Checking active session...")}
         </p>
       </div>
     );
@@ -350,10 +351,10 @@ export function LoginScreen() {
         type="button"
         onClick={toggleLanguage}
         className="absolute top-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-200 rounded-full text-xs font-black text-stone-800 transition shadow-xs cursor-pointer active:scale-95"
-        title={lang === 'en' ? 'ወደ አማርኛ ቀይር (Switch to Amharic)' : 'Switch to English'}
+        title={lang === 'en' ? 'ወደ አማርኛ ቀይር (Switch to Amharic)' : tr("Switch to English")}
       >
         <Globe className="w-3.5 h-3.5 text-emerald-700" />
-        <span>{lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}</span>
+        <span>{lang === 'en' ? '🇪🇹 አማ' : tr("🇬🇧 EN")}</span>
       </button>
 
       {/* Subtle ambient lighting accent */}
@@ -440,7 +441,7 @@ export function LoginScreen() {
                 ) : (
                   <div className="flex items-center gap-2 text-stone-500 text-xs font-semibold py-0.5">
                     <UserCircle className="w-5 h-5 text-stone-400 flex-shrink-0" />
-                    <span>{staffLoading ? 'Loading staff profiles...' : 'Choose your profile / name...'}</span>
+                    <span>{staffLoading ? tr("Loading staff profiles...") : tr("Choose your profile / name...")}</span>
                   </div>
                 )}
                 <ChevronDown className={`w-4 h-4 text-stone-400 transition-transform duration-200 flex-shrink-0 ${isDropdownOpen ? 'rotate-180' : ''}`} />
@@ -451,7 +452,7 @@ export function LoginScreen() {
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden py-1.5 animate-in fade-in zoom-in-95 duration-150 max-h-56 overflow-y-auto no-scrollbar">
                   {visibleStaffList.length === 0 ? (
                     <div className="px-4 py-4 text-xs text-stone-500 text-center flex flex-col items-center gap-2">
-                      <span>{staffLoading ? 'Loading staff profiles...' : staffError ? staffError : 'No staff profiles found'}</span>
+                      <span>{staffLoading ? tr("Loading staff profiles...") : staffError ? staffError : tr("No staff profiles found")}</span>
                       {!staffLoading && (
                         <button
                           type="button"
@@ -461,7 +462,7 @@ export function LoginScreen() {
                           }}
                           className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-[11px] transition cursor-pointer"
                         >
-                          Retry
+                          {tr("Retry")}
                         </button>
                       )}
                     </div>
@@ -517,7 +518,7 @@ export function LoginScreen() {
             {/* Step 2: PIN Dots Display */}
             <div className="text-center pt-0.5">
               <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                {selectedStaff ? `2. Enter PIN for ${selectedStaff.name.split(' ')[0]}` : '2. Enter 4-Digit PIN'}
+                {selectedStaff ? tr("2. Enter PIN for {0}", selectedStaff.name.split(' ')[0]) : tr("2. Enter 4-Digit PIN")}
               </div>
               <div className="flex items-center justify-center gap-3 mt-2">
                 {[0, 1, 2, 3].map((idx) => (
@@ -554,7 +555,7 @@ export function LoginScreen() {
                 onClick={handleClear}
                 className="w-18 sm:w-20 h-12 sm:h-13 rounded-2xl bg-stone-100/70 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 active:scale-95 text-xs font-black text-stone-500 border border-stone-200/80 transition cursor-pointer select-none flex items-center justify-center"
               >
-                CLEAR
+                {tr("CLEAR")}
               </button>
               <button
                 onClick={() => handleNumberClick('0')}
@@ -579,7 +580,7 @@ export function LoginScreen() {
                 className="text-[11px] font-bold text-stone-500 hover:text-emerald-700 transition flex items-center justify-center gap-1.5 mx-auto cursor-pointer py-1"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Forgot PIN? Request Reset from Manager</span>
+                <span>{tr("Forgot PIN? Request Reset from Manager")}</span>
               </button>
             </div>
           </div>
@@ -588,11 +589,11 @@ export function LoginScreen() {
           <form onSubmit={handleEmailSubmit} className="p-6 space-y-4">
             <div>
               <label className="block text-xs font-bold text-stone-600 uppercase mb-1.5">
-                Manager / Owner Username, Code or Email
+                {tr("Manager / Owner Username, Code or Email")}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Adam, John, or EMP-002"
+                placeholder={tr("e.g. Adam, John, or EMP-002")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -602,7 +603,7 @@ export function LoginScreen() {
 
             <div>
               <label className="block text-xs font-bold text-stone-600 uppercase mb-1.5">
-                Password
+                {tr("Password")}
               </label>
               <input
                 type="password"
@@ -625,7 +626,7 @@ export function LoginScreen() {
               disabled={loading}
               className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-2xl shadow-md shadow-emerald-600/25 transition cursor-pointer active:scale-98"
             >
-              {loading ? 'Verifying...' : 'Sign In'}
+              {loading ? tr("Verifying...") : tr("Sign In")}
             </button>
 
             <div className="pt-1 text-center">
@@ -635,7 +636,7 @@ export function LoginScreen() {
                 className="text-[11px] font-bold text-stone-500 hover:text-emerald-700 transition inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Forgot password? Request reset</span>
+                <span>{tr("Forgot password? Request reset")}</span>
               </button>
             </div>
           </form>
@@ -652,9 +653,9 @@ export function LoginScreen() {
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-stone-900">Credential Reset Request</h3>
+                  <h3 className="text-base font-black text-stone-900">{tr("Credential Reset Request")}</h3>
                   <p className="text-[11px] text-stone-500">
-                    Request new PIN or temporary password from Manager
+                    {tr("Request new PIN or temporary password from Manager")}
                   </p>
                 </div>
               </div>
@@ -668,7 +669,7 @@ export function LoginScreen() {
 
             {/* Explanatory banner */}
             <div className="mt-3 p-3 bg-emerald-50/60 border border-emerald-200/70 text-emerald-900 rounded-2xl text-[11px] leading-relaxed">
-              💡 <strong>Manager / Owner Assistance:</strong> When you submit this request, your Shift Manager or Owner can log into <strong>Staff Management</strong> to immediately generate and provide your new PIN or password.
+              💡 <strong>{tr("Manager / Owner Assistance:")}</strong> {tr("When you submit this request, your Shift Manager or Owner can log into")} <strong>{tr("Staff Management")}</strong> {tr("to immediately generate and provide your new PIN or password.")}
             </div>
 
             {forgotError && (
@@ -686,28 +687,28 @@ export function LoginScreen() {
                   {forgotSuccess}
                 </div>
                 <p className="text-[11px] text-stone-600">
-                  Please inform your Shift Manager or Owner. They will generate your new credentials in their admin console.
+                  {tr("Please inform your Shift Manager or Owner. They will generate your new credentials in their admin console.")}
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsForgotModalOpen(false)}
                   className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition cursor-pointer"
                 >
-                  Done
+                  {tr("Done")}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleForgotSubmit} className="space-y-3.5 mt-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Select Your Staff Profile
+                    {tr("Select Your Staff Profile")}
                   </label>
                   <select
                     value={forgotTargetStaffId}
                     onChange={(e) => setForgotTargetStaffId(e.target.value)}
                     className="w-full bg-stone-50 border border-stone-300 rounded-2xl px-3 py-2.5 text-xs font-bold text-stone-900 focus:outline-none focus:border-emerald-500 cursor-pointer"
                   >
-                    <option value="">-- Choose Profile from List --</option>
+                    <option value="">{tr("-- Choose Profile from List --")}</option>
                     {staffList.map((s) => (
                       <option key={s.id} value={s.id}>
                         {cleanStaffName(s.name)} ({formatRoleName(s.role)}) [{s.employeeCode || 'STAFF'}]
@@ -719,11 +720,11 @@ export function LoginScreen() {
                 {!forgotTargetStaffId && (
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Or Enter Employee Code / Name
+                      {tr("Or Enter Employee Code / Name")}
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. EMP-003 or your full name"
+                      placeholder={tr("e.g. EMP-003 or your full name")}
                       value={forgotCustomCode}
                       onChange={(e) => setForgotCustomCode(e.target.value)}
                       className="w-full bg-stone-50 border border-stone-300 rounded-2xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-500"
@@ -733,11 +734,11 @@ export function LoginScreen() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Optional Note for Manager
+                    {tr("Optional Note for Manager")}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Forgot PIN after shift change"
+                    placeholder={tr("e.g. Forgot PIN after shift change")}
                     value={forgotNote}
                     onChange={(e) => setForgotNote(e.target.value)}
                     className="w-full bg-stone-50 border border-stone-300 rounded-2xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-500"
@@ -750,14 +751,14 @@ export function LoginScreen() {
                     onClick={() => setIsForgotModalOpen(false)}
                     className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-2xl text-xs font-bold cursor-pointer"
                   >
-                    Cancel
+                    {tr("Cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={forgotSubmitting}
                     className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-2xl shadow-md cursor-pointer disabled:opacity-50"
                   >
-                    {forgotSubmitting ? 'Submitting...' : 'Submit Request to Manager'}
+                    {forgotSubmitting ? tr("Submitting...") : tr("Submit Request to Manager")}
                   </button>
                 </div>
               </form>
