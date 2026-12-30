@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
 import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw, Calendar, History, Search, Coffee, Play, ShoppingBag, Armchair } from 'lucide-react';
@@ -57,6 +58,7 @@ const getKitchenStage = (order: any): 'NEW' | 'PREPARING' | 'READY' => {
 };
 
 export function KitchenDisplayView() {
+  const router = useRouter();
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
   const [viewMode, setViewModeState] = useState<'LIVE' | 'HISTORY'>('LIVE');
@@ -96,39 +98,14 @@ export function KitchenDisplayView() {
   const [historyPage, setHistoryPage] = useState(1);
   const HISTORY_PAGE_SIZE = 12;
   const [mobileTab, setMobileTab] = useState<'NEW' | 'PREPARING' | 'READY'>('NEW');
-  const [toastError, setToastError] = useState<string | null>(null);
-  const [toastSuccess, setToastSuccess] = useState<string | null>(null);
-  const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
-  const [beuModalOpen, setBeuModalOpen] = useState(false);
   const [cookingWasteTarget, setCookingWasteTarget] = useState<{ order: any; items: any[] } | null>(null);
   const [dishWasteItemId, setDishWasteItemId] = useState('');
   const [dishWasteQty, setDishWasteQty] = useState('1');
   const [dishWasteReason, setDishWasteReason] = useState('Overcooked');
   const [dishWasteSubmitting, setDishWasteSubmitting] = useState(false);
-  const [beuMenuItems, setBeuMenuItems] = useState<any[]>([]);
-  const [beuMenuLoading, setBeuMenuLoading] = useState(false);
-  const [beuCart, setBeuCart] = useState<Record<string, number>>({});
-  const [beuCustomer, setBeuCustomer] = useState('');
-  const [beuRef, setBeuRef] = useState('');
-  const [beuNotes, setBeuNotes] = useState('');
-  const [beuSearch, setBeuSearch] = useState('');
-  const [beuSubmitting, setBeuSubmitting] = useState(false);
-
-  const openBeuModal = async () => {
-    setBeuCart({});
-    setBeuCustomer('');
-    setBeuRef('');
-    setBeuNotes('');
-    setBeuSearch('');
-    setBeuModalOpen(true);
-    if (beuMenuItems.length === 0) {
-      setBeuMenuLoading(true);
-      fetchApi('/menu/items')
-        .then((items) => setBeuMenuItems(Array.isArray(items) ? items : []))
-        .catch(() => {})
-        .finally(() => setBeuMenuLoading(false));
-    }
-  };
+  const [toastError, setToastError] = useState<string | null>(null);
+  const [toastSuccess, setToastSuccess] = useState<string | null>(null);
+  const [undoToast, setUndoToast] = useState<{ orderId: string; prevStatus: string; orderNumber: string } | null>(null);
   const [completedItemIds, setCompletedItemIds] = useState<Record<string, boolean>>({});
   const [loadingOrderIds, setLoadingOrderIds] = useState<Record<string, boolean>>({});
   const [audioPrompt, setAudioPrompt] = useState(false);
@@ -656,7 +633,7 @@ export function KitchenDisplayView() {
           {/* beU Delivery Direct Order (Skips Cashier -> Straight to Kitchen & Owner) */}
           <button
             type="button"
-            onClick={openBeuModal}
+            onClick={() => router.push('/kds/beu')}
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
             title={tr("Record beU Delivery order directly to Kitchen (skips Cashier)")}
           >
@@ -1164,153 +1141,6 @@ export function KitchenDisplayView() {
               >
                 {dishWasteSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{dishWasteSubmitting ? t('kds_removing', 'Removing...') : t('kds_remove_reduce_stock', 'Remove & Reduce Stock')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {beuModalOpen && (
-        <div className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-stone-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 flex-shrink-0">
-              <div>
-                <h3 className="text-base font-black text-stone-900">{t('kds_beu_title', 'Record beU Delivery Order')}</h3>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  {t('kds_beu_desc', 'Goes directly to Kitchen & Owner report (skips Cashier)')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBeuModalOpen(false)}
-                className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-shrink-0">
-              <input
-                type="text"
-                value={beuCustomer}
-                onChange={(e) => setBeuCustomer(e.target.value)}
-                placeholder={t('kds_beu_customer_ph', 'Customer / Rider name (optional)')}
-                className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
-              />
-              <input
-                type="text"
-                value={beuRef}
-                onChange={(e) => setBeuRef(e.target.value)}
-                placeholder={t('kds_beu_ref_ph', 'beU Order Ref # (optional)')}
-                className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
-              />
-            </div>
-
-            <div className="relative flex-shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-              <input
-                type="text"
-                value={beuSearch}
-                onChange={(e) => setBeuSearch(e.target.value)}
-                placeholder={t('kds_search_menu_ph', 'Search menu items...')}
-                className="w-full bg-stone-50 border border-stone-300 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
-              />
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar min-h-0">
-              {beuMenuLoading ? (
-                <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-500">
-                  <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-                  <span>{t('kds_loading_menu', 'Loading menu items...')}</span>
-                </div>
-              ) : beuMenuItems.length === 0 ? (
-                <div className="py-10 text-center text-xs text-stone-500">
-                  {t('kds_no_menu_items', 'No menu items found.')}
-                </div>
-              ) : (
-                beuMenuItems
-                .filter((m) => !beuSearch.trim() || m.name.toLowerCase().includes(beuSearch.toLowerCase()))
-                .map((m) => {
-                  const qty = beuCart[m.id] || 0;
-                  return (
-                    <div key={m.id} className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-stone-900 truncate">{tr(m.name)}</div>
-                        <div className="text-[10px] text-emerald-700 font-bold">{Number(m.price).toFixed(2)} {tr("ETB")}</div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setBeuCart((prev) => ({ ...prev, [m.id]: Math.max(0, (prev[m.id] || 0) - 1) }))
-                          }
-                          className="w-7 h-7 rounded-lg bg-white border border-stone-300 font-black text-stone-800 cursor-pointer"
-                        >
-                          -
-                        </button>
-                        <span className="w-6 text-center font-black tabular-nums">{qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => setBeuCart((prev) => ({ ...prev, [m.id]: (prev[m.id] || 0) + 1 }))}
-                          className="w-7 h-7 rounded-lg bg-emerald-600 text-white font-black cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <input
-              type="text"
-              value={beuNotes}
-              onChange={(e) => setBeuNotes(e.target.value)}
-              placeholder={tr("Kitchen notes (optional)...")}
-              className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600 flex-shrink-0"
-            />
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 flex-shrink-0">
-              <button
-                type="button"
-                disabled={beuSubmitting}
-                onClick={() => setBeuModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
-              >
-                {tr("Cancel")}
-              </button>
-              <button
-                type="button"
-                disabled={beuSubmitting || Object.values(beuCart).every((q) => q <= 0)}
-                onClick={async () => {
-                  const items = Object.entries(beuCart)
-                    .filter(([_, q]) => q > 0)
-                    .map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
-                  if (items.length === 0) return;
-                  setBeuSubmitting(true);
-                  try {
-                    await fetchApi('/orders/beu', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        userId: currentUser?.id,
-                        customerName: beuCustomer.trim() || 'beU Delivery',
-                        externalRef: beuRef.trim() || undefined,
-                        notes: beuNotes.trim() || undefined,
-                        items,
-                      }),
-                    });
-                    setBeuModalOpen(false);
-                    loadActiveOrders(true);
-                  } catch (err: any) {
-                    setToastError(err?.message || tr("Failed to record beU order"));
-                  } finally {
-                    setBeuSubmitting(false);
-                  }
-                }}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-40"
-              >
-                {beuSubmitting ? t('waiter_sending', 'Sending...') : t('kds_beu_send', 'Send beU Order to Kitchen')}
               </button>
             </div>
           </div>

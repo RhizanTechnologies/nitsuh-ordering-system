@@ -1283,4 +1283,11 @@ export const AMHARIC: Record<string, string> = {
   "Set up this resell item first.": "መጀመሪያ ይህን እቃ ያዘጋጁ።",
   "Resell item counted": "የሚሸጥ እቃ ተቆጥሯል",
   "Resell item delivery": "የሚሸጥ እቃ ገብቷል",
+  "Tap a product to add it.": "ለመጨመር ምርቱን ይንኩ።",
+  "Back to kitchen": "ወደ ወጥ ቤት ተመለስ",
+  "The menu could not be loaded.": "ሜኑውን መጫን አልተቻለም።",
+  "Try again": "እንደገና ሞክር",
+  "Review order": "ትዕዛዙን ይመልከቱ",
+  "This order": "ይህ ትዕዛዝ",
+  "Subtotal": "ንዑስ ድምር",
 };
