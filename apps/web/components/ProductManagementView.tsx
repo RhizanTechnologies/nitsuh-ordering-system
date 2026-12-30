@@ -34,6 +34,7 @@ import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 import { tr } from '@/lib/tr';
+import { imageFromLink } from '@/lib/imageFromLink';
 
 export function ProductManagementView() {
   const { t, lang } = useTranslation();
@@ -77,6 +78,8 @@ export function ProductManagementView() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageSizeInfo, setImageSizeInfo] = useState<string | null>(null);
   const [showUrlFallback, setShowUrlFallback] = useState(false);
+  const [photoLink, setPhotoLink] = useState('');
+  const photoLinkRequest = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -168,6 +171,9 @@ export function ProductManagementView() {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (ctx) {
+          // JPEG has no transparency; without this, transparent areas turn black
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
           const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
           const optimizedSizeKb = Math.round((dataUrl.length * 3) / 4 / 1024);
@@ -176,9 +182,36 @@ export function ProductManagementView() {
         }
         setUploadingImage(false);
       };
+      img.onerror = () => {
+        setUploadingImage(false);
+        showToast(tr("Failed to load image file. Please try another."), 'error');
+      };
       img.src = e.target?.result as string;
     };
     reader.readAsDataURL(file);
+  };
+
+  const loadPhotoLink = async (link: string) => {
+    if (!link.trim()) return;
+    // The form may be closed or opened for another product before the photo arrives
+    const request = ++photoLinkRequest.current;
+    setUploadingImage(true);
+    try {
+      const file = await imageFromLink(link);
+      if (request !== photoLinkRequest.current) return;
+      processAndSetImage(file);
+      setPhotoLink('');
+    } catch (err: any) {
+      if (request !== photoLinkRequest.current) return;
+      setUploadingImage(false);
+      showToast(err.message, 'error');
+    }
+  };
+
+  const resetPhotoLink = () => {
+    photoLinkRequest.current++;
+    setPhotoLink('');
+    setUploadingImage(false);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -446,6 +479,7 @@ export function ProductManagementView() {
     setFormIsDirect(false);
     setFormImageUrl('');
     setImageSizeInfo(null);
+    resetPhotoLink();
     setShowUrlFallback(false);
     setProductModalOpen(true);
   };
@@ -461,6 +495,7 @@ export function ProductManagementView() {
     setFormIsDirect(Boolean(item.isDirectSale));
     setFormImageUrl(item.imageUrl || '');
     setImageSizeInfo(null);
+    resetPhotoLink();
     setShowUrlFallback(false);
     setProductModalOpen(true);
   };
@@ -1556,13 +1591,40 @@ export function ProductManagementView() {
                     <label className="block text-[10px] font-bold text-stone-600 uppercase mb-1">
                       {tr("Web Image URL (Optional Fallback)")}
                     </label>
+                    <div className="flex items-center gap-2">
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       placeholder="https://images.unsplash.com/..."
-                      value={formImageUrl}
-                      onChange={(e) => setFormImageUrl(e.target.value)}
-                      className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-medium text-stone-900 placeholder-stone-400 focus:outline-none"
+                      value={photoLink}
+                      disabled={uploadingImage}
+                      onChange={(e) => setPhotoLink(e.target.value)}
+                      onPaste={(e) => {
+                        const file = e.clipboardData.files?.[0];
+                        const link = e.clipboardData.getData('text');
+                        if (!file && !link.trim()) return;
+                        e.preventDefault();
+                        if (file) return processAndSetImage(file);
+                        setPhotoLink(link.trim());
+                        loadPhotoLink(link);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault();
+                        loadPhotoLink(photoLink);
+                      }}
+                      className="flex-1 min-w-0 bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2 text-xs font-medium text-stone-900 placeholder-stone-400 focus:outline-none"
                     />
+                    <button
+                      type="button"
+                      disabled={uploadingImage || !photoLink.trim()}
+                      onClick={() => loadPhotoLink(photoLink)}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition disabled:opacity-40 cursor-pointer flex items-center gap-1.5"
+                    >
+                      {uploadingImage && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                      {t('avatar_apply', 'Apply')}
+                    </button>
+                    </div>
                   </div>
                 )}
 
@@ -1586,7 +1648,7 @@ export function ProductManagementView() {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingProduct}
+                  disabled={savingProduct || uploadingImage}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition disabled:opacity-50 cursor-pointer active:scale-95"
                 >
                   {savingProduct ? tr("Saving...") : isEditing ? tr("Update Product") : tr("Add Product")}

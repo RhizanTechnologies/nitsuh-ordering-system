@@ -17,9 +17,13 @@ const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
 const access_guard_1 = require("../auth/access.guard");
 const menu_service_1 = require("./menu.service");
+const image_link_1 = require("./image-link");
 let MenuController = class MenuController {
     constructor(menuService) {
         this.menuService = menuService;
+    }
+    async imageFromLink(body) {
+        return { dataUrl: await (0, image_link_1.fetchImageFromLink)(body?.link) };
     }
     async getCategories() {
         return this.menuService.getCategories();
@@ -75,6 +79,14 @@ let MenuController = class MenuController {
     }
 };
 exports.MenuController = MenuController;
+__decorate([
+    (0, access_guard_1.RequirePage)('products', 'staff'),
+    (0, common_1.Post)('image-from-link'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], MenuController.prototype, "imageFromLink", null);
 __decorate([
     (0, common_1.Get)('categories'),
     __metadata("design:type", Function),

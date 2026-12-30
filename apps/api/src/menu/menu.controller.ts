@@ -2,11 +2,18 @@ import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards } f
 import { AuthGuard } from '@nestjs/passport';
 import { AccessGuard, RequirePage } from '../auth/access.guard';
 import { MenuService } from './menu.service';
+import { fetchImageFromLink } from './image-link';
 
 @UseGuards(AuthGuard('jwt'), AccessGuard)
 @Controller('menu')
 export class MenuController {
   constructor(private menuService: MenuService) {}
+
+  @RequirePage('products', 'staff')
+  @Post('image-from-link')
+  async imageFromLink(@Body() body: { link: string }) {
+    return { dataUrl: await fetchImageFromLink(body?.link) };
+  }
 
   @Get('categories')
   async getCategories() {

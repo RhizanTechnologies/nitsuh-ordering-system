@@ -1238,4 +1238,7 @@ export const AMHARIC: Record<string, string> = {
   "MOBILE_PAY": "ቴሌብር",
   "BANK_TRANSFER": "ንግድ ባንክ (CBE)",
   "Walk-in Guest": "እንግዳ",
+  "No photo was found at this link. Open the photo itself, copy its image address, and paste that.": "በዚህ አድራሻ ፎቶ አልተገኘም። ፎቶውን ራሱን ከፍተው የምስሉን አድራሻ ቀድተው ይለጥፉ።",
+  "This link could not be opened. Check it, or download the photo and upload it.": "ይህ አድራሻ ሊከፈት አልቻለም። አድራሻውን ያረጋግጡ ወይም ፎቶውን አውርደው ይጫኑ።",
+  "This photo is too large. Download it and upload it instead.": "ይህ ፎቶ በጣም ትልቅ ነው። አውርደው ይጫኑት።",
 };

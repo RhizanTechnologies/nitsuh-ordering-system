@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { tr } from '@/lib/tr';
+import { imageFromLink } from '@/lib/imageFromLink';
 
 export const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150', // Female Exec
@@ -148,13 +149,17 @@ export function StaffAvatarUploader({
     }
   };
 
-  const handleApplyUrl = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
-    onChange(trimmed);
-    setUrlInput('');
-    setCustomSizeInfo(null);
+  const applyLink = async (link: string) => {
+    if (!link.trim()) return;
+    setProcessing(true);
+    setUploadError(null);
+    try {
+      processImageFile(await imageFromLink(link));
+      setUrlInput('');
+    } catch (err: any) {
+      setProcessing(false);
+      setUploadError(err.message);
+    }
   };
 
   const handleResetToPreset = () => {
@@ -405,24 +410,45 @@ export function StaffAvatarUploader({
 
       {/* TAB CONTENT: Direct URL */}
       {activeTab === 'url' && (
-        <form onSubmit={handleApplyUrl} className="space-y-2">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
+              disabled={processing}
               placeholder="https://example.com/staff-photo.jpg"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
+              onPaste={(e) => {
+                const link = e.clipboardData.getData('text').trim();
+                if (!link) return;
+                e.preventDefault();
+                setUrlInput(link);
+                applyLink(link);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                applyLink(urlInput);
+              }}
               className="flex-1 bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"
             />
             <button
-              type="submit"
-              disabled={!urlInput.trim()}
+              type="button"
+              disabled={processing || !urlInput.trim()}
+              onClick={() => applyLink(urlInput)}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition disabled:opacity-40 cursor-pointer"
             >
               {t('avatar_apply', 'Apply')}
             </button>
           </div>
-        </form>
+          {uploadError && (
+            <div className="flex items-center gap-1.5 text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{uploadError}</span>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
