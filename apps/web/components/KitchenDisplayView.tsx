@@ -6,6 +6,7 @@ import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
 import { ChefHat, Flame, CheckCircle, Clock, Utensils, AlertTriangle, X, Volume2, Undo2, Check, Loader2, RefreshCw, Calendar, History, Search, Coffee, Play, ShoppingBag, Armchair } from 'lucide-react';
 import { playKitchenChime, playReadyChime } from '@/lib/audio';
+import { KitchenOrderAlert } from '@/components/KitchenOrderAlert';
 import { calculatePrepTime } from '@/lib/timer-utils';
 import { Button, Badge, KdsBoardSkeleton, TopRefreshBar } from '@/components/ui';
 import { useTranslation } from '@/lib/i18n';
@@ -173,16 +174,20 @@ export function KitchenDisplayView() {
     const autoRefreshInterval = setInterval(() => {
       if (viewModeRef.current === 'HISTORY') {
         loadHistoryOrders(true);
-      } else {
-        loadActiveOrders(true);
       }
+      loadActiveOrders(true); // also while looking at history, so a new order still rings
     }, 20 * 1000);
+
+    // A new-order notification arrives sooner than the next refresh
+    const handleNotification = (e: Event) => {
+      if ((e as CustomEvent).detail?.type === 'ORDER_CREATED') loadActiveOrders(true);
+    };
+    window.addEventListener('nitsuh_inapp_notification', handleNotification);
 
     const socket = getSocket();
 
     const handleOrderConfirmed = (newOrder: any) => {
       if (!(newOrder?.items || []).some(isKitchenItem)) return;
-      playKitchenChime();
       setOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
     };
 
@@ -214,6 +219,7 @@ export function KitchenDisplayView() {
     return () => {
       clearInterval(timerInterval);
       clearInterval(autoRefreshInterval);
+      window.removeEventListener('nitsuh_inapp_notification', handleNotification);
       socket.off('order:confirmed', handleOrderConfirmed);
       socket.off('kitchen:order_status', handleKitchenStatus);
       socket.off('kitchen:order_ready', handleKitchenReady);
@@ -659,6 +665,8 @@ export function KitchenDisplayView() {
           </button>
         </div>
       </div>
+
+      <KitchenOrderAlert orders={orders} waiting={newOrders} loaded={lastRefreshed !== null} />
 
       <TopRefreshBar active={isRefreshing && !initialLoading} />
 

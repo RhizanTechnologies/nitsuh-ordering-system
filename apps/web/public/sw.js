@@ -139,11 +139,15 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  // A new kitchen order shakes the phone longer and stays on the screen until someone touches it
+  const isKitchenOrder = data.type === 'ORDER_CREATED' && data.url === '/kds';
+
   const buildOptions = (tr) => ({
     body: tr(data.body),
     icon: '/icons/icon-192x192.png',
     badge: '/icons/icon-192x192.png',
-    vibrate: [150, 80, 150],
+    vibrate: isKitchenOrder ? [600, 200, 600, 200, 600, 200, 600] : [150, 80, 150],
+    requireInteraction: isKitchenOrder,
     tag: data.tag || 'nitsuh-alert',
     renotify: true, // ring again when an alert replaces an older one
     silent: false,

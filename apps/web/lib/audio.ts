@@ -8,6 +8,7 @@ const MAX_LATE_MS = 1500; // a sound held back by the browser is dropped rather 
 
 let context: AudioContext | null = null;
 let lastPlayedAt = 0;
+let alarmUntil = 0;
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -93,6 +94,50 @@ export function playSlipChime() {
 }
 
 export const playKitchenChime = playSlipChime;
+
+const ALARM_SECONDS = 2.6;
+
+/**
+ * New kitchen order: a hard, high two-tone ring at full volume for about 2.6 seconds.
+ * The pitch is where small tablet speakers are loudest and where it stands out over fans and frying.
+ */
+export function playKitchenAlarm() {
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
+    const requestedAt = Date.now();
+
+    const ring = () => {
+      const at = Date.now();
+      if (at - requestedAt > MAX_LATE_MS || at < alarmUntil) return;
+      alarmUntil = at + ALARM_SECONDS * 1000;
+      lastPlayedAt = alarmUntil; // quieter sounds wait until the alarm is over
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const from = ctx.currentTime;
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0, from);
+      // Three rings of eight quick notes, with a short pause between them
+      for (let burst = 0; burst < 3; burst++) {
+        const start = from + burst * 0.9;
+        for (let note = 0; note < 8; note++) {
+          osc.frequency.setValueAtTime(note % 2 ? 2637 : 2093, start + note * 0.08);
+        }
+        gain.gain.setValueAtTime(0.9, start);
+        gain.gain.setValueAtTime(0.9, start + 0.62);
+        gain.gain.linearRampToValueAtTime(0, start + 0.66);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(from);
+      osc.stop(from + ALARM_SECONDS);
+    };
+
+    if (ctx.state === 'running') ring();
+    else ctx.resume().then(ring).catch(() => {});
+  } catch (e) {}
+}
 
 /** Order ready: four quick rising notes. */
 export function playReadyChime() {

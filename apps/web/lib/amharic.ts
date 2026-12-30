@@ -867,6 +867,7 @@ export const AMHARIC: Record<string, string> = {
   "Failed to update and confirm order": "ትዕዛዙን ማስተካከል እና ማረጋገጥ አልተቻለም",
   "Your role does not run this station.": "የስራ ድርሻዎ በዚህ ጣቢያ አይሰራም።",
   "New Kitchen Order!": "አዲስ የኩሽና ትዕዛዝ!",
+  "Seen": "አይቻለሁ",
   "{0} ({1}) is queued for Kitchen preparation.": "{0} ({1}) ለኩሽና ዝግጅት ተራ ይዟል።",
   "New Barista Order!": "አዲስ የባሪስታ ትዕዛዝ!",
   "{0} ({1}) is queued for Barista preparation.": "{0} ({1}) ለባሪስታ ዝግጅት ተራ ይዟል።",

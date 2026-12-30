@@ -1,4 +1,4 @@
-import { playAlertChime, playKitchenChime, playReadyChime, playSlipChime } from './audio';
+import { playAlertChime, playKitchenAlarm, playKitchenChime, playReadyChime, playSlipChime } from './audio';
 import { fetchApi } from './api';
 import { tr } from './tr';
 
@@ -146,7 +146,9 @@ export function dispatchNotification(
   saveStoredNotifications(updated);
 
   // 2. Every notification makes a sound; the kind of alert only decides which one
-  if (item.type === 'ORDER_READY') {
+  if (item.type === 'ORDER_CREATED' && item.url === '/kds') {
+    playKitchenAlarm();
+  } else if (item.type === 'ORDER_READY') {
     playReadyChime();
   } else if (item.type === 'WAITER_NOTE' || item.type === 'BEU_ORDER' || item.type === 'CHEF_STOCK_REQUEST') {
     playSlipChime();
