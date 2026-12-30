@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InventoryService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const amharic_first_1 = require("../amharic-first");
 const recipe_units_1 = require("./recipe-units");
 const shared_types_1 = require("@cafe/shared-types");
 const events_gateway_1 = require("../events/events.gateway");
@@ -139,13 +140,15 @@ let InventoryService = class InventoryService {
                             { name: { equals: m.name, mode: 'insensitive' } },
                             { name: { equals: baseEn, mode: 'insensitive' } },
                             { name: { startsWith: `${baseEn} /`, mode: 'insensitive' } },
+                            { name: { endsWith: `/ ${baseEn}`, mode: 'insensitive' } },
+                            { name: { endsWith: `/${baseEn}`, mode: 'insensitive' } },
                         ],
                     },
                 });
                 if (!exists) {
                     await this.prisma.menuItem.create({
                         data: {
-                            name: m.name,
+                            name: (0, amharic_first_1.amharicFirst)(m.name),
                             price: m.price,
                             categoryId: m.categoryId,
                             prepSection: m.prepSection,
@@ -181,12 +184,12 @@ let InventoryService = class InventoryService {
             });
             if (wrong) {
                 const alreadyRight = await this.prisma.ingredient.findFirst({
-                    where: { name: { equals: fixedName, mode: 'insensitive' } },
+                    where: { name: { in: [fixedName, (0, amharic_first_1.amharicFirst)(fixedName)], mode: 'insensitive' } },
                 });
                 if (!alreadyRight) {
                     await this.prisma.ingredient.update({
                         where: { id: wrong.id },
-                        data: { name: fixedName },
+                        data: { name: (0, amharic_first_1.amharicFirst)(fixedName) },
                     });
                 }
             }
@@ -259,6 +262,7 @@ let InventoryService = class InventoryService {
                     OR: [
                         { name: { equals: s.name, mode: 'insensitive' } },
                         { name: { startsWith: baseEn, mode: 'insensitive' } },
+                        { name: { contains: `/ ${baseEn}`, mode: 'insensitive' } },
                     ],
                 },
             });
@@ -268,7 +272,7 @@ let InventoryService = class InventoryService {
                 const sku = `ING-${skuBase}-${Date.now().toString().slice(-4)}-${idx}`;
                 const created = await this.prisma.ingredient.create({
                     data: {
-                        name: s.name,
+                        name: (0, amharic_first_1.amharicFirst)(s.name),
                         sku,
                         category: s.category,
                         baseUnitId: u.id,
@@ -2159,7 +2163,7 @@ let InventoryService = class InventoryService {
             });
             const ingredient = await tx.ingredient.create({
                 data: {
-                    name: data.name.trim(),
+                    name: (0, amharic_first_1.amharicFirst)(data.name),
                     sku,
                     category: data.category?.trim() || 'General',
                     baseUnitId: data.baseUnitId,
@@ -2199,7 +2203,7 @@ let InventoryService = class InventoryService {
     async updateIngredient(id, data) {
         const updateData = {};
         if (data.name !== undefined)
-            updateData.name = data.name.trim();
+            updateData.name = (0, amharic_first_1.amharicFirst)(data.name);
         if (data.sku !== undefined)
             updateData.sku = data.sku.trim();
         if (data.category !== undefined)

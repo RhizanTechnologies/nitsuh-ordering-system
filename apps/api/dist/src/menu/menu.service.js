@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MenuService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const amharic_first_1 = require("../amharic-first");
 const recipe_units_1 = require("../inventory/recipe-units");
 const events_gateway_1 = require("../events/events.gateway");
 let MenuService = class MenuService {
@@ -389,7 +390,7 @@ let MenuService = class MenuService {
     async createMenuItem(data) {
         return this.prisma.menuItem.create({
             data: {
-                name: data.name,
+                name: (0, amharic_first_1.amharicFirst)(data.name),
                 categoryId: data.categoryId,
                 price: data.price,
                 description: data.description || null,
@@ -410,7 +411,7 @@ let MenuService = class MenuService {
         return this.prisma.menuItem.update({
             where: { id },
             data: {
-                ...(data.name !== undefined ? { name: data.name } : {}),
+                ...(data.name !== undefined ? { name: (0, amharic_first_1.amharicFirst)(data.name) } : {}),
                 ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
                 ...(data.price !== undefined ? { price: data.price } : {}),
                 ...(data.description !== undefined ? { description: data.description } : {}),

@@ -238,7 +238,7 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
               <input
                 type="text"
                 required
-                placeholder={lang === 'am' ? 'ምሳሌ፡ አረቢካ የቡና ፍሬ' : 'e.g. Arabica Coffee Beans'}
+                placeholder={lang === 'am' ? 'ምሳሌ፡ ቲማቲም / Tomatoes' : 'e.g. ቲማቲም / Tomatoes'}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-white border border-stone-300 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"

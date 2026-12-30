@@ -1424,11 +1424,11 @@ export function ProductManagementView() {
 
             <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">{t('prod_name_label', 'Product Name (English / Amharic)')}</label>
+                <label className="block font-bold text-stone-700 mb-1">{t('prod_name_label', 'Product Name (Amharic / English)')}</label>
                 <input
                   type="text"
                   required
-                  placeholder={tr("e.g. {0}", "Special Club Sandwich / ስፔሻል ክለብ ሳንድዊች")}
+                  placeholder={tr("e.g. {0}", "ስፔሻል ክለብ ሳንድዊች / Special Club Sandwich")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-xl px-3 py-2.5 text-xs font-bold text-stone-900 placeholder-stone-400 focus:outline-none"

@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/commo
 import { PrismaClient } from '@prisma/client';
 import { cleanTestDataOnce } from './clean-test-data';
 import { addExtraStockOnce } from './add-extra-stock';
+import { amharicFirstNamesOnce } from './amharic-first';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -29,6 +30,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
       await cleanTestDataOnce(this);
       await addExtraStockOnce(this);
+      await amharicFirstNamesOnce(this);
     } catch (err: any) {
       this.logger.error('Database connection error on boot:', err?.message || err);
     }

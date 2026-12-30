@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { amharicFirst } from '../amharic-first';
 import { recipeLineCost } from '../inventory/recipe-units';
 import { EventsGateway } from '../events/events.gateway';
 
@@ -456,7 +457,7 @@ export class MenuService {
   }) {
     return this.prisma.menuItem.create({
       data: {
-        name: data.name,
+        name: amharicFirst(data.name),
         categoryId: data.categoryId,
         price: data.price,
         description: data.description || null,
@@ -490,7 +491,7 @@ export class MenuService {
     return this.prisma.menuItem.update({
       where: { id },
       data: {
-        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.name !== undefined ? { name: amharicFirst(data.name) } : {}),
         ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
         ...(data.price !== undefined ? { price: data.price } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
