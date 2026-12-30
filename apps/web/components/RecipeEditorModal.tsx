@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2, Check, ChefHat, ArrowLeft } from 'lucide-react';
+import { IngredientPicker } from '@/components/IngredientPicker';
 import { recipeUnitCost } from '@/lib/recipeCost';
 import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -27,6 +28,18 @@ interface RecipeEditorModalProps {
   onOpenCreateStockItem?: () => void;
 }
 
+interface RecipeLine {
+  ingredientId: string;
+  /** Kept as typed, so "0.5" can be entered and the box can be emptied */
+  quantity: string;
+  unitId: string;
+  name: string;
+  /** The stock item with its own unit and price */
+  ingredient: any;
+}
+
+const lineQuantity = (line: RecipeLine) => Math.max(0, parseFloat(line.quantity) || 0);
+
 export function RecipeEditorWorkspace({
   mode = 'modal',
   onClose,
@@ -42,11 +55,11 @@ export function RecipeEditorWorkspace({
 
   const [activeItem, setActiveItem] = useState<any>(menuItem);
   const [ingredientsPool, setIngredientsPool] = useState<any[]>([]);
-  const [selectedIngredientId, setSelectedIngredientId] = useState('');
-  const [ingredientSearch, setIngredientSearch] = useState('');
-  const [recipeLines, setRecipeLines] = useState<
-    { ingredientId: string; quantity: number; unitId: string; name: string; unitCost: number; symbol: string }[]
-  >([]);
+  const [units, setUnits] = useState<any[]>([]);
+  const [recipeLines, setRecipeLines] = useState<RecipeLine[]>([]);
+  const [focusLineId, setFocusLineId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
   const [yieldPortions, setYieldPortions] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +71,13 @@ export function RecipeEditorWorkspace({
     }
   }, [menuItem]);
 
-  // Load ingredients pool and active item's recipe lines
+  useEffect(() => {
+    fetchApi('/inventory/units')
+      .then((data) => setUnits(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
+
+  // Refreshed together with the dish, so a stock item created from here can be picked at once
   useEffect(() => {
     if (!activeItem) return;
 
@@ -71,17 +90,20 @@ export function RecipeEditorWorkspace({
       .catch((err) => {
         console.error('Failed to load ingredients pool:', err);
       });
+  }, [activeItem]);
 
+  // Only when another dish opens: a background refresh must not undo unsaved lines
+  useEffect(() => {
+    if (!activeItem) return;
     if (activeItem.recipe && Array.isArray(activeItem.recipe.ingredients) && activeItem.recipe.ingredients.length > 0) {
       setYieldPortions(Number(activeItem.recipe.yieldPortions || 1));
       setRecipeLines(
         activeItem.recipe.ingredients.map((ri: any) => ({
           ingredientId: ri.ingredientId,
-          quantity: Number(ri.quantity || 0),
+          quantity: String(Number(ri.quantity || 0)),
           unitId: ri.unitId || ri.ingredient?.baseUnitId || '',
           name: ri.ingredient?.name || 'Ingredient',
-          unitCost: recipeUnitCost(ri),
-          symbol: ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol || 'g',
+          ingredient: ri.ingredient,
         })),
       );
     } else {
@@ -89,50 +111,51 @@ export function RecipeEditorWorkspace({
       setRecipeLines([]);
     }
     setError(null);
-    setSelectedIngredientId('');
-    setIngredientSearch('');
-  }, [activeItem]);
+    setFocusLineId(null);
+  }, [activeItem?.id]);
+
+  // After an ingredient is picked, its amount is ready to be typed over
+  useEffect(() => {
+    if (!focusLineId) return;
+    const input = linesRef.current?.querySelector<HTMLInputElement>(`input[data-line="${focusLineId}"]`);
+    input?.focus();
+    input?.select();
+    setFocusLineId(null);
+  }, [focusLineId]);
 
   if (!activeItem) return null;
 
-  // Add an ingredient line to the recipe
-  const handleAddIngredient = (ingredientId: string) => {
-    if (!ingredientId) return;
-    const ing = ingredientsPool.find((i) => i.id === ingredientId);
-    if (!ing) return;
+  const unitOf = (line: RecipeLine) =>
+    units.find((u) => u.id === line.unitId) ||
+    activeItem.recipe?.ingredients?.find((ri: any) => ri.unitId === line.unitId)?.unit ||
+    line.ingredient?.baseUnit;
+  const unitCostOf = (line: RecipeLine) =>
+    recipeUnitCost({
+      unit: unitOf(line),
+      ingredient: ingredientsPool.find((i) => i.id === line.ingredientId) || line.ingredient,
+    });
+
+  // Add an ingredient line to the recipe. Stock counted in kg or litres starts in grams or ml
+  const handleAddIngredient = (ing: any) => {
     setError(null);
-
-    // If already in recipe, do not duplicate
-    if (recipeLines.some((l) => l.ingredientId === ing.id)) {
-      return;
-    }
-
-    const defaultQty = ing.baseUnit?.symbol === 'g' ? 100 : ing.baseUnit?.symbol === 'ml' ? 100 : 1;
-
+    if (recipeLines.some((l) => l.ingredientId === ing.id)) return;
+    const small = units.find((u) => u.type === ing.baseUnit?.type && u.type !== 'COUNT' && Number(u.baseMultiplier) === 1);
+    const unit = small || ing.baseUnit;
     setRecipeLines((prev) => [
       ...prev,
       {
         ingredientId: ing.id,
-        quantity: defaultQty,
-        unitId: ing.baseUnitId || ing.baseUnit?.id || '',
+        quantity: unit?.symbol === 'g' || unit?.symbol === 'ml' ? '100' : '1',
+        unitId: unit?.id || ing.baseUnitId || '',
         name: ing.name,
-        unitCost: Number(ing.currentCostPerBaseUnit || 0),
-        symbol: ing.baseUnit?.symbol || 'g',
+        ingredient: ing,
       },
     ]);
-    setSelectedIngredientId('');
+    setFocusLineId(ing.id);
   };
 
-  const handleUpdateQty = (ingredientId: string, quantity: number) => {
-    setRecipeLines((prev) =>
-      prev.map((l) => (l.ingredientId === ingredientId ? { ...l, quantity: Math.max(0, quantity) } : l)),
-    );
-  };
-
-  const handleIncrementQty = (ingredientId: string, delta: number) => {
-    setRecipeLines((prev) =>
-      prev.map((l) => (l.ingredientId === ingredientId ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l)),
-    );
+  const updateLine = (ingredientId: string, change: Partial<RecipeLine>) => {
+    setRecipeLines((prev) => prev.map((l) => (l.ingredientId === ingredientId ? { ...l, ...change } : l)));
   };
 
   const handleRemoveLine = (ingredientId: string) => {
@@ -149,7 +172,7 @@ export function RecipeEditorWorkspace({
   };
 
   // Calculations
-  const totalCost = recipeLines.reduce((sum, l) => sum + (l.quantity || 0) * (l.unitCost || 0), 0);
+  const totalCost = recipeLines.reduce((sum, l) => sum + lineQuantity(l) * unitCostOf(l), 0);
   const portionCost = totalCost / (yieldPortions || 1);
   const sellingPrice = Number(activeItem.price || 0);
   const marginPercent = sellingPrice > 0 ? ((sellingPrice - portionCost) / sellingPrice) * 100 : 0;
@@ -161,6 +184,12 @@ export function RecipeEditorWorkspace({
       setError(tr("Please add at least one ingredient to this recipe."));
       return;
     }
+    const empty = recipeLines.find((l) => lineQuantity(l) <= 0);
+    if (empty) {
+      setError(tr("Enter an amount for {0}.", empty.name));
+      setFocusLineId(empty.ingredientId);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -170,7 +199,7 @@ export function RecipeEditorWorkspace({
           yieldPortions: Number(yieldPortions) || 1,
           ingredients: recipeLines.map((l) => ({
             ingredientId: l.ingredientId,
-            quantity: Number(l.quantity) || 0,
+            quantity: lineQuantity(l),
             unitId: l.unitId,
           })),
         }),
@@ -184,15 +213,6 @@ export function RecipeEditorWorkspace({
       setSaving(false);
     }
   };
-
-  // Filter pool for dropdown
-  const availableIngredients = ingredientsPool
-    .filter((i) => !recipeLines.some((r) => r.ingredientId === i.id))
-    .filter((i) =>
-      !ingredientSearch.trim() ||
-      i.name.toLowerCase().includes(ingredientSearch.toLowerCase()) ||
-      i.category?.toLowerCase().includes(ingredientSearch.toLowerCase()),
-    );
 
   const isPage = mode === 'page';
 
@@ -306,7 +326,7 @@ export function RecipeEditorWorkspace({
             <div className="bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs">
               <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{t('recipe_portion_cost', 'Portion Cost')}</div>
               <div className="text-base sm:text-xl font-black text-rose-600 mt-1 tabular-nums">
-                {portionCost.toFixed(4)} <span className="text-xs font-bold text-stone-500">{lang === 'am' ? 'ብር' : 'ETB'}</span>
+                {portionCost.toFixed(2)} <span className="text-xs font-bold text-stone-500">{lang === 'am' ? 'ብር' : 'ETB'}</span>
               </div>
             </div>
             <div className="bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs">
@@ -336,7 +356,7 @@ export function RecipeEditorWorkspace({
             <div className="bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs">
               <div className="text-[11px] text-stone-500 font-bold uppercase tracking-wider">{t('recipe_ingredient_cost', 'Ingredient Cost')}</div>
               <div className="text-base sm:text-xl font-black text-stone-900 mt-1 tabular-nums">
-                {portionCost.toFixed(4)} <span className="text-xs font-bold text-stone-500">{lang === 'am' ? 'ብር' : 'ETB'}</span>
+                {portionCost.toFixed(2)} <span className="text-xs font-bold text-stone-500">{lang === 'am' ? 'ብር' : 'ETB'}</span>
               </div>
             </div>
             <div className="bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs">
@@ -397,30 +417,17 @@ export function RecipeEditorWorkspace({
               )}
             </div>
 
-            {/* Full-width Ingredient Selector */}
-            <div className="w-full min-w-0">
-              <select
-                value={selectedIngredientId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val) {
-                    handleAddIngredient(val);
-                  }
-                }}
-                className="w-full min-w-0 max-w-full bg-stone-50 hover:bg-white border border-stone-200 rounded-2xl px-4 py-3 text-xs font-semibold text-stone-900 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer truncate transition"
-              >
-                <option value="" className="bg-white text-stone-500">{t('recipe_add_from_inventory', '+ Add an ingredient from inventory...')}</option>
-                {availableIngredients.map((ing) => (
-                  <option key={ing.id} value={ing.id} className="bg-white text-stone-900">
-                    {ing.name} ({tr(ing.category) || tr("General")}) • {Number(ing.currentCostPerBaseUnit).toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(ing.baseUnit?.symbol) || tr('g')}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <IngredientPicker
+              ingredients={ingredientsPool}
+              addedIds={recipeLines.map((l) => l.ingredientId)}
+              onPick={handleAddIngredient}
+              onCreateNew={onOpenCreateStockItem}
+              inputRef={searchRef}
+            />
           </div>
 
           {/* Recipe Ingredient Requirements List */}
-          <div className={isPage ? 'space-y-2.5' : 'flex-1 overflow-y-auto space-y-2.5 pr-1 no-scrollbar min-h-0'}>
+          <div ref={linesRef} className={isPage ? 'space-y-2.5' : 'flex-1 overflow-y-auto space-y-2.5 pr-1 no-scrollbar min-h-0'}>
             {recipeLines.length === 0 ? (
               <div className="py-12 text-center text-xs text-stone-500 bg-stone-50/80 border border-dashed border-stone-200 rounded-3xl p-6">
                 <ChefHat className="w-8 h-8 text-emerald-600/50 mx-auto mb-2" />
@@ -429,8 +436,11 @@ export function RecipeEditorWorkspace({
               </div>
             ) : (
               recipeLines.map((line) => {
-                const lineCost = line.quantity * line.unitCost;
-                const isGramOrMl = line.symbol === 'g' || line.symbol === 'ml';
+                const unit = unitOf(line);
+                const unitCost = unitCostOf(line);
+                const lineCost = lineQuantity(line) * unitCost;
+                const isGramOrMl = unit?.symbol === 'g' || unit?.symbol === 'ml';
+                const unitChoices = units.filter((u) => u.type === unit?.type);
 
                 return (
                   <div
@@ -438,9 +448,9 @@ export function RecipeEditorWorkspace({
                     className="p-3.5 sm:p-4 bg-stone-50/80 border border-stone-200/90 hover:border-emerald-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-sm text-stone-900 truncate">{line.name}</div>
+                      <div className="font-bold text-sm text-stone-900 break-words">{line.name}</div>
                       <div className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                        {lang === 'am' ? 'ዋጋ' : 'Unit Cost'}: <span className="text-stone-700 font-semibold">{line.unitCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(line.symbol)}</span>
+                        {lang === 'am' ? 'ዋጋ' : 'Unit Cost'}: <span className="text-stone-700 font-semibold">{Number(unitCost.toFixed(4))} {lang === 'am' ? 'ብር' : 'ETB'} / {tr(unit?.symbol)}</span>
                       </div>
                     </div>
 
@@ -452,8 +462,8 @@ export function RecipeEditorWorkspace({
                             <button
                               key={delta}
                               type="button"
-                              onClick={() => handleIncrementQty(line.ingredientId, delta)}
-                              className="px-2 py-1 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-[11px] font-bold text-stone-700 cursor-pointer transition"
+                              onClick={() => updateLine(line.ingredientId, { quantity: String(lineQuantity(line) + delta) })}
+                              className="px-3 py-2 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-xs font-bold text-stone-700 cursor-pointer transition"
                             >
                               +{delta}
                             </button>
@@ -462,26 +472,43 @@ export function RecipeEditorWorkspace({
                       )}
 
                       {/* Quantity Input */}
-                      <div className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                        <span className="text-[11px] font-bold text-stone-500">{t('po_qty', 'Qty:')}</span>
+                      <div className="flex items-center gap-2 bg-white border border-stone-300 focus-within:border-emerald-600 focus-within:ring-1 focus-within:ring-emerald-600 rounded-xl px-3 h-11">
                         <input
                           type="number"
+                          inputMode="decimal"
                           step="any"
                           min="0"
+                          data-line={line.ingredientId}
+                          aria-label={`${t('po_qty', 'Qty:')} ${line.name}`}
                           value={line.quantity}
-                          onChange={(e) =>
-                            handleUpdateQty(line.ingredientId, parseFloat(e.target.value) || 0)
-                          }
-                          className="w-20 bg-transparent text-xs font-black text-stone-900 tabular-nums focus:outline-none text-right"
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => updateLine(line.ingredientId, { quantity: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') searchRef.current?.focus();
+                          }}
+                          className="w-20 h-full bg-transparent text-base font-black text-stone-900 tabular-nums focus:outline-none text-right"
                         />
-                        <span className="text-stone-500 font-bold text-xs">{tr(line.symbol)}</span>
+                        {unitChoices.length > 1 ? (
+                          <select
+                            value={line.unitId}
+                            onChange={(e) => updateLine(line.ingredientId, { unitId: e.target.value })}
+                            aria-label={tr("Unit")}
+                            className="h-full bg-transparent text-sm font-bold text-stone-700 focus:outline-none cursor-pointer"
+                          >
+                            {unitChoices.map((u) => (
+                              <option key={u.id} value={u.id}>{tr(u.symbol)}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-stone-600 font-bold text-sm">{tr(unit?.symbol)}</span>
+                        )}
                       </div>
 
                       {/* Line Cost */}
                       <div className="text-right min-w-[90px] tabular-nums">
                         <div className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">{t('recipe_portion_cost', 'Portion Cost')}</div>
                         <div className="text-xs font-black text-emerald-700">
-                          {lineCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'}
+                          {lineCost.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}
                         </div>
                       </div>
 
@@ -489,7 +516,7 @@ export function RecipeEditorWorkspace({
                       <button
                         type="button"
                         onClick={() => handleRemoveLine(line.ingredientId)}
-                        className="p-2 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center text-stone-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
                         title={lang === 'am' ? 'ግብአቱን አስወግድ' : 'Remove ingredient from recipe'}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -506,7 +533,7 @@ export function RecipeEditorWorkspace({
             <div className="text-xs text-stone-600 text-center sm:text-left tabular-nums">
               {t('recipe_total_cost', 'Total Recipe Cost:')}{' '}
               <strong className="text-stone-900 font-black">
-                {portionCost.toFixed(4)} {lang === 'am' ? 'ብር' : 'ETB'}
+                {portionCost.toFixed(2)} {lang === 'am' ? 'ብር' : 'ETB'}
               </strong>{' '}
               / {lang === 'am' ? 'ክፍል' : 'portion'}
             </div>
