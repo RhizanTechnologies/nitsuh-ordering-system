@@ -115,11 +115,14 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
       setInitialKitchenStock('0');
     }
     setError(null);
-  }, [item, units, isOpen]);
+    // Only when the form opens or units first arrive: a background refresh must not undo what was typed
+  }, [item?.id, units.length > 0, isOpen]);
 
   if (!isOpen) return null;
 
   const selectedUnit = units.find((u) => u.id === baseUnitId) || units[0];
+  const savedUnit = isEditing ? units.find((u) => u.id === (item.baseUnitId || item.baseUnit?.id)) : null;
+  const unitChanged = Boolean(savedUnit && selectedUnit && savedUnit.id !== selectedUnit.id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -443,6 +446,13 @@ export function StockItemModal({ isOpen, onClose, item, units, onSaved }: StockI
                   </option>
                 ))}
               </select>
+              {unitChanged && (
+                <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                  {savedUnit.type === selectedUnit.type
+                    ? tr("Recipes that use this item will be converted to the new unit. Check the cost, alert levels and stock numbers here yourself.")
+                    : tr("Recipes that use this item will change to the new unit, but their numbers stay the same. Check the amount in each recipe after saving.")}
+                </p>
+              )}
             </div>
           </div>
 

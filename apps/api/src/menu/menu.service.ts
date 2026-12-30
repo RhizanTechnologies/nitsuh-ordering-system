@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { recipeLineCost } from '../inventory/recipe-units';
 import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
@@ -151,9 +152,7 @@ export class MenuService {
         portionCost = Number(item.directIngredient.currentCostPerBaseUnit);
       } else if (item.recipe && item.recipe.ingredients.length > 0) {
         for (const ri of item.recipe.ingredients) {
-          const ingCost = Number(ri.ingredient.currentCostPerBaseUnit);
-          const qty = Number(ri.quantity);
-          portionCost += ingCost * qty;
+          portionCost += recipeLineCost(ri);
         }
       }
 

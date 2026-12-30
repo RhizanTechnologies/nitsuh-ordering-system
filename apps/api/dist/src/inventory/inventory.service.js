@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InventoryService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const recipe_units_1 = require("./recipe-units");
 const shared_types_1 = require("@cafe/shared-types");
 const events_gateway_1 = require("../events/events.gateway");
 const notifications_service_1 = require("../notifications/notifications.service");
@@ -2216,13 +2217,22 @@ let InventoryService = class InventoryService {
         }
         if (data.isActive !== undefined)
             updateData.isActive = data.isActive;
-        const updated = await this.prisma.ingredient.update({
-            where: { id },
-            data: updateData,
-            include: {
-                baseUnit: true,
-                balances: { include: { location: true } },
-            },
+        const updated = await this.prisma.$transaction(async (tx) => {
+            const before = await tx.ingredient.findUnique({ where: { id }, select: { baseUnitId: true } });
+            if (!before)
+                throw new common_1.NotFoundException('Stock item not found');
+            const saved = await tx.ingredient.update({
+                where: { id },
+                data: updateData,
+                include: {
+                    baseUnit: true,
+                    balances: { include: { location: true } },
+                },
+            });
+            if (saved.baseUnitId !== before.baseUnitId) {
+                await (0, recipe_units_1.moveRecipesToUnit)(tx, id, before.baseUnitId, saved.baseUnitId);
+            }
+            return saved;
         });
         this.eventsGateway.broadcastInventoryUpdated();
         return updated;

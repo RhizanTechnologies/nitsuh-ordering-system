@@ -1240,5 +1240,7 @@ export const AMHARIC: Record<string, string> = {
   "Walk-in Guest": "እንግዳ",
   "No photo was found at this link. Open the photo itself, copy its image address, and paste that.": "በዚህ አድራሻ ፎቶ አልተገኘም። ፎቶውን ራሱን ከፍተው የምስሉን አድራሻ ቀድተው ይለጥፉ።",
   "This link could not be opened. Check it, or download the photo and upload it.": "ይህ አድራሻ ሊከፈት አልቻለም። አድራሻውን ያረጋግጡ ወይም ፎቶውን አውርደው ይጫኑ።",
+  "Recipes that use this item will be converted to the new unit. Check the cost, alert levels and stock numbers here yourself.": "ይህን ዕቃ የሚጠቀሙ የምግብ አዘገጃጀቶች ወደ አዲሱ መለኪያ ይቀየራሉ። ዋጋውን፣ የማስጠንቀቂያ መጠኑን እና የክምችት ቁጥሩን እርስዎ ያረጋግጡ።",
+  "Recipes that use this item will change to the new unit, but their numbers stay the same. Check the amount in each recipe after saving.": "ይህን ዕቃ የሚጠቀሙ የምግብ አዘገጃጀቶች ወደ አዲሱ መለኪያ ይቀየራሉ፤ ቁጥሮቹ ግን እንዳሉ ይቆያሉ። ካስቀመጡ በኋላ በእያንዳንዱ አዘገጃጀት ውስጥ ያለውን መጠን ያረጋግጡ።",
   "This photo is too large. Download it and upload it instead.": "ይህ ፎቶ በጣም ትልቅ ነው። አውርደው ይጫኑት።",
 };

@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { moveRecipesToUnit } from './recipe-units';
 import {
   LocationType,
   TransferStatus,
@@ -2584,13 +2585,21 @@ export class InventoryService {
     }
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
 
-    const updated = await this.prisma.ingredient.update({
-      where: { id },
-      data: updateData,
-      include: {
-        baseUnit: true,
-        balances: { include: { location: true } },
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.ingredient.findUnique({ where: { id }, select: { baseUnitId: true } });
+      if (!before) throw new NotFoundException('Stock item not found');
+      const saved = await tx.ingredient.update({
+        where: { id },
+        data: updateData,
+        include: {
+          baseUnit: true,
+          balances: { include: { location: true } },
+        },
+      });
+      if (saved.baseUnitId !== before.baseUnitId) {
+        await moveRecipesToUnit(tx, id, before.baseUnitId, saved.baseUnitId);
+      }
+      return saved;
     });
 
     this.eventsGateway.broadcastInventoryUpdated();

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Check, ChefHat, ArrowLeft } from 'lucide-react';
+import { recipeUnitCost } from '@/lib/recipeCost';
 import { fetchApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useTranslation } from '@/lib/i18n';
@@ -79,7 +80,7 @@ export function RecipeEditorWorkspace({
           quantity: Number(ri.quantity || 0),
           unitId: ri.unitId || ri.ingredient?.baseUnitId || '',
           name: ri.ingredient?.name || 'Ingredient',
-          unitCost: Number(ri.ingredient?.currentCostPerBaseUnit || 0),
+          unitCost: recipeUnitCost(ri),
           symbol: ri.unit?.symbol || ri.ingredient?.baseUnit?.symbol || 'g',
         })),
       );

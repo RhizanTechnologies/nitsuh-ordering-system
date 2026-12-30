@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { recipeLineCost } from '../inventory/recipe-units';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -137,7 +138,7 @@ export class OrdersService {
     const menuItems = await this.prisma.menuItem.findMany({
       where: { id: { in: items.map((i) => i.menuItemId) } },
       include: {
-        recipe: { include: { ingredients: { include: { ingredient: true } } } },
+        recipe: { include: { ingredients: { include: { ingredient: { include: { baseUnit: true } }, unit: true } } } },
         directIngredient: true,
       },
     });
@@ -195,7 +196,7 @@ export class OrdersService {
         costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
       } else if (mi.recipe) {
         for (const ri of mi.recipe.ingredients) {
-          costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
+          costPerPortion += recipeLineCost(ri);
         }
       }
       costPerPortion += addonsCostTotal;

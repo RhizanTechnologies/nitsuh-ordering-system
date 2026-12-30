@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { canRolePerformAction } from '@/lib/permissions';
+import { recipeUnitCost } from '@/lib/recipeCost';
 import { fetchApi } from '@/lib/api';
 import { RecipeEditorModal } from '@/components/RecipeEditorModal';
 import { StockItemModal } from '@/components/StockItemModal';
@@ -2492,7 +2493,7 @@ export function InventoryView() {
                                       const ingId = ri.ingredientId || ri.ingredient?.id;
                                       // Extra has no real stock, but its amount is what staff adjust, so it stays visible
                                       const isNonCount = ingredientMeta[ingId]?.isCountable === false && ri.ingredient?.sku !== 'ING-EXTRA';
-                                      const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
+                                      const unitCost = recipeUnitCost(ri);
                                       const lineCost = unitCost * Number(ri.quantity || 0);
                                       return (
                                         <div
@@ -2645,7 +2646,7 @@ export function InventoryView() {
                               const ingId = ri.ingredientId || ri.ingredient?.id;
                               // Extra has no real stock, but its amount is what staff adjust, so it stays visible
                               const isNonCount = ingredientMeta[ingId]?.isCountable === false && ri.ingredient?.sku !== 'ING-EXTRA';
-                              const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
+                              const unitCost = recipeUnitCost(ri);
                               const lineCost = unitCost * Number(ri.quantity || 0);
                               return (
                                 <div

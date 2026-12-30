@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MenuService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const recipe_units_1 = require("../inventory/recipe-units");
 const events_gateway_1 = require("../events/events.gateway");
 let MenuService = class MenuService {
     constructor(prisma, eventsGateway) {
@@ -150,9 +151,7 @@ let MenuService = class MenuService {
             }
             else if (item.recipe && item.recipe.ingredients.length > 0) {
                 for (const ri of item.recipe.ingredients) {
-                    const ingCost = Number(ri.ingredient.currentCostPerBaseUnit);
-                    const qty = Number(ri.quantity);
-                    portionCost += ingCost * qty;
+                    portionCost += (0, recipe_units_1.recipeLineCost)(ri);
                 }
             }
             const price = Number(item.price);

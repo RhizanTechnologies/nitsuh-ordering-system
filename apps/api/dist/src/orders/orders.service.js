@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.OrdersService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const recipe_units_1 = require("../inventory/recipe-units");
 const events_gateway_1 = require("../events/events.gateway");
 const notifications_service_1 = require("../notifications/notifications.service");
 const shared_types_1 = require("@cafe/shared-types");
@@ -115,7 +116,7 @@ let OrdersService = class OrdersService {
         const menuItems = await this.prisma.menuItem.findMany({
             where: { id: { in: items.map((i) => i.menuItemId) } },
             include: {
-                recipe: { include: { ingredients: { include: { ingredient: true } } } },
+                recipe: { include: { ingredients: { include: { ingredient: { include: { baseUnit: true } }, unit: true } } } },
                 directIngredient: true,
             },
         });
@@ -167,7 +168,7 @@ let OrdersService = class OrdersService {
             }
             else if (mi.recipe) {
                 for (const ri of mi.recipe.ingredients) {
-                    costPerPortion += Number(ri.ingredient.currentCostPerBaseUnit) * Number(ri.quantity);
+                    costPerPortion += (0, recipe_units_1.recipeLineCost)(ri);
                 }
             }
             costPerPortion += addonsCostTotal;
