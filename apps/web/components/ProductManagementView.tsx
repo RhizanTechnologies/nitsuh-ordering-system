@@ -1491,6 +1491,11 @@ export function ProductManagementView() {
                     />
                     <span className="font-bold text-stone-700 text-xs">{t('prod_direct_retail', 'Direct Retail (Soda/Water)')}</span>
                   </label>
+                  {formIsDirect && (
+                    <p className="text-[11px] text-stone-600 mt-1">
+                      {tr("After saving, enter its buying price and amount under Stock → Resell items.")}
+                    </p>
+                  )}
                 </div>
               </div>
 

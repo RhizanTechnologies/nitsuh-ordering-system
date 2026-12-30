@@ -8,6 +8,7 @@ import { recipeUnitCost } from '@/lib/recipeCost';
 import { fetchApi } from '@/lib/api';
 import { RecipeEditorModal } from '@/components/RecipeEditorModal';
 import { StockItemModal } from '@/components/StockItemModal';
+import { ResellItemsTab } from '@/components/ResellItemsTab';
 import {
   Boxes,
   ArrowRightLeft,
@@ -36,7 +37,8 @@ import {
   Filter,
   Layers,
   Scale,
-  ChevronDown
+  ChevronDown,
+  ShoppingBag
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
@@ -47,9 +49,9 @@ export function InventoryView() {
   const router = useRouter();
   const { currentUser } = useAppStore();
   const { t } = useTranslation();
-  const [activeTab, setActiveTabState] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger'>('catalog');
+  const [activeTab, setActiveTabState] = useState<'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'resell' | 'wastage' | 'ledger'>('catalog');
 
-  const setActiveTab = (tab: 'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'wastage' | 'ledger') => {
+  const setActiveTab = (tab: 'catalog' | 'low_stock' | 'transfers' | 'recipes' | 'resell' | 'wastage' | 'ledger') => {
     setActiveTabState(tab);
     if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
       window.location.hash = tab;
@@ -58,7 +60,7 @@ export function InventoryView() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const validTabs = ['catalog', 'low_stock', 'transfers', 'recipes', 'wastage', 'ledger'] as const;
+    const validTabs = ['catalog', 'low_stock', 'transfers', 'recipes', 'resell', 'wastage', 'ledger'] as const;
     const syncFromLocation = () => {
       const hashTab = window.location.hash.replace('#', '');
       const queryTab = new URLSearchParams(window.location.search).get('tab');
@@ -1153,6 +1155,21 @@ export function InventoryView() {
             >
               <ChefHat className="w-3.5 h-3.5" />
               <span>{t('inv_recipes', 'Recipes')}</span>
+            </button>
+          )}
+
+          {isOwnerOrManager && (
+            <button
+              data-active={activeTab === 'resell'}
+              onClick={() => setActiveTab('resell')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
+                activeTab === 'resell'
+                  ? 'bg-emerald-600 text-white font-black shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>{tr("Resell items")}</span>
             </button>
           )}
 
@@ -2714,6 +2731,16 @@ export function InventoryView() {
         })()}
 
         {/* TAB 5: WASTAGE LOGGER (MAIN & KITCHEN, ROLE-BASED + HIGHER-PARTY CONFIRMATION) */}
+        {activeTab === 'resell' && isOwnerOrManager && (
+          <ResellItemsTab
+            products={menuItems}
+            stockItems={rawIngredients}
+            isOwner={isOwner}
+            onChanged={loadData}
+            onMessage={showToast}
+          />
+        )}
+
         {activeTab === 'wastage' && (() => {
           const isMainOnlyRole = currentUser?.role === 'MAIN_STOREKEEPER';
           const isKitchenOnlyRole =

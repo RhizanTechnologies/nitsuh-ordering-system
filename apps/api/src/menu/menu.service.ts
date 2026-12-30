@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { amharicFirst } from '../amharic-first';
-import { recipeLineCost } from '../inventory/recipe-units';
+import { productCost } from '../inventory/recipe-units';
 import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
@@ -147,15 +147,7 @@ export class MenuService {
 
     // Compute exact production cost and gross profit per item
     return items.map((item: any) => {
-      let portionCost = 0;
-
-      if (item.isDirectSale && item.directIngredient) {
-        portionCost = Number(item.directIngredient.currentCostPerBaseUnit);
-      } else if (item.recipe && item.recipe.ingredients.length > 0) {
-        for (const ri of item.recipe.ingredients) {
-          portionCost += recipeLineCost(ri);
-        }
-      }
+      const portionCost = productCost(item);
 
       const price = Number(item.price);
       const grossProfit = price - portionCost;

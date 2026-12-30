@@ -162,16 +162,7 @@ let OrdersService = class OrdersService {
             const lineSubtotal = unitPrice * cartItem.quantity;
             subtotal += lineSubtotal;
             totalTip += tipPerItem * cartItem.quantity;
-            let costPerPortion = 0;
-            if (mi.isDirectSale && mi.directIngredient) {
-                costPerPortion = Number(mi.directIngredient.currentCostPerBaseUnit);
-            }
-            else if (mi.recipe) {
-                for (const ri of mi.recipe.ingredients) {
-                    costPerPortion += (0, recipe_units_1.recipeLineCost)(ri);
-                }
-            }
-            costPerPortion += addonsCostTotal;
+            const costPerPortion = (0, recipe_units_1.productCost)(mi) + addonsCostTotal;
             return {
                 menuItemId: mi.id,
                 quantity: cartItem.quantity,
@@ -313,9 +304,12 @@ let OrdersService = class OrdersService {
             return;
         for (const { quantity, menuItem } of directItems) {
             const unitCost = menuItem.directIngredient?.currentCostPerBaseUnit || 0;
-            await tx.inventoryBalance.updateMany({
-                where: { locationId: kitchenStore.id, ingredientId: menuItem.directIngredientId },
-                data: { quantity: { decrement: quantity } },
+            await tx.inventoryBalance.upsert({
+                where: {
+                    locationId_ingredientId: { locationId: kitchenStore.id, ingredientId: menuItem.directIngredientId },
+                },
+                update: { quantity: { decrement: quantity } },
+                create: { locationId: kitchenStore.id, ingredientId: menuItem.directIngredientId, quantity: -quantity },
             });
             await tx.inventoryTransaction.create({
                 data: {
@@ -327,6 +321,39 @@ let OrdersService = class OrdersService {
                     totalCost: new client_1.Prisma.Decimal(quantity).mul(unitCost),
                     referenceId: orderNumber,
                     reason: `Direct sale: ${menuItem.name} x${quantity}`,
+                    userId,
+                },
+            });
+        }
+    }
+    async returnDirectSaleItems(tx, order, items, userId) {
+        for (const { quantity, menuItem } of items) {
+            if (!menuItem.isDirectSale || !menuItem.directIngredientId)
+                continue;
+            const taken = await tx.inventoryTransaction.findFirst({
+                where: {
+                    referenceId: order.orderNumber,
+                    ingredientId: menuItem.directIngredientId,
+                    transactionType: shared_types_1.InventoryTransactionType.DIRECT_SALE_DEDUCT,
+                    createdAt: { gte: order.createdAt },
+                },
+            });
+            if (!taken?.sourceLocationId)
+                continue;
+            await tx.inventoryBalance.updateMany({
+                where: { locationId: taken.sourceLocationId, ingredientId: menuItem.directIngredientId },
+                data: { quantity: { increment: quantity } },
+            });
+            await tx.inventoryTransaction.create({
+                data: {
+                    transactionType: shared_types_1.InventoryTransactionType.ADJUSTMENT,
+                    sourceLocationId: taken.sourceLocationId,
+                    ingredientId: menuItem.directIngredientId,
+                    quantity,
+                    unitCost: taken.unitCost,
+                    totalCost: new client_1.Prisma.Decimal(quantity).mul(taken.unitCost),
+                    referenceId: order.orderNumber,
+                    reason: `Returned to stock, not sold: ${menuItem.name} x${quantity}`,
                     userId,
                 },
             });
@@ -647,7 +674,8 @@ let OrdersService = class OrdersService {
                 }
                 const portionQty = Number(itm.quantity || 1);
                 const itemDeductions = [];
-                if (itm.menuItem?.recipe && itm.menuItem.recipe.ingredients?.length > 0) {
+                const isResell = !!itm.menuItem?.isDirectSale;
+                if (!isResell && itm.menuItem?.recipe && itm.menuItem.recipe.ingredients?.length > 0) {
                     const yieldPortions = Math.max(1, Number(itm.menuItem.recipe.yieldPortions || 1));
                     for (const ri of itm.menuItem.recipe.ingredients) {
                         const recipeUnitMult = Number(ri.unit?.baseMultiplier || 1);
@@ -664,12 +692,13 @@ let OrdersService = class OrdersService {
                         }
                     }
                 }
-                else if (itm.menuItem?.isDirectSale && itm.menuItem?.directIngredientId) {
+                else if (isResell && itm.menuItem.directIngredientId) {
                     const alreadyDeductedDirect = await tx.inventoryTransaction.findFirst({
                         where: {
                             referenceId: order.orderNumber,
                             ingredientId: itm.menuItem.directIngredientId,
                             transactionType: shared_types_1.InventoryTransactionType.DIRECT_SALE_DEDUCT,
+                            createdAt: { gte: order.createdAt },
                         },
                         select: { id: true },
                     });
@@ -685,7 +714,7 @@ let OrdersService = class OrdersService {
                         }
                     }
                 }
-                else if (itm.menuItem) {
+                else if (itm.menuItem && !isResell) {
                     const nameLower = (itm.menuItem.name || '').toLowerCase();
                     const catLower = (itm.menuItem.category?.name || '').toLowerCase();
                     if (nameLower.includes('burger') || catLower.includes('burger')) {
@@ -1007,7 +1036,7 @@ let OrdersService = class OrdersService {
             if (kitchenStore) {
                 await this.prisma.$transaction(async (tx) => {
                     for (const itm of order.items) {
-                        if (itm.menuItem.recipe) {
+                        if (itm.menuItem.recipe && !itm.menuItem.isDirectSale) {
                             for (const ri of itm.menuItem.recipe.ingredients) {
                                 const totalGramsNeeded = Number(ri.quantity) * itm.quantity;
                                 const unitCost = ri.ingredient.currentCostPerBaseUnit;
@@ -1053,6 +1082,10 @@ let OrdersService = class OrdersService {
                 },
                 include: ORDER_INCLUDE,
             });
+            if (finalStatus === shared_types_1.OrderStatus.CANCELLED && ['CONFIRMED', 'IN_PREPARATION', 'READY'].includes(current.status)) {
+                const notCancelled = saved.items.filter((i) => i.status !== shared_types_1.ItemPrepStatus.CANCELLED);
+                await this.returnDirectSaleItems(tx, saved, notCancelled, resolvedUserId);
+            }
             if (finalStatus === shared_types_1.OrderStatus.CANCELLED || finalStatus === shared_types_1.OrderStatus.COMPLETED) {
                 await this.releaseTableIfFree(tx, saved.tableId);
             }
@@ -1433,6 +1466,10 @@ let OrdersService = class OrdersService {
         }
         const menuItems = await this.prisma.menuItem.findMany({
             where: { id: { in: dto.items.map((i) => i.menuItemId) } },
+            include: {
+                recipe: { include: { ingredients: { include: { ingredient: { include: { baseUnit: true } }, unit: true } } } },
+                directIngredient: true,
+            },
         });
         const menuMap = new Map(menuItems.map((m) => [m.id, m]));
         let totalAmount = 0;
@@ -1448,6 +1485,7 @@ let OrdersService = class OrdersService {
                 menuItemId: m.id,
                 quantity: qty,
                 unitPrice,
+                costAtSale: Number((0, recipe_units_1.productCost)(m).toFixed(4)),
                 subtotal: lineTotal,
                 specialInstructions: i.notes || undefined,
                 status: shared_types_1.ItemPrepStatus.PENDING,
@@ -1581,7 +1619,7 @@ let OrdersService = class OrdersService {
                 nonCountableIds.delete(m.entityId);
         }
         const deductions = [];
-        if (targetItem.menuItem?.recipe && targetItem.menuItem.recipe.ingredients.length > 0) {
+        if (!targetItem.menuItem?.isDirectSale && targetItem.menuItem?.recipe && targetItem.menuItem.recipe.ingredients.length > 0) {
             const yieldPortions = Math.max(1, Number(targetItem.menuItem.recipe.yieldPortions || 1));
             for (const ri of targetItem.menuItem.recipe.ingredients) {
                 if (nonCountableIds.has(ri.ingredientId))
@@ -1615,6 +1653,9 @@ let OrdersService = class OrdersService {
         }
         let orderCancelled = false;
         await this.prisma.$transaction(async (tx) => {
+            if (removeFromCooking) {
+                await this.returnDirectSaleItems(tx, order, [{ quantity: qty, menuItem: targetItem.menuItem }], resolvedUserId);
+            }
             if (kitchenStore && deductions.length > 0) {
                 for (const d of deductions) {
                     const existingBal = await tx.inventoryBalance.findUnique({

@@ -17,10 +17,18 @@ const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
 const access_guard_1 = require("../auth/access.guard");
 const inventory_service_1 = require("./inventory.service");
+const resell_service_1 = require("./resell.service");
 const shared_types_1 = require("@cafe/shared-types");
 let InventoryController = class InventoryController {
-    constructor(inventoryService) {
+    constructor(inventoryService, resellService) {
         this.inventoryService = inventoryService;
+        this.resellService = resellService;
+    }
+    async setupResellItem(req, menuItemId, body) {
+        return this.resellService.setup(menuItemId, body, req.user);
+    }
+    async receiveResellItem(req, menuItemId, body) {
+        return this.resellService.receive(menuItemId, body, req.user);
     }
     async getBalances(location, role) {
         if (role === 'HEAD_CHEF' || role === 'KITCHEN_STOREKEEPER' || role === 'KITCHEN_STAFF') {
@@ -170,6 +178,26 @@ let InventoryController = class InventoryController {
     }
 };
 exports.InventoryController = InventoryController;
+__decorate([
+    (0, access_guard_1.RequireCapability)('adjust_stock'),
+    (0, common_1.Post)('resell/:menuItemId'),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('menuItemId')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", Promise)
+], InventoryController.prototype, "setupResellItem", null);
+__decorate([
+    (0, access_guard_1.RequireCapability)('adjust_stock'),
+    (0, common_1.Post)('resell/:menuItemId/delivery'),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('menuItemId')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", Promise)
+], InventoryController.prototype, "receiveResellItem", null);
 __decorate([
     (0, common_1.Get)('balances'),
     __param(0, (0, common_1.Query)('location')),
@@ -504,6 +532,7 @@ exports.InventoryController = InventoryController = __decorate([
     (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt'), access_guard_1.AccessGuard),
     (0, access_guard_1.RequirePage)('inventory'),
     (0, common_1.Controller)('inventory'),
-    __metadata("design:paramtypes", [inventory_service_1.InventoryService])
+    __metadata("design:paramtypes", [inventory_service_1.InventoryService,
+        resell_service_1.ResellService])
 ], InventoryController);
 //# sourceMappingURL=inventory.controller.js.map

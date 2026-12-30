@@ -13,6 +13,21 @@ export function recipeLineCost(line: LineWithUnits): number {
   return Number(line.ingredient.currentCostPerBaseUnit) * Number(line.quantity) * (from / to);
 }
 
+type ProductWithCost = {
+  isDirectSale: boolean;
+  directIngredient?: { currentCostPerBaseUnit: unknown } | null;
+  recipe?: { yieldPortions: unknown; ingredients: LineWithUnits[] } | null;
+};
+
+/** What one portion costs the cafe: the buying price of a resell item, otherwise the sum of its recipe. */
+export function productCost(product: ProductWithCost): number {
+  if (product.isDirectSale && product.directIngredient) {
+    return Number(product.directIngredient.currentCostPerBaseUnit);
+  }
+  const total = (product.recipe?.ingredients || []).reduce((sum, line) => sum + recipeLineCost(line), 0);
+  return total / Math.max(1, Number(product.recipe?.yieldPortions) || 1);
+}
+
 /**
  * Moves every recipe and add-on that uses this stock item to its new unit.
  * Same kind of unit (g to kg): the number is converted, so the real amount stays the same.

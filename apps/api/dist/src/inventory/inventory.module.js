@@ -9,6 +9,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InventoryModule = void 0;
 const common_1 = require("@nestjs/common");
 const inventory_service_1 = require("./inventory.service");
+const resell_service_1 = require("./resell.service");
 const inventory_controller_1 = require("./inventory.controller");
 const prisma_service_1 = require("../prisma.service");
 const events_gateway_1 = require("../events/events.gateway");
@@ -18,7 +19,7 @@ exports.InventoryModule = InventoryModule;
 exports.InventoryModule = InventoryModule = __decorate([
     (0, common_1.Module)({
         controllers: [inventory_controller_1.InventoryController],
-        providers: [inventory_service_1.InventoryService, prisma_service_1.PrismaService, events_gateway_1.EventsGateway],
+        providers: [inventory_service_1.InventoryService, resell_service_1.ResellService, prisma_service_1.PrismaService, events_gateway_1.EventsGateway],
         exports: [inventory_service_1.InventoryService],
     })
 ], InventoryModule);

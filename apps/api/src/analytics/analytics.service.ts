@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { productCost } from '../inventory/recipe-units';
 import { OrderStatus, PaymentStatus } from '@cafe/shared-types';
 
 @Injectable()
@@ -42,7 +43,7 @@ export class AnalyticsService {
                 recipe: {
                   include: {
                     ingredients: {
-                      include: { ingredient: true },
+                      include: { ingredient: { include: { baseUnit: true } }, unit: true },
                     },
                   },
                 },
@@ -71,17 +72,7 @@ export class AnalyticsService {
 
         // Fallback: If snapshot was 0 or not captured, calculate from recipe or direct ingredient
         if (itemPortionCost <= 0 && item.menuItem) {
-          if (item.menuItem.recipe && item.menuItem.recipe.ingredients?.length) {
-            const recipeSum = item.menuItem.recipe.ingredients.reduce((acc, ri) => {
-              const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
-              const qty = Number(ri.quantity || 0);
-              return acc + unitCost * qty;
-            }, 0);
-            const yieldPortions = Number(item.menuItem.recipe.yieldPortions || 1);
-            itemPortionCost = yieldPortions > 0 ? recipeSum / yieldPortions : recipeSum;
-          } else if (item.menuItem.directIngredient) {
-            itemPortionCost = Number(item.menuItem.directIngredient.currentCostPerBaseUnit || 0);
-          }
+          itemPortionCost = productCost(item.menuItem);
         }
 
         totalCogs += itemPortionCost * (item.quantity || 1);

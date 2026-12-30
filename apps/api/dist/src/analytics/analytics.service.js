@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AnalyticsService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
+const recipe_units_1 = require("../inventory/recipe-units");
 const shared_types_1 = require("@cafe/shared-types");
 let AnalyticsService = class AnalyticsService {
     constructor(prisma) {
@@ -53,7 +54,7 @@ let AnalyticsService = class AnalyticsService {
                                 recipe: {
                                     include: {
                                         ingredients: {
-                                            include: { ingredient: true },
+                                            include: { ingredient: { include: { baseUnit: true } }, unit: true },
                                         },
                                     },
                                 },
@@ -74,18 +75,7 @@ let AnalyticsService = class AnalyticsService {
             for (const item of order.items) {
                 let itemPortionCost = Number(item.costAtSale || 0);
                 if (itemPortionCost <= 0 && item.menuItem) {
-                    if (item.menuItem.recipe && item.menuItem.recipe.ingredients?.length) {
-                        const recipeSum = item.menuItem.recipe.ingredients.reduce((acc, ri) => {
-                            const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
-                            const qty = Number(ri.quantity || 0);
-                            return acc + unitCost * qty;
-                        }, 0);
-                        const yieldPortions = Number(item.menuItem.recipe.yieldPortions || 1);
-                        itemPortionCost = yieldPortions > 0 ? recipeSum / yieldPortions : recipeSum;
-                    }
-                    else if (item.menuItem.directIngredient) {
-                        itemPortionCost = Number(item.menuItem.directIngredient.currentCostPerBaseUnit || 0);
-                    }
+                    itemPortionCost = (0, recipe_units_1.productCost)(item.menuItem);
                 }
                 totalCogs += itemPortionCost * (item.quantity || 1);
             }

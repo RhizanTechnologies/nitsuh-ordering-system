@@ -1,11 +1,19 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.recipeLineCost = recipeLineCost;
+exports.productCost = productCost;
 exports.moveRecipesToUnit = moveRecipesToUnit;
 function recipeLineCost(line) {
     const from = Number(line.unit.baseMultiplier) || 1;
     const to = Number(line.ingredient.baseUnit.baseMultiplier) || 1;
     return Number(line.ingredient.currentCostPerBaseUnit) * Number(line.quantity) * (from / to);
+}
+function productCost(product) {
+    if (product.isDirectSale && product.directIngredient) {
+        return Number(product.directIngredient.currentCostPerBaseUnit);
+    }
+    const total = (product.recipe?.ingredients || []).reduce((sum, line) => sum + recipeLineCost(line), 0);
+    return total / Math.max(1, Number(product.recipe?.yieldPortions) || 1);
 }
 async function moveRecipesToUnit(tx, ingredientId, oldUnitId, newUnitId) {
     await tx.$executeRaw `

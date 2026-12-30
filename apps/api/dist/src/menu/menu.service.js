@@ -146,15 +146,7 @@ let MenuService = class MenuService {
             orderBy: { name: 'asc' },
         });
         return items.map((item) => {
-            let portionCost = 0;
-            if (item.isDirectSale && item.directIngredient) {
-                portionCost = Number(item.directIngredient.currentCostPerBaseUnit);
-            }
-            else if (item.recipe && item.recipe.ingredients.length > 0) {
-                for (const ri of item.recipe.ingredients) {
-                    portionCost += (0, recipe_units_1.recipeLineCost)(ri);
-                }
-            }
+            const portionCost = (0, recipe_units_1.productCost)(item);
             const price = Number(item.price);
             const grossProfit = price - portionCost;
             const marginPercent = price > 0 ? (grossProfit / price) * 100 : 0;

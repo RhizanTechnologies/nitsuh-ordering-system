@@ -2,13 +2,29 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Re
 import { AuthGuard } from '@nestjs/passport';
 import { AccessGuard, RequireCapability, RequirePage } from '../auth/access.guard';
 import { InventoryService } from './inventory.service';
+import { ResellDelivery, ResellService, ResellSetup } from './resell.service';
 import { LocationType } from '@cafe/shared-types';
 
 @UseGuards(AuthGuard('jwt'), AccessGuard)
 @RequirePage('inventory')
 @Controller('inventory')
 export class InventoryController {
-  constructor(private inventoryService: InventoryService) {}
+  constructor(
+    private inventoryService: InventoryService,
+    private resellService: ResellService,
+  ) {}
+
+  @RequireCapability('adjust_stock')
+  @Post('resell/:menuItemId')
+  async setupResellItem(@Request() req: any, @Param('menuItemId') menuItemId: string, @Body() body: ResellSetup) {
+    return this.resellService.setup(menuItemId, body, req.user);
+  }
+
+  @RequireCapability('adjust_stock')
+  @Post('resell/:menuItemId/delivery')
+  async receiveResellItem(@Request() req: any, @Param('menuItemId') menuItemId: string, @Body() body: ResellDelivery) {
+    return this.resellService.receive(menuItemId, body, req.user);
+  }
 
   @Get('balances')
   async getBalances(@Query('location') location?: LocationType, @Query('role') role?: string) {
