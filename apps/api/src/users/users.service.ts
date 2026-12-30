@@ -414,28 +414,61 @@ export class UsersService {
       throw new BadRequestException('Owner account cannot be deleted or archived');
     }
 
-    // Check if user has associated history (orders, shifts, transactions)
-    const [orderCount, shiftCount, txCount] = await Promise.all([
+    // Records that only concern this account; they go away with it
+    const personalLogs: Prisma.AuditLogWhereInput = {
+      userId: id,
+      OR: [
+        { entityName: { in: ['LOGIN_ATTEMPT', 'PUSH_SUBSCRIPTION'] } },
+        { entityName: 'User', entityId: id, action: { in: ['CREDENTIAL_RESET_REQUEST', 'SELF_CHANGE_CREDENTIALS'] } },
+      ],
+    };
+    // Shared settings and alerts that are merely filed under this account; the cafe still needs them
+    const sharedLogs = ['SYSTEM_CONFIG', 'BusinessSettings', 'STOCK_CATEGORY', 'INGREDIENT_META', 'APP_NOTIFICATION'];
+
+    const [orderCount, shiftCount, txCount, transferCount, expenseCount, activityCount] = await Promise.all([
       this.prisma.order.count({ where: { OR: [{ waiterId: id }, { cashierId: id }] } }),
       this.prisma.cashierShift.count({ where: { cashierId: id } }),
       this.prisma.inventoryTransaction.count({ where: { userId: id } }),
+      this.prisma.stockTransfer.count({ where: { OR: [{ requestedById: id }, { approvedById: id }] } }),
+      this.prisma.expense.count({ where: { recordedById: id } }),
+      this.prisma.auditLog.count({
+        where: { userId: id, entityName: { notIn: sharedLogs }, NOT: personalLogs },
+      }),
     ]);
 
-    if (orderCount > 0 || shiftCount > 0 || txCount > 0) {
-      // Soft-archive to preserve foreign key references and financial history
-      await this.prisma.user.update({
-        where: { id },
-        data: {
-          isActive: false,
-          pinCode: `ARC-${Date.now().toString().slice(-4)}`,
-        },
-      });
-      return { message: `Staff member ${user.name} has existing transaction history and was archived safely.` };
+    if (orderCount + shiftCount + txCount + transferCount + expenseCount + activityCount > 0) {
+      return this.archiveUser(user);
     }
 
-    // If completely fresh account with no linked records, delete completely
-    await this.prisma.user.delete({ where: { id } });
+    try {
+      await this.prisma.$transaction([
+        this.prisma.auditLog.deleteMany({ where: personalLogs }),
+        this.prisma.$executeRaw`
+          UPDATE "AuditLog"
+          SET "userId" = ${requesterId}, "reason" = CONCAT_WS(' ', "reason", ${`(by ${user.name})`}::text)
+          WHERE "userId" = ${id} AND "entityName" IN (${Prisma.join(sharedLogs)})`,
+        this.prisma.user.delete({ where: { id } }),
+      ]);
+    } catch (err) {
+      // P2003: something was recorded under this account in the meantime, so keep it as history
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+        return this.archiveUser(user);
+      }
+      throw err;
+    }
     return { message: `Staff member ${user.name} was permanently removed.` };
+  }
+
+  // Keeps the account for past records but blocks it from signing in
+  private async archiveUser(user: { id: string; name: string }) {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        isActive: false,
+        pinCode: `ARC-${Date.now().toString().slice(-4)}`,
+      },
+    });
+    return { message: `Staff member ${user.name} has existing transaction history and was archived safely.` };
   }
 
   // Create reset request (called from Login Screen by employee who forgot PIN/password)
