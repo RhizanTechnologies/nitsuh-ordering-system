@@ -2490,7 +2490,8 @@ export function InventoryView() {
                                     </div>
                                     {item.recipe.ingredients.map((ri: any) => {
                                       const ingId = ri.ingredientId || ri.ingredient?.id;
-                                      const isNonCount = ingredientMeta[ingId]?.isCountable === false;
+                                      // Extra has no real stock, but its amount is what staff adjust, so it stays visible
+                                      const isNonCount = ingredientMeta[ingId]?.isCountable === false && ri.ingredient?.sku !== 'ING-EXTRA';
                                       const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
                                       const lineCost = unitCost * Number(ri.quantity || 0);
                                       return (
@@ -2642,7 +2643,8 @@ export function InventoryView() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-0.5 no-scrollbar">
                             {selectedRecipeItem.recipe.ingredients.map((ri: any) => {
                               const ingId = ri.ingredientId || ri.ingredient?.id;
-                              const isNonCount = ingredientMeta[ingId]?.isCountable === false;
+                              // Extra has no real stock, but its amount is what staff adjust, so it stays visible
+                              const isNonCount = ingredientMeta[ingId]?.isCountable === false && ri.ingredient?.sku !== 'ING-EXTRA';
                               const unitCost = Number(ri.ingredient?.currentCostPerBaseUnit || 0);
                               const lineCost = unitCost * Number(ri.quantity || 0);
                               return (

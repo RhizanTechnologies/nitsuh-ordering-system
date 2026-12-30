@@ -11,6 +11,7 @@ exports.PrismaService = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
 const clean_test_data_1 = require("./clean-test-data");
+const add_extra_stock_1 = require("./add-extra-stock");
 let PrismaService = PrismaService_1 = class PrismaService extends client_1.PrismaClient {
     constructor() {
         super(...arguments);
@@ -36,6 +37,7 @@ let PrismaService = PrismaService_1 = class PrismaService extends client_1.Prism
                 this.logger.warn(`Could not update orderNumber index: ${idxErr?.message}`);
             }
             await (0, clean_test_data_1.cleanTestDataOnce)(this);
+            await (0, add_extra_stock_1.addExtraStockOnce)(this);
         }
         catch (err) {
             this.logger.error('Database connection error on boot:', err?.message || err);
