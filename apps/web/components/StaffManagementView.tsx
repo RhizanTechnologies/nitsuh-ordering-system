@@ -124,7 +124,7 @@ const AVAILABLE_CAPABILITIES: Array<{ id: AppCapability; label: string; descript
 ];
 
 export function StaffManagementView() {
-  const { currentUser } = useAppStore();
+  const { currentUser, syncOwnProfile } = useAppStore();
   const { t } = useTranslation();
   const isOwner = currentUser?.role === 'OWNER';
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -399,6 +399,8 @@ export function StaffManagementView() {
       const data = await fetchApi('/users');
       if (Array.isArray(data)) {
         setStaffList(data);
+        const me = data.find((s: StaffMember) => s.id === currentUser?.id);
+        if (me) syncOwnProfile(me);
       }
     } catch (err: any) {
       console.error('Failed to load users:', err);

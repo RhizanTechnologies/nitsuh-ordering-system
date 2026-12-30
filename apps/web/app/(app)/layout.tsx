@@ -21,7 +21,7 @@ export default function ProtectedAppLayout({
   useTranslation(); // re-render when the language changes
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser, login } = useAppStore();
+  const { currentUser, login, syncOwnProfile } = useAppStore();
   const [hydrated, setHydrated] = useState(false);
   const [, setPermsTick] = useState(0);
 
@@ -89,6 +89,8 @@ export default function ProtectedAppLayout({
           localStorage.removeItem('cafe_token');
           localStorage.removeItem('cafe_user');
           window.location.href = '/login?disabled=true';
+        } else if (!cancelled && freshUser) {
+          syncOwnProfile(freshUser);
         }
       })
       .catch(() => {

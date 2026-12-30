@@ -59,6 +59,7 @@ interface AppState {
   login: (token: string, user: StaffUser) => void;
   logout: () => void;
   setCurrentUser: (user: StaffUser) => void;
+  syncOwnProfile: (fresh: { id: string; name: string; avatarUrl?: string | null }) => void;
   setActiveView: (view: 'pos' | 'waiter' | 'kds' | 'inventory' | 'analytics') => void;
   setOrderType: (type: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY') => void;
   setSelectedTable: (table: string) => void;
@@ -155,6 +156,22 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   setCurrentUser: (user) => set({ currentUser: user }),
+  // The signed-in user is saved at sign-in; this keeps the name and photo in the top bar up to date
+  syncOwnProfile: (fresh) =>
+    set((state) => {
+      const me = state.currentUser;
+      const avatarUrl = fresh.avatarUrl || undefined;
+      if (!me || me.id !== fresh.id || (me.name === fresh.name && (me.avatarUrl || undefined) === avatarUrl)) {
+        return state;
+      }
+      const currentUser = { ...me, name: fresh.name, avatarUrl };
+      try {
+        localStorage.setItem('cafe_user', JSON.stringify(currentUser));
+      } catch {
+        // Storage full: the top bar is still right, and the next page load refreshes it again
+      }
+      return { currentUser };
+    }),
   setActiveView: (view) => set({ activeView: view }),
   setOrderType: (type) => set({ orderType: type }),
   setSelectedTable: (table) => set({ selectedTable: table }),
