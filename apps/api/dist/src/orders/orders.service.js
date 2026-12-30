@@ -647,6 +647,7 @@ let OrdersService = class OrdersService {
         const allIngredients = await this.prisma.ingredient.findMany({
             where: { isActive: true },
             include: { baseUnit: true },
+            orderBy: { createdAt: 'asc' },
         });
         const ingByName = (matchStr) => allIngredients.find((i) => i.name.toLowerCase().includes(matchStr.toLowerCase()) ||
             (i.sku && i.sku.toLowerCase().includes(matchStr.toLowerCase())));

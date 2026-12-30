@@ -824,6 +824,7 @@ export class OrdersService {
     const allIngredients = await this.prisma.ingredient.findMany({
       where: { isActive: true },
       include: { baseUnit: true },
+      orderBy: { createdAt: 'asc' }, // so a newer item with a similar name never replaces the original in ingByName
     });
 
     const ingByName = (matchStr: string) =>
