@@ -16,13 +16,29 @@ import {
   ArrowRight,
   X,
   FileText,
+  VolumeX,
 } from 'lucide-react';
 import { tr } from '@/lib/tr';
+import { SOUND_STATE_EVENT, isSoundBlocked, unlockSoundOnTouch } from '@/lib/audio';
 
 export function NotificationToastContainer() {
   const router = useRouter();
   const { t } = useTranslation();
   const [toasts, setToasts] = useState<NotificationItem[]>([]);
+  const [soundBlocked, setSoundBlocked] = useState(false);
+
+  useEffect(() => {
+    const update = () => setSoundBlocked(isSoundBlocked());
+    // A moment's wait, because the browser may still allow sound by itself
+    const timer = setTimeout(update, 1500);
+    window.addEventListener(SOUND_STATE_EVENT, update);
+    const stopUnlocking = unlockSoundOnTouch();
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(SOUND_STATE_EVENT, update);
+      stopUnlocking();
+    };
+  }, []);
 
   useEffect(() => {
     const handleNotification = (e: any) => {
@@ -55,7 +71,7 @@ export function NotificationToastContainer() {
     }
   };
 
-  if (toasts.length === 0) return null;
+  if (toasts.length === 0 && !soundBlocked) return null;
 
   const getStyle = (type: NotificationItem['type']) => {
     switch (type) {
@@ -112,6 +128,12 @@ export function NotificationToastContainer() {
 
   return (
     <div className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-6 z-[95] flex flex-col gap-2.5 sm:w-full sm:max-w-md pointer-events-none">
+      {soundBlocked && (
+        <div role="status" className="self-center sm:self-end flex items-center gap-2 rounded-full bg-stone-900 text-white text-xs font-bold px-4 py-2 shadow-lg">
+          <VolumeX className="w-4 h-4" />
+          {tr("Tap the screen once to turn on alert sounds")}
+        </div>
+      )}
       {toasts.map((toast) => {
         const style = getStyle(toast.type);
         const Icon = style.icon;

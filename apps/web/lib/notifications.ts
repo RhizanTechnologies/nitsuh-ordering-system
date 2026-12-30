@@ -1,4 +1,4 @@
-import { playReadyChime, playSlipChime, playKitchenChime } from './audio';
+import { playAlertChime, playKitchenChime, playReadyChime, playSlipChime } from './audio';
 import { fetchApi } from './api';
 import { tr } from './tr';
 
@@ -145,13 +145,15 @@ export function dispatchNotification(
   const updated = [item, ...current.filter((n) => n.id !== item.id)].slice(0, MAX_NOTIFICATIONS);
   saveStoredNotifications(updated);
 
-  // 2. Audible chime based on alert category
+  // 2. Every notification makes a sound; the kind of alert only decides which one
   if (item.type === 'ORDER_READY') {
     playReadyChime();
   } else if (item.type === 'WAITER_NOTE' || item.type === 'BEU_ORDER' || item.type === 'CHEF_STOCK_REQUEST') {
     playSlipChime();
   } else if (item.type === 'ORDER_CREATED' || item.type === 'STATUS_UPDATE' || item.type === 'WASTAGE_REQUEST') {
     playKitchenChime();
+  } else {
+    playAlertChime();
   }
 
   // 3. System Web Push / OS Notification if permitted (for PC desktop & open browser tabs)

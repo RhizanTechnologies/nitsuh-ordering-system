@@ -1287,6 +1287,7 @@ export const AMHARIC: Record<string, string> = {
   "Back to kitchen": "ወደ ወጥ ቤት ተመለስ",
   "The menu could not be loaded.": "ሜኑውን መጫን አልተቻለም።",
   "Try again": "እንደገና ሞክር",
+  "Tap the screen once to turn on alert sounds": "የማሳወቂያ ድምፅ ለማብራት ስክሪኑን አንዴ ይንኩ",
   "Review order": "ትዕዛዙን ይመልከቱ",
   "This order": "ይህ ትዕዛዝ",
   "Subtotal": "ንዑስ ድምር",

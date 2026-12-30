@@ -145,7 +145,8 @@ self.addEventListener('push', (event) => {
     badge: '/icons/icon-192x192.png',
     vibrate: [150, 80, 150],
     tag: data.tag || 'nitsuh-alert',
-    renotify: false,
+    renotify: true, // ring again when an alert replaces an older one
+    silent: false,
     data: {
       url: data.url || '/',
       dateOfArrival: Date.now(),
