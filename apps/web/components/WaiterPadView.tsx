@@ -1176,7 +1176,7 @@ export function WaiterPadView() {
                   <CardGridSkeleton
                     variant="menu"
                     count={8}
-                    gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"
+                    gridClassName="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"
                   />
                 </div>
               )}
@@ -1236,10 +1236,10 @@ export function WaiterPadView() {
 
               {/* RESPONSIVE FOOD GRID (Shadcn-Style Food Cards):
                   - Mobile phone: 1 card per row (grid-cols-1)
-                  - Tablet / iPad: 2 to 3 cards per row (sm:grid-cols-2 md:grid-cols-3)
+                  - Tablet / iPad: 2 to 3 cards per row. Small tablets are under 640px wide in portrait, so 2 starts at 480px
                   - Desktop: 3 to 5 cards per row (lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5)
               */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
                 {filteredItems.map((item) => {
                   const inCart = waiterCart.find((c) => c.menuItemId === item.id);
                   const qty = inCart ? inCart.quantity : 0;
