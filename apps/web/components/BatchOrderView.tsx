@@ -13,7 +13,7 @@ import { MenuImage } from '@/components/MenuImage';
 import { CardGridSkeleton } from '@/components/ui';
 
 const MAX_DIGITS = 3; // the server takes up to 999 of one product
-const gridClass = 'grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4';
+const gridClass = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4';
 const inputClass =
   'w-full bg-white border border-stone-300 rounded-xl px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600';
 const choiceClass = (active: boolean) =>
@@ -79,7 +79,7 @@ function BatchProductCard({
       }`}
     >
       <button type="button" aria-pressed={selected} onClick={onToggle} className="text-left cursor-pointer flex-1 flex flex-col">
-        <div className="relative w-full aspect-[4/3] bg-stone-100 overflow-hidden">
+        <div className="relative w-full aspect-[2/1] sm:aspect-[4/3] bg-stone-100 overflow-hidden">
           <MenuImage
             src={item.imageUrl}
             alt={item.name}
@@ -102,8 +102,8 @@ function BatchProductCard({
             {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-black text-stone-900 leading-snug break-words line-clamp-2">{tr(item.name)}</span>
-            <span className="block text-xs text-stone-600 mt-0.5 tabular-nums">
+            <span className="block text-base sm:text-sm font-black text-stone-900 leading-snug break-words line-clamp-2">{tr(item.name)}</span>
+            <span className="block text-sm sm:text-xs text-stone-600 mt-0.5 tabular-nums">
               {Number(item.price).toFixed(2)} {tr('ETB')}
             </span>
           </span>
