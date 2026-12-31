@@ -128,6 +128,8 @@ export function isRouteAllowed(path: string, role?: UserRole | null): boolean {
   if (path === '/tables' || path.startsWith('/tables/')) {
     return canRoleAccessPage(role, 'tables');
   }
+  // Batch orders are for the Owner only, who was let through above
+  if (path === '/pos/batch' || path.startsWith('/pos/batch/')) return false;
   if (path === '/pos' || path.startsWith('/pos/')) {
     return canRoleAccessPage(role, 'pos');
   }

@@ -21,10 +21,22 @@ let OrdersController = class OrdersController {
     constructor(ordersService) {
         this.ordersService = ordersService;
     }
-    async getOrders(statuses, tableId, waiterId, limit) {
+    async getOrders(req, statuses, tableId, waiterId, limit) {
         const statusArray = statuses ? statuses.split(',') : undefined;
         const parsedLimit = limit ? parseInt(limit, 10) : undefined;
-        return this.ordersService.getOrders({ statuses: statusArray, tableId, waiterId, limit: parsedLimit });
+        return this.ordersService.getOrders({
+            statuses: statusArray,
+            tableId,
+            waiterId,
+            limit: parsedLimit,
+            includeBatch: req.access.role === 'OWNER',
+        });
+    }
+    async createBatchOrder(req, body) {
+        if (req.access.role !== 'OWNER') {
+            throw new common_1.ForbiddenException('Only the Owner can record a batch order.');
+        }
+        return this.ordersService.createBatchOrder({ ...body, userId: req.user.id });
     }
     async createBeuOrder(req, body) {
         return this.ordersService.createBeuOrder({ ...body, userId: req.user.id });
@@ -136,14 +148,24 @@ exports.OrdersController = OrdersController;
 __decorate([
     (0, access_guard_1.RequirePage)('pos', 'kds', 'barista', 'waiter', 'tables'),
     (0, common_1.Get)(),
-    __param(0, (0, common_1.Query)('statuses')),
-    __param(1, (0, common_1.Query)('tableId')),
-    __param(2, (0, common_1.Query)('waiterId')),
-    __param(3, (0, common_1.Query)('limit')),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('statuses')),
+    __param(2, (0, common_1.Query)('tableId')),
+    __param(3, (0, common_1.Query)('waiterId')),
+    __param(4, (0, common_1.Query)('limit')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, String, String]),
+    __metadata("design:paramtypes", [Object, String, String, String, String]),
     __metadata("design:returntype", Promise)
 ], OrdersController.prototype, "getOrders", null);
+__decorate([
+    (0, access_guard_1.RequirePage)('pos'),
+    (0, common_1.Post)('batch'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], OrdersController.prototype, "createBatchOrder", null);
 __decorate([
     (0, access_guard_1.RequirePage)('kds', 'pos'),
     (0, common_1.Post)('beu'),

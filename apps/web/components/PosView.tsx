@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { fetchApi, getSocket } from '@/lib/api';
 import { playSlipChime } from '@/lib/audio';
@@ -175,6 +176,7 @@ export function PosView() {
   const tablePickedRef = useRef(false);
   const hasTargetOrderRef = useRef(false);
   hasTargetOrderRef.current = Boolean(appendOrderTarget || editingSlipTarget);
+  const router = useRouter();
   const canCancelOrders = canRolePerformAction(currentUser?.role, 'cancel_orders');
   const canGiveDiscounts = canRolePerformAction(currentUser?.role, 'apply_discounts');
 
@@ -1629,7 +1631,18 @@ export function PosView() {
         </div>
 
         {/* Right: Quick Tools (Refresh only — Floor Plan button removed since it is on the bottom bar) */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          {currentUser?.role === 'OWNER' && (
+            <button
+              type="button"
+              onClick={() => router.push('/pos/batch')}
+              title={tr("Record many products at once, without the cashier and kitchen")}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-700 text-white text-xs font-black whitespace-nowrap cursor-pointer transition"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{tr("Batch Order")}</span>
+            </button>
+          )}
           <Button
             variant="secondary"
             size="icon-sm"

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { fetchApi } from '@/lib/api';
 import { RecipeEditorModal } from '@/components/RecipeEditorModal';
+import { CategoryRail, getCategoryIcon } from '@/components/CategoryRail';
 import { MenuImage } from '@/components/MenuImage';
 import {
   Search,
@@ -14,7 +15,6 @@ import {
   CheckCircle2,
   X,
   AlertCircle,
-  Filter,
   DollarSign,
   Utensils,
   RefreshCw,
@@ -31,7 +31,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
-import { useCenterActiveTab } from '@/lib/useCenterActiveTab';
 import { CardGridSkeleton, TopRefreshBar } from '@/components/ui/skeleton';
 import { tr } from '@/lib/tr';
 import { imageFromLink } from '@/lib/imageFromLink';
@@ -43,7 +42,7 @@ export function ProductManagementView() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedCatId, setSelectedCatId] = useState<string>('');
-  const categoryTabsRef = useCenterActiveTab(selectedCatId);
+  const productListRef = useRef<HTMLDivElement>(null);
 
   // View Mode: 'grid' | 'list'
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -718,7 +717,7 @@ export function ProductManagementView() {
           </div>
         )}
 
-        {/* Tab 1: Products Filter & Search Row (Dropdown replacing horizontal category tabs for BUG-041) */}
+        {/* Tab 1: Products Search Row (categories are in the column on the left of the list) */}
         {activeTab === 'products' && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="flex-1 min-w-0 relative">
@@ -747,26 +746,6 @@ export function ProductManagementView() {
             </div>
 
             <div className="flex items-center gap-2 sm:w-auto">
-              <div className="relative flex-1 sm:w-64">
-                <Filter className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <select
-                  value={selectedCatId}
-                  onChange={(e) => {
-                    setSelectedCatId(e.target.value);
-                    setSingleIndex(0);
-                  }}
-                  className="w-full bg-stone-50 border border-stone-200 focus:border-emerald-600 rounded-xl pl-8 pr-3 py-2.5 text-xs font-bold text-stone-900 focus:outline-none cursor-pointer truncate"
-                >
-                  <option value="">
-                    {t('inv_all_categories', 'All Categories')} ({items.length})
-                  </option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {tr(c.name)} ({c._count?.menuItems || 0})
-                    </option>
-                  ))}
-                </select>
-              </div>
               <button
                 onClick={() => setCategoryModalOpen(true)}
                 className="px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition border border-dashed border-emerald-400 text-emerald-700 hover:bg-emerald-50 flex items-center gap-1 cursor-pointer shrink-0"
@@ -804,7 +783,28 @@ export function ProductManagementView() {
 
       {/* TAB 1 CONTENT: PRODUCTS STUDIO (GRID / LIST) */}
       {activeTab === 'products' && (
-        <div className="space-y-4">
+        <div ref={productListRef} className="flex items-start gap-2 sm:gap-4 scroll-mt-44 lg:scroll-mt-20">
+        <CategoryRail
+          categories={[
+            { id: '', label: 'All Menu', icon: LayoutGrid, count: items.length },
+            ...categories.map((c) => ({
+              id: c.id,
+              label: c.name,
+              icon: getCategoryIcon(c.name),
+              count: items.filter((item) => item.categoryId === c.id).length,
+            })),
+          ]}
+          activeId={selectedCatId}
+          onSelect={(id) => {
+            setSelectedCatId(id);
+            setSingleIndex(0);
+            // Halfway down the list, go back up so the new category starts at its first product
+            const list = productListRef.current;
+            if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView();
+          }}
+          className="sticky top-44 lg:top-20 max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-6rem)] bg-stone-100/60 border border-stone-200/80 rounded-2xl"
+        />
+        <div className="flex-1 min-w-0 space-y-4">
           <TopRefreshBar active={loading && items.length > 0} />
           {/* View Mode Switcher & Stats Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-100/60 border border-stone-200/80 p-3 rounded-2xl">
@@ -844,7 +844,7 @@ export function ProductManagementView() {
               </strong>{' '}
               {tr("of")} <strong className="text-stone-900 font-black">{filteredItems.length}</strong> {tr("products")}
               {selectedCatId && (
-                <span> {tr("in")} <strong className="text-emerald-700 font-black">{categories.find((c) => c.id === selectedCatId)?.name}</strong></span>
+                <span> {tr("in")} <strong className="text-emerald-700 font-black">{tr(categories.find((c) => c.id === selectedCatId)?.name)}</strong></span>
               )}
             </div>
           </div>
@@ -925,7 +925,7 @@ export function ProductManagementView() {
             loading && items.length === 0 ? (
               <CardGridSkeleton variant="menu" count={8} />
             ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
               {paginatedItems.length === 0 ? (
                 <div className="col-span-full py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
                   {tr("No products found matching your search.")}
@@ -1044,6 +1044,7 @@ export function ProductManagementView() {
               </div>
             </div>
           )}
+        </div>
         </div>
       )}
 

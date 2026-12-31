@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OrdersService = void 0;
+exports.OrdersService = exports.BATCH_PREFIX = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
 const recipe_units_1 = require("../inventory/recipe-units");
@@ -36,6 +36,7 @@ const OPEN_STATUSES = [
     shared_types_1.OrderStatus.SERVED,
 ];
 const MAX_STAFF_DISCOUNT_PERCENT = 15;
+exports.BATCH_PREFIX = 'BATCH-';
 const TX_OPTIONS = { maxWait: 10000, timeout: 20000 };
 let OrdersService = class OrdersService {
     constructor(prisma, eventsGateway, notificationsService) {
@@ -198,6 +199,27 @@ let OrdersService = class OrdersService {
         return {
             tax: taxable > 0 ? Number(((taxable * 0.15) / 1.15).toFixed(2)) : 0,
             totalAmount: taxable + tip,
+        };
+    }
+    startOfAddisDay() {
+        const offsetMs = 3 * 60 * 60 * 1000;
+        const now = new Date(Date.now() + offsetMs);
+        return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - offsetMs);
+    }
+    resolveBatchDay(day) {
+        const start = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00+03:00`) : null;
+        const exists = start && !isNaN(start.getTime()) && new Date(start.getTime() + 3 * 3600_000).toISOString().startsWith(day);
+        if (!start || !exists)
+            throw new common_1.BadRequestException('Choose the day of this batch order.');
+        const today = this.startOfAddisDay();
+        if (start > today)
+            throw new common_1.BadRequestException('The day of a batch order cannot be in the future.');
+        const isToday = start.getTime() === today.getTime();
+        return {
+            start,
+            end: new Date(start.getTime() + 24 * 3600_000),
+            at: isToday ? new Date() : new Date(start.getTime() + 12 * 3600_000),
+            isToday,
         };
     }
     async lockOrder(tx, orderId) {
@@ -453,11 +475,8 @@ let OrdersService = class OrdersService {
             }
             if (tableId)
                 await this.assertTableIsFree(tx, tableId);
-            const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
-            const eatNow = new Date(Date.now() + EAT_OFFSET_MS);
-            const startOfEatDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate()) - EAT_OFFSET_MS);
             const todayOrders = await tx.order.findMany({
-                where: { createdAt: { gte: startOfEatDay } },
+                where: { createdAt: { gte: this.startOfAddisDay() }, orderNumber: { not: { startsWith: exports.BATCH_PREFIX } } },
                 select: { orderNumber: true },
             });
             let maxDailySeq = 0;
@@ -630,6 +649,116 @@ let OrdersService = class OrdersService {
         });
         return data.confirm === false ? draft : this.confirmOrder(draft.id, data.cashierId);
     }
+    async getNonCountableIds() {
+        const metaLogs = await this.prisma.auditLog.findMany({
+            where: { entityName: 'INGREDIENT_META' },
+            orderBy: { createdAt: 'asc' },
+        });
+        const ids = new Set();
+        for (const m of metaLogs) {
+            const val = m.newValue || {};
+            if (val.isCountable === false)
+                ids.add(m.entityId);
+            else
+                ids.delete(m.entityId);
+        }
+        return ids;
+    }
+    async createBatchOrder(data) {
+        if (typeof data.countRevenue !== 'boolean') {
+            throw new common_1.BadRequestException('Choose whether this batch order counts as sales.');
+        }
+        const day = this.resolveBatchDay(data.day);
+        const items = (Array.isArray(data.items) ? data.items : []).map(({ menuItemId, quantity }) => ({ menuItemId, quantity }));
+        const { lines, menuItems, subtotal } = await this.buildOrderItems(items);
+        const total = data.countRevenue ? subtotal : 0;
+        const nonCountableIds = await this.getNonCountableIds();
+        const kitchen = await this.prisma.inventoryLocation.findUnique({ where: { type: shared_types_1.LocationType.KITCHEN_STORE } });
+        if (!kitchen)
+            throw new common_1.BadRequestException('Kitchen store not found.');
+        const { order, usedIds, isRepeat } = await this.prisma.$transaction(async (tx) => {
+            await this.lockTables(tx);
+            const existing = await this.findOrderForRequest(tx, data.clientRequestId);
+            if (existing)
+                return { order: existing, usedIds: [], isRepeat: true };
+            const sameDay = await tx.order.findMany({
+                where: { createdAt: { gte: day.start, lt: day.end }, orderNumber: { startsWith: exports.BATCH_PREFIX } },
+                select: { orderNumber: true },
+            });
+            const last = Math.max(0, ...sameDay.map((o) => Number(o.orderNumber.slice(exports.BATCH_PREFIX.length)) || 0));
+            const orderNumber = `${exports.BATCH_PREFIX}${last + 1}`;
+            const label = day.isToday ? orderNumber : `${orderNumber} (${data.day})`;
+            const created = await tx.order.create({
+                data: {
+                    orderNumber,
+                    createdAt: day.at,
+                    orderType: shared_types_1.OrderType.TAKEAWAY,
+                    customerName: data.countRevenue ? 'Batch order' : 'Owner (not paid)',
+                    cashierId: data.userId,
+                    status: shared_types_1.OrderStatus.COMPLETED,
+                    paymentStatus: shared_types_1.PaymentStatus.PAID,
+                    subtotal: total,
+                    ...this.computeTotals(total, 0, 0),
+                    items: {
+                        create: lines.map((line) => ({
+                            ...line,
+                            ...(data.countRevenue ? {} : { unitPrice: 0, subtotal: 0 }),
+                            status: shared_types_1.ItemPrepStatus.SERVED,
+                        })),
+                    },
+                    ...(total > 0 ? { payments: { create: { amount: total, paymentMethod: shared_types_1.PaymentMethod.CASH, createdAt: day.at } } } : {}),
+                },
+                include: ORDER_INCLUDE,
+            });
+            const uses = created.items.flatMap((line) => (0, recipe_units_1.recipeStockUse)(menuItems.find((m) => m.id === line.menuItemId), line.quantity)
+                .filter((use) => use.isResell || !nonCountableIds.has(use.ingredientId))
+                .map((use) => ({ ...use, reason: `Batch order ${label}: ${line.menuItem.name} x${line.quantity}` })));
+            await tx.inventoryTransaction.createMany({
+                data: uses.map((use) => ({
+                    transactionType: use.isResell
+                        ? shared_types_1.InventoryTransactionType.DIRECT_SALE_DEDUCT
+                        : shared_types_1.InventoryTransactionType.PRODUCTION_CONSUMPTION,
+                    sourceLocationId: kitchen.id,
+                    ingredientId: use.ingredientId,
+                    quantity: use.quantity,
+                    unitCost: use.unitCost,
+                    totalCost: new client_1.Prisma.Decimal(use.quantity).mul(use.unitCost),
+                    referenceId: orderNumber,
+                    reason: use.reason,
+                    userId: data.userId,
+                })),
+            });
+            const totals = new Map();
+            for (const use of uses) {
+                totals.set(use.ingredientId, (totals.get(use.ingredientId) || new client_1.Prisma.Decimal(0)).plus(use.quantity));
+            }
+            const byId = Array.from(totals).sort(([a], [b]) => a.localeCompare(b));
+            for (const [ingredientId, quantity] of byId) {
+                await tx.inventoryBalance.upsert({
+                    where: { locationId_ingredientId: { locationId: kitchen.id, ingredientId } },
+                    update: { quantity: { decrement: quantity } },
+                    create: { locationId: kitchen.id, ingredientId, quantity: quantity.negated() },
+                });
+            }
+            await tx.auditLog.createMany({
+                data: created.items.map((line) => ({
+                    userId: data.userId,
+                    action: 'DEDUCTED',
+                    entityName: 'ORDER_ITEM_DEDUCTED',
+                    entityId: line.id,
+                    reason: `Stock deducted for order ${orderNumber}`,
+                    newValue: { orderId: created.id, orderNumber },
+                })),
+            });
+            await this.rememberRequest(tx, data.clientRequestId, created.id, data.userId);
+            return { order: created, usedIds: byId.map(([id]) => id), isRepeat: false };
+        }, TX_OPTIONS);
+        if (!isRepeat && usedIds.length > 0) {
+            this.eventsGateway.broadcastInventoryUpdated();
+            await this.alertLowKitchenStock(kitchen.id, usedIds);
+        }
+        return order;
+    }
     async deductKitchenInventoryForOrder(order, status, resolvedUserId, onlyItemIds) {
         const kitchenStore = await this.prisma.inventoryLocation.findUnique({
             where: { type: shared_types_1.LocationType.KITCHEN_STORE },
@@ -651,18 +780,7 @@ let OrdersService = class OrdersService {
         });
         const ingByName = (matchStr) => allIngredients.find((i) => i.name.toLowerCase().includes(matchStr.toLowerCase()) ||
             (i.sku && i.sku.toLowerCase().includes(matchStr.toLowerCase())));
-        const metaLogs = await this.prisma.auditLog.findMany({
-            where: { entityName: 'INGREDIENT_META' },
-            orderBy: { createdAt: 'asc' },
-        });
-        const nonCountableIds = new Set();
-        for (const m of metaLogs) {
-            const val = m.newValue || {};
-            if (val.isCountable === false)
-                nonCountableIds.add(m.entityId);
-            else
-                nonCountableIds.delete(m.entityId);
-        }
+        const nonCountableIds = await this.getNonCountableIds();
         let deductedAny = false;
         const touchedIngredientIds = new Set();
         await this.prisma.$transaction(async (tx) => {
@@ -910,30 +1028,27 @@ let OrdersService = class OrdersService {
         if (deductedAny) {
             this.eventsGateway.broadcastInventoryUpdated();
             if (touchedIngredientIds.size > 0) {
-                const updatedBalances = await this.prisma.inventoryBalance.findMany({
-                    where: {
-                        locationId: kitchenStore.id,
-                        ingredientId: { in: Array.from(touchedIngredientIds) },
-                    },
-                    include: {
-                        ingredient: { include: { baseUnit: true } },
-                        location: true,
-                    },
+                await this.alertLowKitchenStock(kitchenStore.id, Array.from(touchedIngredientIds));
+            }
+        }
+    }
+    async alertLowKitchenStock(kitchenStoreId, ingredientIds) {
+        const balances = await this.prisma.inventoryBalance.findMany({
+            where: { locationId: kitchenStoreId, ingredientId: { in: ingredientIds } },
+            include: { ingredient: { include: { baseUnit: true } }, location: true },
+        });
+        for (const bal of balances) {
+            const threshold = Number(bal.ingredient.reorderThresholdKitchen);
+            const currentQty = Number(bal.quantity);
+            if (threshold > 0 && currentQty <= threshold) {
+                this.eventsGateway.broadcastStockAlert({
+                    ingredientId: bal.ingredientId,
+                    itemName: bal.ingredient.name,
+                    currentStock: currentQty,
+                    minThreshold: threshold,
+                    unit: bal.ingredient.baseUnit?.symbol || '',
+                    locationName: bal.location.name,
                 });
-                for (const bal of updatedBalances) {
-                    const threshold = Number(bal.ingredient.reorderThresholdKitchen);
-                    const currentQty = Number(bal.quantity);
-                    if (threshold > 0 && currentQty <= threshold) {
-                        this.eventsGateway.broadcastStockAlert({
-                            ingredientId: bal.ingredientId,
-                            itemName: bal.ingredient.name,
-                            currentStock: currentQty,
-                            minThreshold: threshold,
-                            unit: bal.ingredient.baseUnit?.symbol || '',
-                            locationName: bal.location.name,
-                        });
-                    }
-                }
             }
         }
     }
@@ -1411,6 +1526,7 @@ let OrdersService = class OrdersService {
     async getOrders(params) {
         const orders = await this.prisma.order.findMany({
             where: {
+                ...(params?.includeBatch ? {} : { orderNumber: { not: { startsWith: exports.BATCH_PREFIX } } }),
                 ...(params?.statuses ? { status: { in: params.statuses } } : {}),
                 ...(params?.tableId ? { tableId: params.tableId } : {}),
                 ...(params?.waiterId ? { waiterId: params.waiterId } : {}),

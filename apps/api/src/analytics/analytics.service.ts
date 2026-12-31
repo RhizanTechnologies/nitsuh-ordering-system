@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { productCost } from '../inventory/recipe-units';
+import { BATCH_PREFIX } from '../orders/orders.service';
 import { OrderStatus, PaymentStatus } from '@cafe/shared-types';
 
 @Injectable()
@@ -63,6 +64,10 @@ export class AnalyticsService {
       (sum, o) => sum + Number(o.totalAmount || 0),
       0,
     );
+
+    // One batch order stands for many sales and is entered at once, so it says nothing about
+    // the size of a normal order or how long the kitchen takes
+    const regularOrders = completedOrders.filter((o) => !o.orderNumber.startsWith(BATCH_PREFIX));
 
     // 2. Exact COGS (Cost of Goods Sold)
     let totalCogs = 0;
@@ -458,8 +463,10 @@ export class AnalyticsService {
         totalRevenue: Number(totalRevenue.toFixed(2)),
         totalOrdersToday: completedOrders.length,
         averageOrderValue:
-          completedOrders.length > 0
-            ? Number((totalRevenue / completedOrders.length).toFixed(2))
+          regularOrders.length > 0
+            ? Number(
+                (regularOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0) / regularOrders.length).toFixed(2),
+              )
             : 0,
         cogs: Number(totalCogs.toFixed(2)),
         wastageCost: Number(totalWastageCost.toFixed(2)),
@@ -504,7 +511,7 @@ export class AnalyticsService {
           .slice(0, 6);
       })(),
       foodTiming: await (async () => {
-        const orderIds = completedOrders.map((o) => o.id);
+        const orderIds = regularOrders.map((o) => o.id);
         const timingLogs = orderIds.length
           ? await this.prisma.auditLog.findMany({
               where: { entityName: 'ORDER_TIMING', entityId: { in: orderIds } },
@@ -525,7 +532,7 @@ export class AnalyticsService {
         let prepCount = 0;
         const itemTimingMap = new Map<string, { name: string; totalPrepSec: number; count: number }>();
 
-        for (const o of completedOrders) {
+        for (const o of regularOrders) {
           const t = timingMap.get(o.id);
           const createdMs = new Date(o.createdAt).getTime();
           const firedMs = t?.firedAt;

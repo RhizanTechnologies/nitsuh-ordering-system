@@ -13,6 +13,7 @@ exports.AnalyticsService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma.service");
 const recipe_units_1 = require("../inventory/recipe-units");
+const orders_service_1 = require("../orders/orders.service");
 const shared_types_1 = require("@cafe/shared-types");
 let AnalyticsService = class AnalyticsService {
     constructor(prisma) {
@@ -70,6 +71,7 @@ let AnalyticsService = class AnalyticsService {
             orderBy: { createdAt: 'desc' },
         });
         const totalRevenue = completedOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+        const regularOrders = completedOrders.filter((o) => !o.orderNumber.startsWith(orders_service_1.BATCH_PREFIX));
         let totalCogs = 0;
         for (const order of completedOrders) {
             for (const item of order.items) {
@@ -407,8 +409,8 @@ let AnalyticsService = class AnalyticsService {
             kpis: {
                 totalRevenue: Number(totalRevenue.toFixed(2)),
                 totalOrdersToday: completedOrders.length,
-                averageOrderValue: completedOrders.length > 0
-                    ? Number((totalRevenue / completedOrders.length).toFixed(2))
+                averageOrderValue: regularOrders.length > 0
+                    ? Number((regularOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0) / regularOrders.length).toFixed(2))
                     : 0,
                 cogs: Number(totalCogs.toFixed(2)),
                 wastageCost: Number(totalWastageCost.toFixed(2)),
@@ -453,7 +455,7 @@ let AnalyticsService = class AnalyticsService {
                     .slice(0, 6);
             })(),
             foodTiming: await (async () => {
-                const orderIds = completedOrders.map((o) => o.id);
+                const orderIds = regularOrders.map((o) => o.id);
                 const timingLogs = orderIds.length
                     ? await this.prisma.auditLog.findMany({
                         where: { entityName: 'ORDER_TIMING', entityId: { in: orderIds } },
@@ -474,7 +476,7 @@ let AnalyticsService = class AnalyticsService {
                 let prepSum = 0;
                 let prepCount = 0;
                 const itemTimingMap = new Map();
-                for (const o of completedOrders) {
+                for (const o of regularOrders) {
                     const t = timingMap.get(o.id);
                     const createdMs = new Date(o.createdAt).getTime();
                     const firedMs = t?.firedAt;

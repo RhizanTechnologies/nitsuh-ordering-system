@@ -12,6 +12,7 @@ export class OrdersController {
   @RequirePage('pos', 'kds', 'barista', 'waiter', 'tables')
   @Get()
   async getOrders(
+    @Req() req: any,
     @Query('statuses') statuses?: string,
     @Query('tableId') tableId?: string,
     @Query('waiterId') waiterId?: string,
@@ -19,7 +20,31 @@ export class OrdersController {
   ) {
     const statusArray = statuses ? (statuses.split(',') as OrderStatus[]) : undefined;
     const parsedLimit = limit ? parseInt(limit, 10) : undefined;
-    return this.ordersService.getOrders({ statuses: statusArray, tableId, waiterId, limit: parsedLimit });
+    return this.ordersService.getOrders({
+      statuses: statusArray,
+      tableId,
+      waiterId,
+      limit: parsedLimit,
+      includeBatch: req.access.role === 'OWNER',
+    });
+  }
+
+  @RequirePage('pos')
+  @Post('batch')
+  async createBatchOrder(
+    @Req() req: any,
+    @Body()
+    body: {
+      day: string;
+      countRevenue: boolean;
+      clientRequestId?: string;
+      items: { menuItemId: string; quantity: number }[];
+    },
+  ) {
+    if (req.access.role !== 'OWNER') {
+      throw new ForbiddenException('Only the Owner can record a batch order.');
+    }
+    return this.ordersService.createBatchOrder({ ...body, userId: req.user.id });
   }
 
   @RequirePage('kds', 'pos')
