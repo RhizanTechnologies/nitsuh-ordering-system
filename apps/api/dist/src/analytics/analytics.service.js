@@ -148,6 +148,7 @@ let AnalyticsService = class AnalyticsService {
             for (const itm of order.items) {
                 const id = itm.menuItemId;
                 const existing = itemSalesMap.get(id) || {
+                    id,
                     name: itm.menuItem?.name || 'Item',
                     count: 0,
                     revenue: 0,

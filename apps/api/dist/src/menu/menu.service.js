@@ -15,6 +15,7 @@ const prisma_service_1 = require("../prisma.service");
 const amharic_first_1 = require("../amharic-first");
 const recipe_units_1 = require("../inventory/recipe-units");
 const events_gateway_1 = require("../events/events.gateway");
+const photo_links_1 = require("./photo-links");
 let MenuService = class MenuService {
     constructor(prisma, eventsGateway) {
         this.prisma = prisma;
@@ -388,7 +389,7 @@ let MenuService = class MenuService {
                 description: data.description || null,
                 prepSection: data.prepSection || 'HOT_KITCHEN',
                 isDirectSale: data.isDirectSale ?? false,
-                imageUrl: data.imageUrl || null,
+                imageUrl: (0, photo_links_1.isPhotoLink)(data.imageUrl) ? null : data.imageUrl || null,
                 isAvailable: true,
             },
             include: {
@@ -409,7 +410,7 @@ let MenuService = class MenuService {
                 ...(data.description !== undefined ? { description: data.description } : {}),
                 ...(data.prepSection !== undefined ? { prepSection: data.prepSection } : {}),
                 ...(data.isDirectSale !== undefined ? { isDirectSale: data.isDirectSale } : {}),
-                ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
+                ...(data.imageUrl !== undefined && !(0, photo_links_1.isPhotoLink)(data.imageUrl) ? { imageUrl: data.imageUrl } : {}),
                 ...(data.isAvailable !== undefined ? { isAvailable: data.isAvailable } : {}),
             },
             include: {

@@ -869,22 +869,22 @@ export function StaffManagementView() {
         {/* Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mt-4 pt-4 border-t border-stone-200/80">
           <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-3">
-            <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">{t('common_all', 'Total')} {t('nav_staff', 'Staff')}</div>
+            <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">{t('common_all', 'Total')} {t('nav_staff', 'Staff')}</div>
             <div className="text-xl font-black text-stone-900 mt-0.5">{totalStaff}</div>
           </div>
 
           <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-3">
-            <div className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">{t('common_active', 'Active')} {t('nav_staff', 'Staff')}</div>
+            <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">{t('common_active', 'Active')} {t('nav_staff', 'Staff')}</div>
             <div className="text-xl font-black text-emerald-800 mt-0.5">{activeStaff}</div>
           </div>
 
           <div className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-3">
-            <div className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">{t('common_inactive', 'Disabled')} {t('nav_staff', 'Staff')}</div>
+            <div className="text-[11px] font-bold text-rose-700 uppercase tracking-wide">{t('common_inactive', 'Disabled')} {t('nav_staff', 'Staff')}</div>
             <div className="text-xl font-black text-rose-800 mt-0.5">{disabledStaff}</div>
           </div>
 
           <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-3">
-            <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">{t('nav_kds', 'Kitchen')} & {t('nav_stock', 'Store')}</div>
+            <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">{t('nav_kds', 'Kitchen')} & {t('nav_stock', 'Store')}</div>
             <div className="text-xl font-black text-stone-900 mt-0.5">{kitchenStaff + storeStaff}</div>
           </div>
         </div>
@@ -1152,14 +1152,14 @@ export function StaffManagementView() {
                         </div>
                       )}
                       <div className="min-w-0">
-                        <h2 className="text-sm font-black text-stone-900 truncate">
+                        <h2 className="text-sm font-black text-stone-900 break-words">
                           {staff.name}
                         </h2>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="font-mono whitespace-nowrap text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
                             {staff.employeeCode || tr("EMP-???")}
                           </span>
-                          <span className={`inline-flex items-center gap-1 text-[9px] font-bold uppercase px-2 py-0.5 rounded-md border ${roleInfo.color}`}>
+                          <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-0.5 rounded-md border ${roleInfo.color}`}>
                             <RoleIcon className="w-2.5 h-2.5" />
                             <span>{tr(roleInfo.label)}</span>
                           </span>
@@ -1169,7 +1169,7 @@ export function StaffManagementView() {
 
                     {/* Status Badge */}
                     {staff.pinCode?.startsWith('ARC-') ? (
-                      <span className="text-[10px] font-black px-2.5 py-1 rounded-xl bg-stone-100 text-stone-600 border border-stone-200 flex items-center gap-1.5 shadow-xs">
+                      <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-stone-100 text-stone-600 border border-stone-200 flex items-center gap-1.5 shadow-xs">
                         <span className="w-2 h-2 rounded-full bg-stone-400" />
                         <span>{tr("Archived")}</span>
                       </span>
@@ -1183,7 +1183,7 @@ export function StaffManagementView() {
                             ? tr("Click to Disable Access")
                             : tr("Click to Enable Access")
                         }
-                        className={`text-[10px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
+                        className={`shrink-0 text-[11px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
                           staff.isActive
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
                             : 'bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100'
@@ -1199,7 +1199,7 @@ export function StaffManagementView() {
                   {staff.role === 'OWNER' || staff.role === 'MANAGER' || staff.role === 'MAIN_STOREKEEPER' ? (
                     <div className="mt-3.5 p-3 bg-stone-50 rounded-2xl border border-stone-200/80 flex items-center justify-between">
                       <div>
-                        <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
+                        <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
                           <Lock className="w-3 h-3 text-emerald-600" />
                           <span>{tr("Password Auth")}</span>
                         </div>
@@ -1207,14 +1207,14 @@ export function StaffManagementView() {
                           {tr("Password login only")}
                         </div>
                       </div>
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <span className="text-[11px] font-black px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
                         {tr("Secure")}
                       </span>
                     </div>
                   ) : (
                     <div className="mt-3.5 p-3 bg-stone-50 rounded-2xl border border-stone-200/80 flex items-center justify-between">
                       <div>
-                        <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
+                        <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1">
                           <KeyRound className="w-3 h-3 text-emerald-600" />
                           <span>{tr("Terminal PIN")}</span>
                         </div>

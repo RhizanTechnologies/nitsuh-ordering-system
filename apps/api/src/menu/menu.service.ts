@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma.service';
 import { amharicFirst } from '../amharic-first';
 import { productCost } from '../inventory/recipe-units';
 import { EventsGateway } from '../events/events.gateway';
+import { isPhotoLink } from './photo-links';
 
 @Injectable()
 export class MenuService {
@@ -455,7 +456,7 @@ export class MenuService {
         description: data.description || null,
         prepSection: data.prepSection || 'HOT_KITCHEN',
         isDirectSale: data.isDirectSale ?? false,
-        imageUrl: data.imageUrl || null,
+        imageUrl: isPhotoLink(data.imageUrl) ? null : data.imageUrl || null,
         isAvailable: true,
       },
       include: {
@@ -489,7 +490,8 @@ export class MenuService {
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.prepSection !== undefined ? { prepSection: data.prepSection } : {}),
         ...(data.isDirectSale !== undefined ? { isDirectSale: data.isDirectSale } : {}),
-        ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
+        // The edit form sends the photo link back when the photo was not changed
+        ...(data.imageUrl !== undefined && !isPhotoLink(data.imageUrl) ? { imageUrl: data.imageUrl } : {}),
         ...(data.isAvailable !== undefined ? { isAvailable: data.isAvailable } : {}),
       },
       include: {

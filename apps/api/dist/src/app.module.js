@@ -8,12 +8,14 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
+const core_1 = require("@nestjs/core");
 const app_controller_1 = require("./app.controller");
 const prisma_service_1 = require("./prisma.service");
 const events_gateway_1 = require("./events/events.gateway");
 const auth_module_1 = require("./auth/auth.module");
 const users_module_1 = require("./users/users.module");
 const menu_module_1 = require("./menu/menu.module");
+const photo_links_1 = require("./menu/photo-links");
 const inventory_module_1 = require("./inventory/inventory.module");
 const orders_module_1 = require("./orders/orders.module");
 const analytics_module_1 = require("./analytics/analytics.module");
@@ -33,7 +35,7 @@ exports.AppModule = AppModule = __decorate([
             notifications_module_1.NotificationsModule,
         ],
         controllers: [app_controller_1.AppController],
-        providers: [prisma_service_1.PrismaService, events_gateway_1.EventsGateway],
+        providers: [prisma_service_1.PrismaService, events_gateway_1.EventsGateway, { provide: core_1.APP_INTERCEPTOR, useClass: photo_links_1.PhotoLinksInterceptor }],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

@@ -264,6 +264,7 @@ export function BeuOrderView() {
                 <MenuItemCard
                   key={item.id}
                   item={item}
+                  fullName
                   quantity={cart[item.id] || 0}
                   onAdd={(it) => change(it.id, 1)}
                   onUpdateQuantity={(it, delta) => change(it.id, delta)}

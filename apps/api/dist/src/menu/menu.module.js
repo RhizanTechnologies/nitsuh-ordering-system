@@ -10,6 +10,7 @@ exports.MenuModule = void 0;
 const common_1 = require("@nestjs/common");
 const menu_service_1 = require("./menu.service");
 const menu_controller_1 = require("./menu.controller");
+const menu_photo_controller_1 = require("./menu-photo.controller");
 const prisma_service_1 = require("../prisma.service");
 const events_gateway_1 = require("../events/events.gateway");
 let MenuModule = class MenuModule {
@@ -17,7 +18,7 @@ let MenuModule = class MenuModule {
 exports.MenuModule = MenuModule;
 exports.MenuModule = MenuModule = __decorate([
     (0, common_1.Module)({
-        controllers: [menu_controller_1.MenuController],
+        controllers: [menu_controller_1.MenuController, menu_photo_controller_1.MenuPhotoController],
         providers: [menu_service_1.MenuService, prisma_service_1.PrismaService, events_gateway_1.EventsGateway],
         exports: [menu_service_1.MenuService],
     })

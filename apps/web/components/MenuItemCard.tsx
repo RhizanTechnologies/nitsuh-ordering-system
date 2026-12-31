@@ -22,6 +22,8 @@ export interface MenuItemCardProps {
   onAdd: (item: any) => void;
   onUpdateQuantity?: (item: any, delta: number) => void;
   className?: string;
+  /** Show the whole name and larger small print instead of cutting them */
+  fullName?: boolean;
 }
 
 export function MenuItemCard({
@@ -30,6 +32,7 @@ export function MenuItemCard({
   onAdd,
   onUpdateQuantity,
   className,
+  fullName = false,
 }: MenuItemCardProps) {
   const { t, lang } = useTranslation();
   const isSelected = quantity > 0;
@@ -65,7 +68,7 @@ export function MenuItemCard({
         )}
 
         {/* Station Tag */}
-        {item.prepSection && (
+        {item.prepSection && !fullName && (
           <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 bg-black/60 backdrop-blur-xs text-white text-[8px] sm:text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider">
             {tr(item.prepSection)}
           </div>
@@ -76,12 +79,18 @@ export function MenuItemCard({
       <div className="p-2 sm:p-3.5 flex-1 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-1 mb-0.5">
-            <span className="text-[9px] sm:text-[10px] font-bold text-stone-400 uppercase tracking-wider block truncate">
+            <span
+              className={`font-bold uppercase tracking-wider ${
+                fullName ? 'hidden sm:block text-[11px] text-stone-600' : 'text-[9px] sm:text-[10px] text-stone-400 block truncate'
+              }`}
+            >
               {tr(item.category?.name) || t('menu_products', 'Dish')}
             </span>
           </div>
           <h3
-            className="font-heading font-black text-xs sm:text-base text-stone-900 leading-snug group-hover:text-emerald-700 transition line-clamp-1"
+            className={`font-heading font-black text-stone-900 leading-snug group-hover:text-emerald-700 transition ${
+              fullName ? 'text-sm sm:text-base break-words' : 'text-xs sm:text-base line-clamp-1'
+            }`}
             title={item.name}
           >
             {tr(item.name)}
@@ -93,7 +102,7 @@ export function MenuItemCard({
           <div>
             <div className="text-xs sm:text-base font-black text-stone-900 tracking-tight whitespace-nowrap">
               {Number(item.price).toFixed(2)}{' '}
-              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500">{lang === 'am' ? 'ብር' : 'ETB'}</span>
+              <span className={`font-bold ${fullName ? 'text-[11px] text-stone-600' : 'text-[9px] sm:text-[10px] text-stone-500'}`}>{lang === 'am' ? 'ብር' : 'ETB'}</span>
             </div>
           </div>
 
@@ -109,7 +118,7 @@ export function MenuItemCard({
                   e.stopPropagation();
                   onUpdateQuantity?.(item, -1);
                 }}
-                className="w-5 h-5 sm:w-6 sm:h-6 rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90"
+                className={`${fullName ? 'w-8 h-8' : 'w-5 h-5 sm:w-6 sm:h-6'} rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90`}
                 title={tr("Decrease quantity")}
               >
                 <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
@@ -123,7 +132,7 @@ export function MenuItemCard({
                   e.stopPropagation();
                   onUpdateQuantity?.(item, 1);
                 }}
-                className="w-5 h-5 sm:w-6 sm:h-6 rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90"
+                className={`${fullName ? 'w-8 h-8' : 'w-5 h-5 sm:w-6 sm:h-6'} rounded-md sm:rounded-lg bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center cursor-pointer transition active:scale-90`}
                 title={tr("Increase quantity")}
               >
                 <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />

@@ -169,13 +169,14 @@ export class AnalyticsService {
     // 9. Top Selling Dishes in Timeframe
     const itemSalesMap = new Map<
       string,
-      { name: string; count: number; revenue: number; imageUrl: string; cogs: number }
+      { id: string; name: string; count: number; revenue: number; imageUrl: string; cogs: number }
     >();
 
     for (const order of completedOrders) {
       for (const itm of order.items) {
         const id = itm.menuItemId;
         const existing = itemSalesMap.get(id) || {
+          id,
           name: itm.menuItem?.name || 'Item',
           count: 0,
           revenue: 0,

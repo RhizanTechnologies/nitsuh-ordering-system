@@ -427,7 +427,7 @@ export default function TablesPage() {
         {loading && tablesList.length === 0 ? (
           <CardGridSkeleton variant="table" count={8} />
         ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {filteredTables.map((tableItem) => {
             const isEditing = editingTableId === tableItem.id;
 
@@ -435,7 +435,7 @@ export default function TablesPage() {
               return (
                 <div
                   key={tableItem.id}
-                  className="p-4 rounded-3xl border-2 border-emerald-500 bg-white transition-all shadow-md relative flex flex-col justify-between animate-in fade-in"
+                  className="col-span-2 sm:col-span-1 p-4 rounded-3xl border-2 border-emerald-500 bg-white transition-all shadow-md relative flex flex-col justify-between animate-in fade-in"
                 >
                   <form onSubmit={handleSaveEdit} className="space-y-3">
                     <div className="flex items-center justify-between border-b border-stone-100 pb-2">
@@ -528,19 +528,19 @@ export default function TablesPage() {
             return (
               <div
                 key={tableItem.id}
-                className={`p-4 rounded-3xl border transition-all shadow-xs relative flex flex-col justify-between ${
+                className={`p-3 sm:p-4 rounded-3xl border transition-all shadow-xs relative flex flex-col justify-between ${
                   isOccupied
-                    ? 'bg-rose-50/70 border-rose-200 text-stone-900'
+                    ? 'col-span-2 sm:col-span-1 bg-rose-50/70 border-rose-200 text-stone-900'
                     : isReserved
                     ? 'bg-amber-50/70 border-amber-200 text-stone-900'
                     : 'bg-white border-stone-200/90 hover:border-emerald-500/40 text-stone-900'
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-black text-stone-900">{tableItem.tableNumber}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
+                    <span className="text-sm font-black text-stone-900 break-words">{tableItem.tableNumber}</span>
                     <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase border ${
+                      className={`text-[11px] font-black px-2 py-0.5 rounded-full uppercase border ${
                         isOccupied
                           ? 'bg-rose-100 text-rose-800 border-rose-200'
                           : isReserved
@@ -552,7 +552,7 @@ export default function TablesPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-stone-500 mb-3">
+                  <div className="flex items-center gap-1.5 text-xs text-stone-600 mb-3">
                     <Users className="w-3.5 h-3.5 text-stone-400" />
                     <span>{tableItem.capacity} {lang === 'am' ? 'እንግዶች የመያዝ አቅም' : 'Guests Capacity'}</span>
                   </div>

@@ -774,7 +774,7 @@ export function InventoryView() {
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-base sm:text-lg font-black text-stone-900 truncate" title={item.name}>
+                <h4 className="text-base sm:text-lg font-black text-stone-900 break-words" title={item.name}>
                   {tr(item.name)}
                 </h4>
                 {isCardLow && (
@@ -1446,13 +1446,13 @@ export function InventoryView() {
                   <button
                     type="button"
                     onClick={() => setKpiDetailModal('items')}
-                    className="group text-left p-3.5 bg-stone-50 hover:bg-white border border-stone-200/80 hover:border-stone-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                    className="group flex flex-col justify-between text-left p-3.5 bg-stone-50 hover:bg-white border border-stone-200/80 hover:border-stone-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="text-xs font-bold text-stone-500 leading-snug">
                         {t('inv_kpi_total_items', 'Total Stock Items')}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 bg-white group-hover:bg-stone-100 border border-stone-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-stone-500 group-hover:text-stone-900 bg-white group-hover:bg-stone-100 border border-stone-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
                         <span>{t('inv_kpi_tap_view', 'View')}</span>
                         <ArrowRight className="w-2.5 h-2.5" />
                       </span>
@@ -1463,13 +1463,13 @@ export function InventoryView() {
                   <button
                     type="button"
                     onClick={() => setKpiDetailModal('categories')}
-                    className="group text-left p-3.5 bg-stone-50 hover:bg-amber-50/40 border border-stone-200/80 hover:border-amber-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                    className="group flex flex-col justify-between text-left p-3.5 bg-stone-50 hover:bg-amber-50/40 border border-stone-200/80 hover:border-amber-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="text-xs font-bold text-stone-500 leading-snug">
                         {t('inv_kpi_categories', 'Categories')}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 group-hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-800 bg-amber-50 group-hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
                         <span>{t('inv_kpi_tap_view', 'View')}</span>
                         <ArrowRight className="w-2.5 h-2.5" />
                       </span>
@@ -1481,17 +1481,17 @@ export function InventoryView() {
                     <button
                       type="button"
                       onClick={() => setKpiDetailModal('valuation')}
-                      className="group text-left p-3.5 bg-stone-50 hover:bg-emerald-50/40 border border-stone-200/80 hover:border-emerald-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                      className="group flex flex-col justify-between text-left p-3.5 bg-stone-50 hover:bg-emerald-50/40 border border-stone-200/80 hover:border-emerald-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-stone-500 uppercase tracking-wider truncate">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <span className="text-xs font-bold text-stone-500 leading-snug">
                           {effectiveStoreFilter === 'MAIN'
                             ? t('inv_kpi_main_worth', 'Main Store Worth')
                             : effectiveStoreFilter === 'KITCHEN'
                             ? t('inv_kpi_kitchen_worth', 'Kitchen Store Worth')
                             : t('inv_kpi_total_worth', 'Total Asset Worth')}
                         </span>
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
                           <span>{t('inv_kpi_tap_breakdown', 'Breakdown')}</span>
                           <ArrowRight className="w-2.5 h-2.5" />
                         </span>
@@ -1506,13 +1506,13 @@ export function InventoryView() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('low_stock')}
-                    className="group text-left p-3.5 bg-rose-50/70 hover:bg-rose-50 border border-rose-200 hover:border-rose-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
+                    className="group flex flex-col justify-between text-left p-3.5 bg-rose-50/70 hover:bg-rose-50 border border-rose-200 hover:border-rose-400 hover:shadow-sm rounded-2xl cursor-pointer transition active:scale-[0.99]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-rose-700 uppercase tracking-wider truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="text-xs font-bold text-rose-700 leading-snug">
                         {t('inv_kpi_low_stock', 'Low-Stock Warnings')}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 bg-white group-hover:bg-rose-100 border border-rose-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-rose-700 bg-white group-hover:bg-rose-100 border border-rose-200 px-1.5 py-0.5 rounded-md shrink-0 transition">
                         <span>{t('inv_kpi_tap_view', 'View')}</span>
                         <ArrowRight className="w-2.5 h-2.5" />
                       </span>
