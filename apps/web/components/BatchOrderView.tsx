@@ -2,18 +2,18 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, CheckCircle2, LayoutGrid, Loader2, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, LayoutGrid, Loader2, Search, ShoppingBag, X } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { createRequestIds } from '@/lib/request-id';
 import { dateLocale, tr } from '@/lib/tr';
 import { useModalBackHandler } from '@/lib/useModalBackHandler';
 import { CategoryRail, getCategoryIcon } from '@/components/CategoryRail';
-import { MenuItemCard } from '@/components/MenuItemCard';
+import { MenuImage } from '@/components/MenuImage';
 import { CardGridSkeleton } from '@/components/ui';
 
-const MAX_QUANTITY = 999;
-const gridClass = 'grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4';
+const MAX_DIGITS = 3; // the server takes up to 999 of one product
+const gridClass = 'grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4';
 const inputClass =
   'w-full bg-white border border-stone-300 rounded-xl px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600';
 const choiceClass = (active: boolean) =>
@@ -27,6 +27,104 @@ const showDay = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const usesStock = (item: any) => (item.isDirectSale ? !!item.directIngredientId : (item.recipe?.ingredients?.length || 0) > 0);
 
+function AmountInput({
+  label,
+  value,
+  onChange,
+  autoFocus,
+  className = '',
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  autoFocus?: boolean;
+  className?: string;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoFocus={autoFocus}
+      value={value}
+      placeholder="0"
+      aria-label={label}
+      onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, MAX_DIGITS))}
+      className={`h-11 bg-white border border-stone-300 rounded-full text-center text-base font-black text-stone-900 tabular-nums placeholder:text-stone-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 ${className}`}
+    />
+  );
+}
+
+/** Tap to select, then type the amount on the card itself. */
+function BatchProductCard({
+  item,
+  amount,
+  autoFocus,
+  onToggle,
+  onAmount,
+}: {
+  item: any;
+  /** undefined while the product is not selected */
+  amount: string | undefined;
+  autoFocus: boolean;
+  onToggle: () => void;
+  onAmount: (value: string) => void;
+}) {
+  const selected = amount !== undefined;
+  return (
+    <div
+      className={`rounded-2xl border overflow-hidden flex flex-col transition-colors ${
+        selected ? 'border-emerald-600 ring-1 ring-emerald-600 bg-emerald-50' : 'border-stone-200 bg-white hover:border-stone-300'
+      }`}
+    >
+      <button type="button" aria-pressed={selected} onClick={onToggle} className="text-left cursor-pointer flex-1 flex flex-col">
+        <div className="relative w-full aspect-[4/3] bg-stone-100 overflow-hidden">
+          <MenuImage
+            src={item.imageUrl}
+            alt={item.name}
+            categoryName={item.category?.name}
+            prepSection={item.prepSection}
+            className="w-full h-full object-cover"
+          />
+          {selected && (
+            <span className="absolute top-2 right-2 bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
+              {tr('Selected')}
+            </span>
+          )}
+        </div>
+        <div className="p-3 flex items-start gap-2.5">
+          <span
+            className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              selected ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-stone-50 border-stone-300'
+            }`}
+          >
+            {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-black text-stone-900 leading-snug break-words line-clamp-2">{tr(item.name)}</span>
+            <span className="block text-xs text-stone-600 mt-0.5 tabular-nums">
+              {Number(item.price).toFixed(2)} {tr('ETB')}
+            </span>
+          </span>
+        </div>
+      </button>
+      {selected && (
+        <label className="mx-3 mb-3 pt-3 border-t border-emerald-200 flex items-center justify-between gap-2 text-sm font-bold text-stone-900">
+          {tr('Quantity')}
+          <AmountInput
+            label={`${tr('Quantity')}: ${tr(item.name)}`}
+            value={amount}
+            onChange={onAmount}
+            autoFocus={autoFocus}
+            className="w-24 min-w-0"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 /** Owner only: records many products in one go, without the cashier and kitchen steps. */
 export function BatchOrderView() {
   const { t } = useTranslation();
@@ -36,11 +134,12 @@ export function BatchOrderView() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [categoryId, setCategoryId] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [cart, setCart] = useState<Record<string, number>>({});
+  // Selected products with the amount as typed; empty until the Owner types one
+  const [cart, setCart] = useState<Record<string, string>>({});
+  // The product just tapped, so its amount box is ready for typing
+  const [focusId, setFocusId] = useState('');
   const [day, setDay] = useState('');
   const [countRevenue, setCountRevenue] = useState<boolean | null>(null);
-  const [amountItem, setAmountItem] = useState<any | null>(null);
-  const [amount, setAmount] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -50,11 +149,10 @@ export function BatchOrderView() {
 
   const closeTop = () => {
     if (saving) return;
-    if (amountItem) setAmountItem(null);
-    else if (confirmOpen) setConfirmOpen(false);
+    if (confirmOpen) setConfirmOpen(false);
     else setReviewOpen(false);
   };
-  useModalBackHandler(Boolean(amountItem || confirmOpen || reviewOpen), closeTop);
+  useModalBackHandler(confirmOpen || reviewOpen, closeTop);
 
   const loadMenu = () => {
     setLoading(true);
@@ -70,7 +168,7 @@ export function BatchOrderView() {
     const byId = new Map<string, any>();
     menu.forEach((m) => m.category && byId.set(m.category.id, m.category));
     const picked = (id: string) =>
-      menu.filter((m) => (id === 'ALL' || m.category?.id === id) && cart[m.id] > 0).length;
+      menu.filter((m) => (id === 'ALL' || m.category?.id === id) && cart[m.id] !== undefined).length;
     return [
       { id: 'ALL', label: 'All Menu', icon: LayoutGrid, badge: picked('ALL') },
       ...Array.from(byId.values())
@@ -87,24 +185,23 @@ export function BatchOrderView() {
       : categoryId === 'ALL' || m.category?.id === categoryId,
   );
 
-  const lines = menu.filter((m) => cart[m.id] > 0).map((item) => ({ item, quantity: cart[item.id] }));
+  const lines = menu.filter((m) => cart[m.id] !== undefined).map((item) => ({ item, quantity: Number(cart[item.id]) || 0 }));
+  const withoutAmount = lines.find((l) => l.quantity === 0);
   const count = lines.reduce((sum, l) => sum + l.quantity, 0);
   const menuTotal = lines.reduce((sum, l) => sum + Number(l.item.price) * l.quantity, 0);
   const withoutStock = lines.filter((l) => !usesStock(l.item));
-  const ready = lines.length > 0 && !!day && countRevenue !== null;
+  const ready = lines.length > 0 && !withoutAmount && !!day && countRevenue !== null;
 
-  const setQuantity = (id: string, quantity: number) => {
+  const setAmount = (id: string, amount: string) => setCart((prev) => ({ ...prev, [id]: amount }));
+
+  const toggle = (id: string) => {
     setSaved('');
-    setCart((prev) => ({ ...prev, [id]: Math.min(MAX_QUANTITY, Math.max(0, quantity)) }));
+    setFocusId(id);
+    setCart((prev) => {
+      const { [id]: current, ...rest } = prev;
+      return current === undefined ? { ...prev, [id]: '' } : rest;
+    });
   };
-
-  const askAmount = (item: any) => {
-    setAmount(cart[item.id] ? String(cart[item.id]) : '');
-    setAmountItem(item);
-  };
-
-  const typedAmount = Number(amount);
-  const amountOk = /^\d+$/.test(amount) && typedAmount >= 1 && typedAmount <= MAX_QUANTITY;
 
   const save = async () => {
     if (saving || !ready) return;
@@ -137,7 +234,7 @@ export function BatchOrderView() {
         {lines.length === 0 ? (
           <div className="py-8 text-center text-sm text-stone-600">
             <ShoppingBag className="w-7 h-7 mx-auto mb-2 text-stone-400" />
-            {tr('Tap a product and type how many.')}
+            {tr('Tap a product to select it, then type the amount.')}
           </div>
         ) : (
           <ul className="divide-y divide-stone-200">
@@ -149,17 +246,15 @@ export function BatchOrderView() {
                     {(Number(item.price) * quantity).toFixed(2)} {tr('ETB')}
                   </div>
                 </div>
+                <AmountInput
+                  label={`${tr('Quantity')}: ${tr(item.name)}`}
+                  value={cart[item.id]}
+                  onChange={(value) => setAmount(item.id, value)}
+                  className={`w-20 ${quantity === 0 ? 'border-amber-500' : ''}`}
+                />
                 <button
                   type="button"
-                  onClick={() => askAmount(item)}
-                  aria-label={`${tr('Change amount')}: ${tr(item.name)}`}
-                  className="min-w-12 h-10 px-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-black tabular-nums cursor-pointer"
-                >
-                  {quantity}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuantity(item.id, 0)}
+                  onClick={() => toggle(item.id)}
                   aria-label={`${tr('Remove')}: ${tr(item.name)}`}
                   className="w-10 h-10 rounded-xl text-stone-500 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
                 >
@@ -232,7 +327,13 @@ export function BatchOrderView() {
           disabled={!ready}
           className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-600 text-white text-sm font-black cursor-pointer disabled:cursor-not-allowed"
         >
-          {lines.length > 0 && !day ? tr('Choose the day') : lines.length > 0 && countRevenue === null ? tr('Choose if it counts as sales') : tr('Save batch order')}
+          {withoutAmount
+            ? tr('Enter the amount for {0}', withoutAmount.item.name)
+            : lines.length > 0 && !day
+            ? tr('Choose the day')
+            : lines.length > 0 && countRevenue === null
+            ? tr('Choose if it counts as sales')
+            : tr('Save batch order')}
         </button>
       </div>
     </div>
@@ -259,7 +360,10 @@ export function BatchOrderView() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setFocusId('');
+              setSearch(e.target.value);
+            }}
             placeholder={t('kds_search_menu_ph', 'Search menu items...')}
             aria-label={t('kds_search_menu_ph', 'Search menu items...')}
             className={`${inputClass} pl-9`}
@@ -283,6 +387,7 @@ export function BatchOrderView() {
           activeId={query ? null : categoryId}
           onSelect={(id) => {
             setSearch('');
+            setFocusId('');
             setCategoryId(id);
           }}
           className="bg-[#F8F9FA] border-r border-stone-200/70"
@@ -304,12 +409,13 @@ export function BatchOrderView() {
             ) : (
               <div className={gridClass}>
                 {visible.map((item) => (
-                  <MenuItemCard
+                  <BatchProductCard
                     key={item.id}
                     item={item}
-                    quantity={cart[item.id] || 0}
-                    onAdd={askAmount}
-                    onUpdateQuantity={(it, delta) => setQuantity(it.id, (cart[it.id] || 0) + delta)}
+                    amount={cart[item.id]}
+                    autoFocus={focusId === item.id}
+                    onToggle={() => toggle(item.id)}
+                    onAmount={(value) => setAmount(item.id, value)}
                   />
                 ))}
               </div>
@@ -321,7 +427,7 @@ export function BatchOrderView() {
             <button
               type="button"
               onClick={() => setReviewOpen(true)}
-              disabled={count === 0}
+              disabled={lines.length === 0}
               className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-600 text-white text-sm font-black flex items-center justify-between gap-3 cursor-pointer"
             >
               <span className="tabular-nums">{count} {t('waiter_items', 'items')}</span>
@@ -355,55 +461,6 @@ export function BatchOrderView() {
             </div>
             <div className="flex-1 min-h-0">{orderPanel}</div>
           </div>
-        </div>
-      )}
-
-      {amountItem && (
-        <div className="fixed inset-0 z-[60] bg-stone-900/50 flex items-center justify-center p-4" onClick={closeTop}>
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-label={tr('How many?')}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!amountOk) return;
-              setQuantity(amountItem.id, typedAmount);
-              setAmountItem(null);
-            }}
-            className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4"
-          >
-            <div>
-              <h2 className="text-base font-black text-stone-900 break-words">{tr(amountItem.name)}</h2>
-              <p className="text-sm text-stone-600 tabular-nums">
-                {Number(amountItem.price).toFixed(2)} {tr('ETB')}
-                {amountOk && ` × ${typedAmount} = ${(Number(amountItem.price) * typedAmount).toFixed(2)} ${tr('ETB')}`}
-              </p>
-            </div>
-            <label className="block text-sm font-bold text-stone-900">
-              {tr('How many?')}
-              <input
-                autoFocus
-                type="text"
-                inputMode="numeric"
-                value={amount}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
-                className={`${inputClass} mt-1.5 text-2xl font-black text-center tabular-nums`}
-              />
-            </label>
-            {typedAmount > MAX_QUANTITY && (
-              <p role="alert" className="text-xs font-semibold text-rose-700">{tr('The most for one product is {0}.', MAX_QUANTITY)}</p>
-            )}
-            <div className="flex gap-2">
-              <button type="button" onClick={closeTop} className="flex-1 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-sm font-bold cursor-pointer">
-                {tr('Cancel')}
-              </button>
-              <button type="submit" disabled={!amountOk} className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-600 text-white text-sm font-black cursor-pointer disabled:cursor-not-allowed">
-                {tr('Add to order')}
-              </button>
-            </div>
-          </form>
         </div>
       )}
 
