@@ -866,7 +866,7 @@ export function ProductManagementView() {
                   return (
                     <div
                       key={item.id}
-                      className="bg-white border border-stone-200/90 hover:border-emerald-500/30 rounded-2xl p-3 sm:p-4 shadow-xs flex items-center justify-between gap-4 transition"
+                      className="bg-white border border-stone-200/90 hover:border-emerald-500/30 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 transition"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
@@ -879,17 +879,17 @@ export function ProductManagementView() {
                         </div>
 
                         <div className="min-w-0">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block mb-0.5">
+                          <span className="hidden sm:block text-xs font-bold text-emerald-800 mb-0.5">
                             {tr(item.category?.name) || tr("General")}
                           </span>
-                          <h3 className="font-extrabold text-sm sm:text-base text-stone-900 truncate">
+                          <h3 className="font-extrabold text-sm sm:text-base text-stone-900 leading-snug break-words">
                             {tr(item.name)}
                           </h3>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4 shrink-0">
-                        <div className="text-right">
+                      <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                        <div className="sm:text-right">
                           <span className="text-sm sm:text-base font-black text-stone-900">
                             {price.toFixed(2)} {tr("ETB")}
                           </span>
@@ -925,7 +925,7 @@ export function ProductManagementView() {
             loading && items.length === 0 ? (
               <CardGridSkeleton variant="menu" count={8} />
             ) : (
-            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 min-[340px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4">
               {paginatedItems.length === 0 ? (
                 <div className="col-span-full py-16 text-center text-xs text-stone-500 bg-white border border-stone-200/90 rounded-3xl">
                   {tr("No products found matching your search.")}
@@ -937,10 +937,10 @@ export function ProductManagementView() {
                   return (
                     <div
                       key={item.id}
-                      className="bg-white border border-stone-200/90 hover:border-emerald-500/30 rounded-2xl sm:rounded-3xl p-3.5 shadow-xs flex flex-col justify-between transition"
+                      className="bg-white border border-stone-200/90 hover:border-emerald-500/30 rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 shadow-xs flex flex-col justify-between transition"
                     >
                       <div>
-                        <div className="relative aspect-square rounded-2xl overflow-hidden bg-stone-100 mb-3 border border-stone-200">
+                        <div className="relative aspect-[4/3] sm:aspect-square rounded-xl sm:rounded-2xl overflow-hidden bg-stone-100 mb-2 sm:mb-3 border border-stone-200">
                           <MenuImage
                             src={item.imageUrl}
                             alt={item.name}
@@ -949,29 +949,30 @@ export function ProductManagementView() {
                           />
                         </div>
 
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
+                        <span className="hidden sm:block text-xs font-bold text-emerald-800 mb-1">
                           {tr(item.category?.name) || tr("General")}
                         </span>
-                        <h3 className="font-extrabold text-sm sm:text-base text-stone-900 truncate" title={item.name}>
+                        <h3 className="font-extrabold text-sm sm:text-base text-stone-900 leading-snug break-words line-clamp-3" title={item.name}>
                           {tr(item.name)}
                         </h3>
-                        <div className="text-base font-black text-stone-900 mt-1">
+                        <div className="text-sm sm:text-base font-black text-stone-900 mt-1 tabular-nums">
                           {price.toFixed(2)} {tr("ETB")}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-3 border-t border-stone-200 mt-3">
+                      <div className="flex items-center gap-1 sm:gap-1.5 pt-2 sm:pt-3 border-t border-stone-200 mt-2 sm:mt-3">
                         <button
                           onClick={() => openEditModal(item)}
-                          className="flex-1 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl transition border border-stone-200 cursor-pointer flex items-center justify-center gap-1"
+                          className="flex-1 min-h-10 sm:min-h-0 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl transition border border-stone-200 cursor-pointer flex items-center justify-center gap-1"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>{tr("Edit")}</span>
                         </button>
                         <button
                           onClick={() => handleDeleteProduct(item)}
-                          className="p-1.5 text-stone-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                          className="p-3 sm:p-1.5 text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
                           title={tr("Delete product")}
+                          aria-label={tr("Delete product")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Cake, Coffee, CupSoda, Drumstick, Layers, Leaf, Pizza, Sandwich, Sparkles, Utensils } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 import { tr } from '@/lib/tr';
 
 export function getCategoryIcon(name: string) {
@@ -40,9 +41,13 @@ export function CategoryRail({
   onSelect: (id: string) => void;
   className?: string;
 }) {
+  const { lang } = useTranslation();
+  // There is no room for both languages of a name such as "Breakfast / ቁርስ"
+  const nameOf = (label: string) => (lang === 'am' ? tr(label) : label.split(' / ')[0]);
+
   return (
     <aside
-      className={`flex w-16 sm:w-20 md:w-24 py-2 sm:py-3 px-1 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 flex-col pb-6 ${className}`}
+      className={`flex w-20 sm:w-24 py-2 sm:py-3 px-0.5 sm:px-1.5 space-y-1 sm:space-y-1.5 overflow-y-auto no-scrollbar flex-shrink-0 flex-col pb-6 ${className}`}
     >
       {categories.map(({ id, label, icon: Icon, badge = 0, count }) => {
         const isActive = activeId === id;
@@ -51,12 +56,12 @@ export function CategoryRail({
             key={id}
             type="button"
             aria-pressed={isActive}
-            title={tr(label)}
+            title={nameOf(label)}
             onClick={() => onSelect(id)}
-            className={`w-full flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 rounded-2xl transition text-center gap-1 group cursor-pointer relative ${
+            className={`w-full flex flex-col items-center justify-center py-2 sm:py-2.5 px-0.5 sm:px-1 rounded-2xl transition text-center gap-1 group cursor-pointer relative ${
               isActive
                 ? 'bg-white shadow-xs border border-emerald-500/40 text-emerald-800 font-black'
-                : 'text-stone-500 hover:text-stone-900 hover:bg-stone-200/50'
+                : 'text-stone-700 hover:text-stone-900 hover:bg-stone-200/50'
             }`}
           >
             <div className="relative">
@@ -75,10 +80,10 @@ export function CategoryRail({
                 </span>
               )}
             </div>
-            <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold tracking-tight leading-tight truncate max-w-full px-0.5">
-              {tr(label)}
+            <span className="text-[11px] sm:text-xs font-bold leading-tight break-words max-w-full">
+              {nameOf(label)}
             </span>
-            {count !== undefined && <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 tabular-nums leading-none">{count}</span>}
+            {count !== undefined && <span className="text-[11px] font-semibold text-stone-600 tabular-nums leading-none">{count}</span>}
           </button>
         );
       })}
